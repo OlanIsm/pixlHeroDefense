@@ -1,0 +1,174 @@
+--!strict
+
+local DataStoreService = game:GetService("DataStoreService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Constants = require(Shared:WaitForChild("Constants"))
+local Units = require(Shared:WaitForChild("Units"))
+
+export type PlayerProfile = {
+	Gems: number,
+	Wins: number,
+	OwnedUnits: { [string]: number },
+	Party: { string },
+}
+
+local DataManager = {}
+local profiles: { [number]: PlayerProfile } = {}
+
+local dataStore: GlobalDataStore? = nil
+do
+	local ok, store = pcall(function()
+		return DataStoreService:GetDataStore("PixelHeroesDefense_v1")
+	end)
+	if ok then
+		dataStore = store
+	end
+end
+
+local function createDefaultProfile(): PlayerProfile
+	local owned: { [string]: number } = {}
+	local party: { string } = {}
+	for _, unitId in ipairs(Constants.STARTER_UNITS) do
+		owned[unitId] = 1
+		table.insert(party, unitId)
+	end
+	return {
+		Gems = Constants.STARTING_GEMS,
+		Wins = 0,
+		OwnedUnits = owned,
+		Party = party,
+	}
+end
+
+local function sanitizeProfile(raw: any): PlayerProfile
+	local def = createDefaultProfile()
+	if type(raw) ~= "table" then
+		return def
+	end
+
+	local profile: PlayerProfile = {
+		Gems = if type(raw.Gems) == "number" then math.max(0, math.floor(raw.Gems)) else def.Gems,
+		Wins = if type(raw.Wins) == "number" then math.max(0, math.floor(raw.Wins)) else 0,
+		OwnedUnits = {},
+		Party = {},
+	}
+
+	if type(raw.OwnedUnits) == "table" then
+		for unitId, count in pairs(raw.OwnedUnits) do
+			if Units.ById[unitId] and type(count) == "number" and count > 0 then
+				profile.OwnedUnits[unitId] = math.floor(count)
+			end
+		end
+	end
+
+	-- Guarantee starter units exist
+	for _, unitId in ipairs(Constants.STARTER_UNITS) do
+		if not profile.OwnedUnits[unitId] then
+			profile.OwnedUnits[unitId] = 1
+		end
+	end
+
+	if type(raw.Party) == "table" then
+		local seen: { [string]: boolean } = {}
+		for _, unitId in ipairs(raw.Party) do
+			if type(unitId) == "string" and profile.OwnedUnits[unitId] and not seen[unitId] then
+				seen[unitId] = true
+				table.insert(profile.Party, unitId)
+				if #profile.Party >= Constants.MAX_PARTY_SIZE then
+					break
+				end
+			end
+		end
+	end
+
+	if #profile.Party == 0 then
+		for _, unitId in ipairs(Constants.STARTER_UNITS) do
+			table.insert(profile.Party, unitId)
+		end
+	end
+
+	return profile
+end
+
+function DataManager.UpdateLeaderstats(player: Player)
+	local profile = profiles[player.UserId]
+	if not profile then
+		return
+	end
+	local ls = player:FindFirstChild("leaderstats")
+	if not ls then
+		ls = Instance.new("Folder")
+		ls.Name = "leaderstats"
+		ls.Parent = player
+
+		local gemsVal = Instance.new("IntValue")
+		gemsVal.Name = "Gems"
+		gemsVal.Parent = ls
+
+		local winsVal = Instance.new("IntValue")
+		winsVal.Name = "Wins"
+		winsVal.Parent = ls
+	end
+
+	local gemsObj = ls:FindFirstChild("Gems")
+	if gemsObj and gemsObj:IsA("IntValue") then
+		gemsObj.Value = profile.Gems
+	end
+	local winsObj = ls:FindFirstChild("Wins")
+	if winsObj and winsObj:IsA("IntValue") then
+		winsObj.Value = profile.Wins
+	end
+end
+
+function DataManager.LoadPlayer(player: Player): PlayerProfile
+	local loaded: any = nil
+	if dataStore then
+		local key = "User_" .. tostring(player.UserId)
+		local ok, result = pcall(function()
+			return dataStore:GetAsync(key)
+		end)
+		if ok and result then
+			loaded = result
+		end
+	end
+
+	local profile = sanitizeProfile(loaded)
+	profiles[player.UserId] = profile
+	DataManager.UpdateLeaderstats(player)
+	return profile
+end
+
+function DataManager.Get(player: Player): PlayerProfile
+	local existing = profiles[player.UserId]
+	if existing then
+		return existing
+	end
+	return DataManager.LoadPlayer(player)
+end
+
+function DataManager.SavePlayer(player: Player)
+	local profile = profiles[player.UserId]
+	if not profile or not dataStore then
+		return
+	end
+	local key = "User_" .. tostring(player.UserId)
+	pcall(function()
+		dataStore:SetAsync(key, profile, { player.UserId })
+	end)
+end
+
+function DataManager.UnloadPlayer(player: Player)
+	DataManager.SavePlayer(player)
+	profiles[player.UserId] = nil
+end
+
+game:BindToClose(function()
+	for _, player in ipairs(Players:GetPlayers()) do
+		DataManager.SavePlayer(player)
+	end
+end)
+
+return DataManager

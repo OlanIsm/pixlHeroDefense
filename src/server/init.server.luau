@@ -1,6 +1,137 @@
 --!strict
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local Constants = require(ReplicatedStorage:WaitForChild("Shared"):WaitForChild("Constants"))
+local Workspace = game:GetService("Workspace")
 
-print(string.format("[%s Server] Booted (v%s)", Constants.GAME_NAME, Constants.VERSION))
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Constants = require(Shared:WaitForChild("Constants"))
+local Units = require(Shared:WaitForChild("Units"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+
+local DataManager = require(script:WaitForChild("DataManager"))
+local StageManager = require(script:WaitForChild("StageManager"))
+
+local RequestAction = Remotes.Get("RequestAction")
+local GachaResult = Remotes.Get("GachaResult")
+local ToastMessage = Remotes.Get("ToastMessage")
+
+-- Connect Lobby ProximityPrompts
+local World = Workspace:WaitForChild("World")
+local LobbyIsland = World:WaitForChild("LobbyIsland")
+
+local playPrompt = LobbyIsland:FindFirstChild("PlayPrompt", true)
+if playPrompt and playPrompt:IsA("ProximityPrompt") then
+	playPrompt.Triggered:Connect(function(player)
+		StageManager.EnterStage(player)
+	end)
+end
+
+-- Gacha handler
+local function handleRollGacha(player: Player, count: number)
+	local isMulti = count == Constants.GACHA_MULTI_COUNT
+	local pullCount = if isMulti then Constants.GACHA_MULTI_COUNT else 1
+	local cost = if isMulti then Constants.GACHA_MULTI_COST else Constants.GACHA_SINGLE_COST
+
+	local profile = DataManager.Get(player)
+	if profile.Gems < cost then
+		ToastMessage:FireClient(player, string.format("Need %d Gems to roll!", cost), Color3.fromRGB(255, 96, 96))
+		return
+	end
+
+	profile.Gems -= cost
+	local results = {}
+	for _ = 1, pullCount do
+		local unit = Units.RollGacha()
+		local isNew = profile.OwnedUnits[unit.Id] == nil
+		profile.OwnedUnits[unit.Id] = (profile.OwnedUnits[unit.Id] or 0) + 1
+		-- Auto-add new hero to party if party has free slot
+		if isNew and #profile.Party < Constants.MAX_PARTY_SIZE then
+			table.insert(profile.Party, unit.Id)
+		end
+		table.insert(results, {
+			UnitId = unit.Id,
+			IsNew = isNew,
+		})
+	end
+
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	GachaResult:FireClient(player, results)
+	StageManager.SyncPlayer(player)
+end
+
+-- Party toggle handler
+local function handleToggleParty(player: Player, unitId: string)
+	if type(unitId) ~= "string" or not Units.ById[unitId] then
+		return
+	end
+	local profile = DataManager.Get(player)
+	if not profile.OwnedUnits[unitId] then
+		return
+	end
+
+	local existingIdx = table.find(profile.Party, unitId)
+	if existingIdx then
+		if #profile.Party <= 1 then
+			ToastMessage:FireClient(player, "Party must have at least 1 hero!", Color3.fromRGB(255, 175, 72))
+			return
+		end
+		table.remove(profile.Party, existingIdx)
+	else
+		if #profile.Party >= Constants.MAX_PARTY_SIZE then
+			ToastMessage:FireClient(player, string.format("Party full (max %d heroes)!", Constants.MAX_PARTY_SIZE), Color3.fromRGB(255, 175, 72))
+			return
+		end
+		table.insert(profile.Party, unitId)
+	end
+
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+end
+
+-- Central Action Router
+RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any)
+	if action == "RollGacha" then
+		handleRollGacha(player, if type(arg1) == "number" then arg1 else 1)
+	elseif action == "ToggleParty" then
+		handleToggleParty(player, arg1)
+	elseif action == "EnterStage" then
+		StageManager.EnterStage(player)
+	elseif action == "LeaveStage" then
+		StageManager.LeaveStage(player)
+	elseif action == "ReplayStage" then
+		StageManager.ResetMatch()
+	elseif action == "StartWave" then
+		StageManager.StartNextWave(player)
+	elseif action == "SummonOnPad" then
+		StageManager.SummonOnPad(player, arg1)
+	elseif action == "UpgradeTower" then
+		StageManager.UpgradeTower(player, arg1)
+	elseif action == "SellTower" then
+		StageManager.SellTower(player, arg1)
+	elseif action == "ToggleSpeed" then
+		StageManager.ToggleSpeed(player)
+	elseif action == "ToggleAutoWave" then
+		StageManager.ToggleAutoWave(player)
+	end
+end)
+
+-- Player lifecycle
+local function onPlayerAdded(player: Player)
+	DataManager.LoadPlayer(player)
+	task.defer(function()
+		StageManager.SyncPlayer(player)
+	end)
+end
+
+Players.PlayerAdded:Connect(onPlayerAdded)
+Players.PlayerRemoving:Connect(function(player)
+	DataManager.UnloadPlayer(player)
+end)
+
+for _, player in ipairs(Players:GetPlayers()) do
+	onPlayerAdded(player)
+end
+
+print(string.format("[%s Server] Ready (v%s)", Constants.GAME_NAME, Constants.VERSION))
