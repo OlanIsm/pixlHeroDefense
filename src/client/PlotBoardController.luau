@@ -12,7 +12,7 @@ local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local PlotBoardController = {}
 
 local STUD_UI_TEX = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
-local CLOVER_ICON = "rbxthumb://type=Asset&id=12945036581&w=150&h=150"
+local CLOVER_ICON = "rbxthumb://type=Asset&id=8975696466&w=150&h=150"
 local COINS_ICON  = "rbxassetid://132123388448433"
 
 local function corner(parent: Instance, r: number)
@@ -210,21 +210,29 @@ local function mountOnPlot(plotId: number)
 	root.Parent = sg
 	addStudOverlay(root, 26, 0.78, 0, Color3.fromRGB(0, 0, 0))
 
+	-- Separate rowsContainer so UIListLayout NEVER pushes StudOverlay!
+	local rowsContainer = Instance.new("Frame")
+	rowsContainer.Name = "Rows"
+	rowsContainer.Size = UDim2.fromScale(1, 1)
+	rowsContainer.BackgroundTransparency = 1
+	rowsContainer.ZIndex = 2
+	rowsContainer.Parent = root
+
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 18)
 	pad.PaddingRight = UDim.new(0, 18)
 	pad.PaddingTop = UDim.new(0, 16)
 	pad.PaddingBottom = UDim.new(0, 16)
-	pad.Parent = root
+	pad.Parent = rowsContainer
 
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
 	list.Padding = UDim.new(0, 16)
-	list.Parent = root
+	list.Parent = rowsContainer
 
 	-- Row 1: GREEN LUCK UPGRADE (Clover + "x1 → x2" + Green Cost Button)
-	luckMultLbl, luckCostLbl, luckBtnRef = buildRow(root, {
+	luckMultLbl, luckCostLbl, luckBtnRef = buildRow(rowsContainer, {
 		Name = "LuckRow",
 		Order = 1,
 		Icon = CLOVER_ICON,
@@ -239,7 +247,7 @@ local function mountOnPlot(plotId: number)
 	})
 
 	-- Row 2: GOLD COINS UPGRADE (Coins + "x1 → x2" + Gold Cost Button)
-	coinMultLbl, coinCostLbl, coinBtnRef = buildRow(root, {
+	coinMultLbl, coinCostLbl, coinBtnRef = buildRow(rowsContainer, {
 		Name = "CoinsRow",
 		Order = 2,
 		Icon = COINS_ICON,
