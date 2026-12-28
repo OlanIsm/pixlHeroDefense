@@ -2,7 +2,7 @@
 
 local Constants = {
 	GAME_NAME = "Pixel Heroes Defense",
-	VERSION = "2.0.0",
+	VERSION = "2.1.0",
 
 	-- Lobby Economy
 	STARTING_GEMS = 300,
@@ -25,26 +25,64 @@ local Constants = {
 	GEMS_PER_WAVE_CLEARED = 15,
 	VICTORY_BONUS_GEMS = 120,
 
-	-- Plot Upgrade Board (Luck & Coins Multipliers)
+	-- 3 Color-Coded Upgrade Boards (Red / Green / Blue)
 	UPGRADE_MAX_LEVEL = 15,
+	UPGRADE_MAX_BY_KIND = {
+		BossLevel = 15,
+		GameSpeed = 9,   -- 1.0x -> 3.0x (+0.25x per level)
+		Luck = 15,
+		RollSlots = 6,   -- 1 pedestal -> 6 pedestals max!
+		Damage = 15,     -- +25% damage per level
+		Coins = 15,
+	} :: { [string]: number },
 
-	-- On-Plot 6-Pedestal Lever Hero Roll Machine (FREE to pull; pay Coins to claim/buy individual rolled heroes!)
+	-- On-Plot 6-Pedestal Lever Hero Roll Machine (FREE to pull; active slots scale 1..6 via RollSlots upgrade!)
 	PLOT_ROLL_COST = 0,
 	PLOT_ROLL_SLOTS = 6,
+	ROLL_SLOT_PATTERNS = {
+		[1] = { 5 },                   -- Lv.1: Front Center (right in front of lever!)
+		[2] = { 4, 6 },                -- Lv.2: Front Left & Front Right
+		[3] = { 4, 5, 6 },             -- Lv.3: Full Front Row
+		[4] = { 4, 5, 6, 2 },          -- Lv.4: Front Row + Back Center
+		[5] = { 4, 5, 6, 1, 3 },       -- Lv.5: Front Row + Back Corners
+		[6] = { 1, 2, 3, 4, 5, 6 },    -- Lv.6 (MAX): ALL 6 Pedestals at once!
+	} :: { [number]: { number } },
 }
 
-local UPGRADE_COSTS = {
+local STANDARD_COSTS = {
 	100, 250, 600, 1500, 4000,
 	10000, 25000, 60000, 150000, 200000,
 	450000, 1000000, 2500000, 6000000,
 }
 
-function Constants.GetUpgradeCost(_kind: string, currentLevel: number): number
-	local lvl = math.clamp(math.floor(currentLevel), 1, Constants.UPGRADE_MAX_LEVEL)
-	if lvl >= Constants.UPGRADE_MAX_LEVEL then
+local ROLL_SLOT_COSTS = {
+	250,    -- 1 -> 2 slots
+	750,    -- 2 -> 3 slots
+	2500,   -- 3 -> 4 slots
+	8000,   -- 4 -> 5 slots
+	25000,  -- 5 -> 6 slots (MAX)
+}
+
+local SPEED_COSTS = {
+	150, 400, 1000, 2500, 6500, 16000, 40000, 100000,
+}
+
+function Constants.GetMaxUpgradeLevel(kind: string): number
+	return Constants.UPGRADE_MAX_BY_KIND[kind] or Constants.UPGRADE_MAX_LEVEL
+end
+
+function Constants.GetUpgradeCost(kind: string, currentLevel: number): number
+	local maxLvl = Constants.GetMaxUpgradeLevel(kind)
+	local lvl = math.clamp(math.floor(currentLevel), 1, maxLvl)
+	if lvl >= maxLvl then
 		return 0
 	end
-	return UPGRADE_COSTS[lvl] or math.floor(100 * (2.5 ^ (lvl - 1)))
+	if kind == "RollSlots" then
+		return ROLL_SLOT_COSTS[lvl] or 25000
+	elseif kind == "GameSpeed" then
+		return SPEED_COSTS[lvl] or 100000
+	end
+	return STANDARD_COSTS[lvl] or math.floor(100 * (2.5 ^ (lvl - 1)))
 end
 
 function Constants.FormatNumber(n: number): string

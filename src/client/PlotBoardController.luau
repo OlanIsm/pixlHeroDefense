@@ -14,6 +14,22 @@ local PlotBoardController = {}
 local STUD_UI_TEX      = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 local CLOVER_ICON      = "rbxthumb://type=Asset&id=8975696466&w=150&h=150"
 local COINS_STACK_ICON = "rbxassetid://132123388448433"
+local SWORD_ICON       = "rbxassetid://95338657327605"
+local SPEED_ICON       = "rbxassetid://113532507482722"
+local CHEST_ICON       = "rbxassetid://15402896733"
+local BOSS_ICON        = "rbxassetid://83899021818887" -- Warning/Boss icon from Simulator Icon Pack
+
+type RowRef = {
+	Kind: string,
+	MultLbl: TextLabel,
+	CostLbl: TextLabel,
+	Btn: TextButton,
+}
+
+local mountedGuis: { SurfaceGui } = {}
+local rowRefs: { [string]: RowRef } = {}
+local boundPlotId: number? = nil
+local onBuyCallback: ((string) -> ())? = nil
 
 -- Crisp 100% Scale circular glossy single gold coin (zero white JPG box!)
 local function addSingleCoinBadge(parent: Instance, size: UDim2, pos: UDim2, zBase: number)
@@ -109,7 +125,6 @@ local function addStudOverlay(parent: GuiObject, tileScaleX: number, tileScaleY:
 	end
 end
 
--- Renders an icon with crisp dark outline copies behind it (100% Scale-based!)
 local function addOutlinedIcon(parent: Instance, img: string, size: UDim2, pos: UDim2, zBase: number)
 	local wrap = Instance.new("Frame")
 	wrap.Size = size
@@ -151,17 +166,7 @@ local function addOutlinedIcon(parent: Instance, img: string, size: UDim2, pos: 
 	return wrap
 end
 
-local surfaceGui: SurfaceGui? = nil
-local luckMultLbl: TextLabel? = nil
-local luckCostLbl: TextLabel? = nil
-local luckBtnRef: TextButton? = nil
-local coinMultLbl: TextLabel? = nil
-local coinCostLbl: TextLabel? = nil
-local coinBtnRef: TextButton? = nil
-local boundPlotId: number? = nil
-local onBuyCallback: ((string) -> ())? = nil
-
-local function buildRow(parent: Instance, props: {
+type RowSpec = {
 	Name: string,
 	Order: number,
 	Title: string,
@@ -175,8 +180,9 @@ local function buildRow(parent: Instance, props: {
 	BtnShadowColor: Color3,
 	BtnBorder: Color3,
 	Kind: string,
-})
-	-- Outer Neon Glow Card Frame (100% Scale!)
+}
+
+local function buildRow(parent: Instance, props: RowSpec): RowRef
 	local row = Instance.new("Frame")
 	row.Name = props.Name
 	row.LayoutOrder = props.Order
@@ -202,15 +208,14 @@ local function buildRow(parent: Instance, props: {
 	cg.Parent = innerCard
 	addStudOverlay(innerCard, 0.052, 0.18, 0.78, 0.14)
 
-	-- LEFT COLUMN: Big Outlined Icon + "LUCK BOOST"/"COIN BOOST" + "x1 → x2" (100% Scale!)
 	local leftBox = Instance.new("Frame")
-	leftBox.Size = UDim2.fromScale(0.41, 0.92)
+	leftBox.Size = UDim2.fromScale(0.42, 0.92)
 	leftBox.Position = UDim2.fromScale(0.02, 0.04)
 	leftBox.BackgroundTransparency = 1
 	leftBox.ZIndex = 3
 	leftBox.Parent = innerCard
 
-	addOutlinedIcon(leftBox, props.Icon, UDim2.fromScale(0.46, 0.50), UDim2.fromScale(0.27, 0.02), 3)
+	addOutlinedIcon(leftBox, props.Icon, UDim2.fromScale(0.45, 0.48), UDim2.fromScale(0.275, 0.02), 3)
 
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.Name = "BoostTitle"
@@ -238,16 +243,14 @@ local function buildRow(parent: Instance, props: {
 	multLbl.Parent = leftBox
 	stroke(multLbl, Color3.fromRGB(14, 16, 22), 3.2, Enum.ApplyStrokeMode.Contextual)
 
-	-- RIGHT COLUMN: Raised 3D-Effect Button with Drop Shadow Underneath! (100% Scale!)
 	local btnHolder = Instance.new("Frame")
 	btnHolder.Name = "BtnHolder"
-	btnHolder.Size = UDim2.fromScale(0.52, 0.74)
-	btnHolder.Position = UDim2.fromScale(0.45, 0.14)
+	btnHolder.Size = UDim2.fromScale(0.51, 0.74)
+	btnHolder.Position = UDim2.fromScale(0.46, 0.14)
 	btnHolder.BackgroundTransparency = 1
 	btnHolder.ZIndex = 4
 	btnHolder.Parent = innerCard
 
-	-- Dark 3D Drop Shadow resting beneath the raised button
 	local shadow = Instance.new("Frame")
 	shadow.Name = "BtnShadow"
 	shadow.Size = UDim2.fromScale(1, 0.92)
@@ -278,7 +281,6 @@ local function buildRow(parent: Instance, props: {
 	bg.Parent = btn
 	addStudOverlay(btn, 0.085, 0.24, 0.76, 0.18)
 
-	-- Top subtle glossy highlight bar for raised 3D look
 	local shine = Instance.new("Frame")
 	shine.Size = UDim2.fromScale(0.92, 0.18)
 	shine.Position = UDim2.fromScale(0.04, 0.05)
@@ -289,7 +291,6 @@ local function buildRow(parent: Instance, props: {
 	shine.Parent = btn
 	corner(shine, 0.5)
 
-	-- Centered Price + Single Gold Coin Icon on the RIGHT of the price! (100% Scale!)
 	local content = Instance.new("Frame")
 	content.Size = UDim2.fromScale(0.88, 0.76)
 	content.Position = UDim2.fromScale(0.06, 0.12)
@@ -313,7 +314,6 @@ local function buildRow(parent: Instance, props: {
 
 	addSingleCoinBadge(content, UDim2.fromScale(0.30, 0.84), UDim2.fromScale(0.69, 0.08), 7)
 
-	-- Tactile press animation (button physically presses DOWN into its drop shadow!)
 	btn.MouseButton1Down:Connect(function()
 		SoundController.PlayClick()
 		TweenService:Create(btn, TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -336,101 +336,207 @@ local function buildRow(parent: Instance, props: {
 		end
 	end)
 
-	return multLbl, costLbl, btn
+	return {
+		Kind = props.Kind,
+		MultLbl = multLbl,
+		CostLbl = costLbl,
+		Btn = btn,
+	}
 end
 
+-- All 3 Color-Coded Boards (Left = RED, Center = GREEN, Right = BLUE)
+local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } } = {
+	-- LEFT: RED BOARD (Boss Level + Game Speed)
+	{
+		ModelName = "UpgradeStation_Red",
+		BgColor = Color3.fromRGB(68, 24, 30),
+		Rows = {
+			{
+				Name = "BossLevelRow",
+				Order = 1,
+				Title = "BOSS LEVEL",
+				Icon = BOSS_ICON,
+				CardTop = Color3.fromRGB(238, 72, 82),
+				CardBot = Color3.fromRGB(156, 28, 38),
+				NeonBorder = Color3.fromRGB(255, 142, 148),
+				InnerDarkBorder = Color3.fromRGB(78, 14, 20),
+				BtnTop = Color3.fromRGB(255, 102, 108),
+				BtnBot = Color3.fromRGB(194, 38, 46),
+				BtnShadowColor = Color3.fromRGB(96, 18, 24),
+				BtnBorder = Color3.fromRGB(62, 12, 16),
+				Kind = "BossLevel",
+			},
+			{
+				Name = "GameSpeedRow",
+				Order = 2,
+				Title = "GAME SPEED",
+				Icon = SPEED_ICON,
+				CardTop = Color3.fromRGB(255, 126, 56),
+				CardBot = Color3.fromRGB(194, 62, 24),
+				NeonBorder = Color3.fromRGB(255, 198, 126),
+				InnerDarkBorder = Color3.fromRGB(88, 28, 10),
+				BtnTop = Color3.fromRGB(255, 162, 74),
+				BtnBot = Color3.fromRGB(218, 86, 28),
+				BtnShadowColor = Color3.fromRGB(112, 38, 12),
+				BtnBorder = Color3.fromRGB(72, 24, 8),
+				Kind = "GameSpeed",
+			},
+		},
+	},
+	-- CENTER: GREEN BOARD (Luck Boost + Roll Slots 1..6)
+	{
+		ModelName = "UpgradeStation_Green",
+		BgColor = Color3.fromRGB(24, 58, 36),
+		Rows = {
+			{
+				Name = "LuckRow",
+				Order = 1,
+				Title = "LUCK BOOST",
+				Icon = CLOVER_ICON,
+				CardTop = Color3.fromRGB(78, 224, 92),
+				CardBot = Color3.fromRGB(32, 152, 54),
+				NeonBorder = Color3.fromRGB(168, 255, 172),
+				InnerDarkBorder = Color3.fromRGB(18, 72, 26),
+				BtnTop = Color3.fromRGB(112, 252, 118),
+				BtnBot = Color3.fromRGB(38, 186, 56),
+				BtnShadowColor = Color3.fromRGB(18, 92, 28),
+				BtnBorder = Color3.fromRGB(14, 62, 22),
+				Kind = "Luck",
+			},
+			{
+				Name = "RollSlotsRow",
+				Order = 2,
+				Title = "ROLL SLOTS",
+				Icon = CHEST_ICON,
+				CardTop = Color3.fromRGB(52, 218, 152),
+				CardBot = Color3.fromRGB(20, 142, 98),
+				NeonBorder = Color3.fromRGB(142, 255, 216),
+				InnerDarkBorder = Color3.fromRGB(12, 68, 48),
+				BtnTop = Color3.fromRGB(84, 246, 178),
+				BtnBot = Color3.fromRGB(28, 172, 118),
+				BtnShadowColor = Color3.fromRGB(14, 86, 58),
+				BtnBorder = Color3.fromRGB(10, 56, 38),
+				Kind = "RollSlots",
+			},
+		},
+	},
+	-- RIGHT: BLUE BOARD (Damage Boost + Coin Boost)
+	{
+		ModelName = "UpgradeStation_Blue",
+		BgColor = Color3.fromRGB(26, 40, 74),
+		Rows = {
+			{
+				Name = "DamageRow",
+				Order = 1,
+				Title = "DAMAGE BOOST",
+				Icon = SWORD_ICON,
+				CardTop = Color3.fromRGB(72, 182, 255),
+				CardBot = Color3.fromRGB(30, 102, 212),
+				NeonBorder = Color3.fromRGB(148, 224, 255),
+				InnerDarkBorder = Color3.fromRGB(16, 48, 108),
+				BtnTop = Color3.fromRGB(102, 208, 255),
+				BtnBot = Color3.fromRGB(38, 126, 232),
+				BtnShadowColor = Color3.fromRGB(18, 62, 128),
+				BtnBorder = Color3.fromRGB(12, 42, 88),
+				Kind = "Damage",
+			},
+			{
+				Name = "CoinsRow",
+				Order = 2,
+				Title = "COIN BOOST",
+				Icon = COINS_STACK_ICON,
+				CardTop = Color3.fromRGB(255, 214, 68),
+				CardBot = Color3.fromRGB(218, 134, 24),
+				NeonBorder = Color3.fromRGB(255, 244, 146),
+				InnerDarkBorder = Color3.fromRGB(98, 54, 12),
+				BtnTop = Color3.fromRGB(255, 236, 98),
+				BtnBot = Color3.fromRGB(238, 156, 26),
+				BtnShadowColor = Color3.fromRGB(132, 74, 12),
+				BtnBorder = Color3.fromRGB(84, 44, 8),
+				Kind = "Coins",
+			},
+		},
+	},
+}
+
 local function mountOnPlot(plotId: number)
-	if boundPlotId == plotId and surfaceGui and surfaceGui.Parent and surfaceGui.Adornee then
-		return
+	if boundPlotId == plotId and #mountedGuis == 3 then
+		local allAlive = true
+		for _, g in ipairs(mountedGuis) do
+			if not g.Parent or not g.Adornee then
+				allAlive = false
+				break
+			end
+		end
+		if allAlive then return end
 	end
+
 	local world = Workspace:FindFirstChild("World")
 	local lobby = if world then world:FindFirstChild("LobbyIsland") else nil
 	local plots = if lobby then lobby:FindFirstChild("PlayerPlots") else nil
 	local plot = if plots then plots:FindFirstChild("Plot_" .. tostring(plotId)) else nil
-	local upgStation = if plot then plot:FindFirstChild("UpgradeStation") else nil
-	local boardFace = if upgStation then upgStation:FindFirstChild("UpgradeBoardFace") else nil
-	if not boardFace or not boardFace:IsA("BasePart") then
-		return
-	end
+	if not plot then return end
 
-	for _, ch in ipairs(boardFace:GetChildren()) do
-		if ch:IsA("SurfaceGui") then
-			ch.Enabled = false
+	for _, g in ipairs(mountedGuis) do
+		g:Destroy()
+	end
+	table.clear(mountedGuis)
+	table.clear(rowRefs)
+
+	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	for _, spec in ipairs(BOARD_SPECS) do
+		local upgStation = plot:FindFirstChild(spec.ModelName)
+		local boardFace = if upgStation then upgStation:FindFirstChild("UpgradeBoardFace") else nil
+		if boardFace and boardFace:IsA("BasePart") then
+			for _, ch in ipairs(boardFace:GetChildren()) do
+				if ch:IsA("SurfaceGui") then ch.Enabled = false end
+			end
+
+			local sg = Instance.new("SurfaceGui")
+			sg.Name = "Interactive_" .. spec.ModelName
+			sg.Adornee = boardFace
+			sg.Face = Enum.NormalId.Front
+			sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+			sg.CanvasSize = Vector2.new(640, 380)
+			sg.LightInfluence = 0
+			sg.Brightness = 1.18
+			sg.MaxDistance = 95
+			sg.ResetOnSpawn = false
+			sg.Parent = playerGui
+
+			local root = Instance.new("Frame")
+			root.Size = UDim2.fromScale(1, 1)
+			root.BackgroundColor3 = spec.BgColor
+			root.ClipsDescendants = true
+			root.Parent = sg
+			addStudOverlay(root, 0.055, 0.095, 0.72, 0)
+
+			local rowsContainer = Instance.new("Frame")
+			rowsContainer.Name = "Rows"
+			rowsContainer.Size = UDim2.fromScale(0.94, 0.90)
+			rowsContainer.Position = UDim2.fromScale(0.03, 0.05)
+			rowsContainer.BackgroundTransparency = 1
+			rowsContainer.ZIndex = 2
+			rowsContainer.Parent = root
+
+			local list = Instance.new("UIListLayout")
+			list.SortOrder = Enum.SortOrder.LayoutOrder
+			list.VerticalAlignment = Enum.VerticalAlignment.Center
+			list.Padding = UDim.new(0.06, 0)
+			list.Parent = rowsContainer
+
+			for _, rSpec in ipairs(spec.Rows) do
+				rowRefs[rSpec.Kind] = buildRow(rowsContainer, rSpec)
+			end
+
+			table.insert(mountedGuis, sg)
 		end
 	end
 
-	if surfaceGui then
-		surfaceGui:Destroy()
+	if #mountedGuis > 0 then
+		boundPlotId = plotId
 	end
-
-	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
-	local sg = Instance.new("SurfaceGui")
-	sg.Name = "PlotUpgradeBoardInteractive"
-	sg.Adornee = boardFace
-	sg.Face = Enum.NormalId.Front
-	sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	sg.CanvasSize = Vector2.new(640, 380)
-	sg.LightInfluence = 0
-	sg.Brightness = 1.18
-	sg.MaxDistance = 85
-	sg.ResetOnSpawn = false
-	sg.Parent = playerGui
-
-	local root = Instance.new("Frame")
-	root.Size = UDim2.fromScale(1, 1)
-	root.BackgroundColor3 = Color3.fromRGB(64, 42, 28)
-	root.ClipsDescendants = true
-	root.Parent = sg
-	addStudOverlay(root, 0.055, 0.095, 0.72, 0)
-
-	local rowsContainer = Instance.new("Frame")
-	rowsContainer.Name = "Rows"
-	rowsContainer.Size = UDim2.fromScale(0.94, 0.90)
-	rowsContainer.Position = UDim2.fromScale(0.03, 0.05)
-	rowsContainer.BackgroundTransparency = 1
-	rowsContainer.ZIndex = 2
-	rowsContainer.Parent = root
-
-	local list = Instance.new("UIListLayout")
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.VerticalAlignment = Enum.VerticalAlignment.Center
-	list.Padding = UDim.new(0.06, 0)
-	list.Parent = rowsContainer
-
-	luckMultLbl, luckCostLbl, luckBtnRef = buildRow(rowsContainer, {
-		Name = "LuckRow",
-		Order = 1,
-		Title = "LUCK BOOST",
-		Icon = CLOVER_ICON,
-		CardTop = Color3.fromRGB(78, 224, 92),
-		CardBot = Color3.fromRGB(32, 152, 54),
-		NeonBorder = Color3.fromRGB(168, 255, 172),
-		InnerDarkBorder = Color3.fromRGB(18, 72, 26),
-		BtnTop = Color3.fromRGB(112, 252, 118),
-		BtnBot = Color3.fromRGB(38, 186, 56),
-		BtnShadowColor = Color3.fromRGB(18, 92, 28),
-		BtnBorder = Color3.fromRGB(14, 62, 22),
-		Kind = "Luck",
-	})
-
-	coinMultLbl, coinCostLbl, coinBtnRef = buildRow(rowsContainer, {
-		Name = "CoinsRow",
-		Order = 2,
-		Title = "COIN BOOST",
-		Icon = COINS_STACK_ICON,
-		CardTop = Color3.fromRGB(255, 214, 68),
-		CardBot = Color3.fromRGB(218, 134, 24),
-		NeonBorder = Color3.fromRGB(255, 244, 146),
-		InnerDarkBorder = Color3.fromRGB(98, 54, 12),
-		BtnTop = Color3.fromRGB(255, 236, 98),
-		BtnBot = Color3.fromRGB(238, 156, 26),
-		BtnShadowColor = Color3.fromRGB(132, 74, 12),
-		BtnBorder = Color3.fromRGB(84, 44, 8),
-		Kind = "Coins",
-	})
-
-	surfaceGui = sg
-	boundPlotId = plotId
 end
 
 function PlotBoardController.Start(onBuy: (kind: string) -> ())
@@ -446,6 +552,22 @@ function PlotBoardController.Start(onBuy: (kind: string) -> ())
 	task.defer(tryBind)
 end
 
+local function updateRowUI(kind: string, curLvl: number, coins: number, formatVal: (number) -> string)
+	local ref = rowRefs[kind]
+	if not ref then return end
+	local maxLvl = Constants.GetMaxUpgradeLevel(kind)
+	if curLvl >= maxLvl then
+		ref.MultLbl.Text = formatVal(curLvl) .. " MAX"
+		ref.CostLbl.Text = "MAX"
+		ref.Btn.BackgroundTransparency = 0.25
+	else
+		local cost = Constants.GetUpgradeCost(kind, curLvl)
+		ref.MultLbl.Text = string.format("%s → %s", formatVal(curLvl), formatVal(curLvl + 1))
+		ref.CostLbl.Text = Constants.FormatNumber(cost)
+		ref.Btn.BackgroundTransparency = if coins >= cost then 0 else 0.30
+	end
+end
+
 function PlotBoardController.Render(profile: any)
 	local pid = Players.LocalPlayer:GetAttribute("AssignedPlotId")
 	if type(pid) == "number" then
@@ -453,35 +575,16 @@ function PlotBoardController.Render(profile: any)
 	end
 	if not profile then return end
 
-	local luckLvl = profile.LuckLevel or 1
-	local coinLvl = profile.CoinLevel or 1
 	local coins = profile.Coins or 0
-
-	if luckMultLbl and luckCostLbl and luckBtnRef then
-		if luckLvl >= Constants.UPGRADE_MAX_LEVEL then
-			luckMultLbl.Text = string.format("x%d MAX", luckLvl)
-			luckCostLbl.Text = "MAX"
-			luckBtnRef.BackgroundTransparency = 0.25
-		else
-			local cost = Constants.GetUpgradeCost("Luck", luckLvl)
-			luckMultLbl.Text = string.format("x%d → x%d", luckLvl, luckLvl + 1)
-			luckCostLbl.Text = Constants.FormatNumber(cost)
-			luckBtnRef.BackgroundTransparency = if coins >= cost then 0 else 0.30
-		end
-	end
-
-	if coinMultLbl and coinCostLbl and coinBtnRef then
-		if coinLvl >= Constants.UPGRADE_MAX_LEVEL then
-			coinMultLbl.Text = string.format("x%d MAX", coinLvl)
-			coinCostLbl.Text = "MAX"
-			coinBtnRef.BackgroundTransparency = 0.25
-		else
-			local cost = Constants.GetUpgradeCost("Coins", coinLvl)
-			coinMultLbl.Text = string.format("x%d → x%d", coinLvl, coinLvl + 1)
-			coinCostLbl.Text = Constants.FormatNumber(cost)
-			coinBtnRef.BackgroundTransparency = if coins >= cost then 0 else 0.30
-		end
-	end
+	-- Red Board
+	updateRowUI("BossLevel", profile.BossLevel or 1, coins, function(n) return "Lv." .. tostring(n) end)
+	updateRowUI("GameSpeed", profile.GameSpeedLevel or 1, coins, function(n) return string.format("%.2gx", 1 + (n - 1) * 0.25) end)
+	-- Green Board
+	updateRowUI("Luck", profile.LuckLevel or 1, coins, function(n) return "x" .. tostring(n) end)
+	updateRowUI("RollSlots", profile.RollSlotsLevel or 1, coins, function(n) return tostring(n) .. "x" end)
+	-- Blue Board
+	updateRowUI("Damage", profile.DamageLevel or 1, coins, function(n) return string.format("+%d%%", (n - 1) * 25) end)
+	updateRowUI("Coins", profile.CoinLevel or 1, coins, function(n) return "x" .. tostring(n) end)
 end
 
 return PlotBoardController

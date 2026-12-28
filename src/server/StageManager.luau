@@ -13,7 +13,6 @@ local StageManager = {}
 
 local StateSync = Remotes.Get("StateSync")
 
--- Profile & plot-centric client state sync (faraway Stage1 battle plate removed!)
 function StageManager.BuildClientState(player: Player)
 	local profile = DataManager.Get(player)
 	return {
@@ -22,7 +21,11 @@ function StageManager.BuildClientState(player: Player)
 			Gems = profile.Gems,
 			Coins = profile.Coins,
 			Wins = profile.Wins,
+			BossLevel = profile.BossLevel or 1,
+			GameSpeedLevel = profile.GameSpeedLevel or 1,
 			LuckLevel = profile.LuckLevel or 1,
+			RollSlotsLevel = profile.RollSlotsLevel or 1,
+			DamageLevel = profile.DamageLevel or 1,
 			CoinLevel = profile.CoinLevel or 1,
 			OwnedUnits = profile.OwnedUnits,
 			UnitLevels = profile.UnitLevels or {},
@@ -57,7 +60,6 @@ function StageManager.SyncAll()
 	end
 end
 
--- Legacy no-op stubs kept safe in case any old action fires
 function StageManager.EnterStage(_player: Player) end
 function StageManager.LeaveStage(_player: Player) end
 function StageManager.ResetMatch() end

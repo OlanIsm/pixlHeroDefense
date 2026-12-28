@@ -12,7 +12,14 @@ export type PlayerProfile = {
 	Gems: number,
 	Coins: number,
 	Wins: number,
+	-- Red Board (Battle)
+	BossLevel: number,
+	GameSpeedLevel: number,
+	-- Green Board (Roll / Gacha)
 	LuckLevel: number,
+	RollSlotsLevel: number,
+	-- Blue Board (Stage Boost)
+	DamageLevel: number,
 	CoinLevel: number,
 	OwnedUnits: { [string]: number },
 	UnitLevels: { [string]: number },
@@ -48,13 +55,25 @@ local function createDefaultProfile(): PlayerProfile
 		Gems = Constants.STARTING_GEMS,
 		Coins = Constants.STARTING_LOBBY_COINS,
 		Wins = 0,
+		BossLevel = 1,
+		GameSpeedLevel = 1,
 		LuckLevel = 1,
+		RollSlotsLevel = 1, -- Starts at 1 pedestal per roll; upgrades up to 6!
+		DamageLevel = 1,
 		CoinLevel = 1,
 		OwnedUnits = owned,
 		UnitLevels = levels,
 		DiscoveredUnits = discovered,
 		Party = party,
 	}
+end
+
+local function clampLevel(val: any, kind: string): number
+	local maxL = Constants.GetMaxUpgradeLevel(kind)
+	if type(val) == "number" then
+		return math.clamp(math.floor(val), 1, maxL)
+	end
+	return 1
 end
 
 local function sanitizeProfile(raw: any): PlayerProfile
@@ -67,8 +86,12 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		Gems = if type(raw.Gems) == "number" then math.max(0, math.floor(raw.Gems)) else def.Gems,
 		Coins = if type(raw.Coins) == "number" then math.max(0, math.floor(raw.Coins)) else def.Coins,
 		Wins = if type(raw.Wins) == "number" then math.max(0, math.floor(raw.Wins)) else 0,
-		LuckLevel = if type(raw.LuckLevel) == "number" then math.clamp(math.floor(raw.LuckLevel), 1, Constants.UPGRADE_MAX_LEVEL) else 1,
-		CoinLevel = if type(raw.CoinLevel) == "number" then math.clamp(math.floor(raw.CoinLevel), 1, Constants.UPGRADE_MAX_LEVEL) else 1,
+		BossLevel = clampLevel(raw.BossLevel, "BossLevel"),
+		GameSpeedLevel = clampLevel(raw.GameSpeedLevel, "GameSpeed"),
+		LuckLevel = clampLevel(raw.LuckLevel, "Luck"),
+		RollSlotsLevel = clampLevel(raw.RollSlotsLevel, "RollSlots"),
+		DamageLevel = clampLevel(raw.DamageLevel, "Damage"),
+		CoinLevel = clampLevel(raw.CoinLevel, "Coins"),
 		OwnedUnits = {},
 		UnitLevels = {},
 		DiscoveredUnits = {},

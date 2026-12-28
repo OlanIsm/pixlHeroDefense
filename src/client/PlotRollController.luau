@@ -22,7 +22,7 @@ local LobbyIsland = World:WaitForChild("LobbyIsland")
 local leverRestPivots: { [Model]: CFrame } = {}
 local activeRollTokens: { [number]: number } = {}
 
-local DEFAULT_PAD_GOLD = Color3.fromRGB(244, 194, 48)
+local DEFAULT_PAD_WHITE = Color3.fromRGB(244, 248, 255)
 
 local function playTickSound(pitch: number, volume: number?)
 	pcall(function()
@@ -70,7 +70,6 @@ local function setPadGlowColor(slotModel: Model, color: Color3)
 	end
 end
 
--- Embedded front plaque on each pedestal (shows Name+Lv and Buy Price, zero floating holograms!)
 local function setSlotPlaque(
 	slotModel: Model,
 	visible: boolean,
@@ -128,7 +127,6 @@ local function emitRevealBurst(anchor: BasePart, color: Color3, isHighRarity: bo
 	Debris:AddItem(att, 1.5)
 end
 
--- Spawns either a pitch-black silhouette hero or a full-color classic stud hero on a pedestal!
 local function spawnHeroOnSlot(
 	displayFolder: Folder,
 	slotModel: Model,
@@ -247,7 +245,7 @@ local function animateHeroPop(hero: Model, anchor: BasePart)
 	end)
 end
 
-local function playPlotRollSequence(plotId: number, offers: { { UnitId: string, Level: number, Price: number } })
+local function playPlotRollSequence(plotId: number, offers: { { SlotIndex: number, UnitId: string, Level: number, Price: number } })
 	local machine = getPlotRollMachine(plotId)
 	if not machine then return end
 
@@ -268,19 +266,21 @@ local function playPlotRollSequence(plotId: number, offers: { { UnitId: string, 
 		displayFolder:ClearAllChildren()
 	end
 
-	local slots: { Model } = {}
+	-- Reset ALL 6 pedestals to clean pure WHITE & hide all plaques!
+	local allSlots: { [number]: Model } = {}
 	for i = 1, Constants.PLOT_ROLL_SLOTS do
 		local sm = slotsFolder:FindFirstChild("RollSlot_" .. tostring(i))
 		if sm and sm:IsA("Model") then
-			slots[i] = sm
+			allSlots[i] = sm
 			setSlotPlaque(sm, false)
+			setPadGlowColor(sm, DEFAULT_PAD_WHITE)
 		end
 	end
 
-	-- Phase 1: Pull mechanical lever!
+	-- Phase 1: Pull mechanical leg-level lever!
 	animateLeverPull(machine)
 
-	-- Phase 2: Black Silhouette Roulette Spin!
+	-- Phase 2: Black Silhouette Roulette Spin ONLY on active rolled slots (1..6 based on RollSlots upgrade!)
 	local unitPool = Units.List
 	local prevUnitIds: { [number]: string } = {}
 	local delays = { 0.065, 0.07, 0.075, 0.085, 0.095, 0.11, 0.13, 0.16, 0.20, 0.25, 0.30 }
@@ -290,15 +290,19 @@ local function playPlotRollSequence(plotId: number, offers: { { UnitId: string, 
 	for stepIdx, dt in ipairs(delays) do
 		if activeRollTokens[plotId] ~= token or not machine.Parent then return end
 
-		local flashColor = if stepIdx % 2 == 0 then Color3.fromRGB(220, 238, 255) else Color3.fromRGB(120, 140, 175)
-		for i = 1, #slots do
-			local pick = unitPool[math.random(1, #unitPool)].Id
-			if #unitPool > 1 and pick == prevUnitIds[i] then
-				pick = unitPool[(math.random(1, #unitPool - 1) % #unitPool) + 1].Id
+		local flashColor = if stepIdx % 2 == 0 then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(180, 194, 220)
+		for _, offer in ipairs(offers) do
+			local sIdx = offer.SlotIndex
+			local sm = allSlots[sIdx]
+			if sm then
+				local pick = unitPool[math.random(1, #unitPool)].Id
+				if #unitPool > 1 and pick == prevUnitIds[sIdx] then
+					pick = unitPool[(math.random(1, #unitPool - 1) % #unitPool) + 1].Id
+				end
+				prevUnitIds[sIdx] = pick
+				spawnHeroOnSlot(displayFolder :: Folder, sm, sIdx, pick, true, 0)
+				setPadGlowColor(sm, flashColor)
 			end
-			prevUnitIds[i] = pick
-			spawnHeroOnSlot(displayFolder :: Folder, slots[i], i, pick, true, 0)
-			setPadGlowColor(slots[i], flashColor)
 		end
 
 		playTickSound(0.9 + (stepIdx / #delays) * 0.45, 0.22)
@@ -308,28 +312,27 @@ local function playPlotRollSequence(plotId: number, offers: { { UnitId: string, 
 	if activeRollTokens[plotId] ~= token or not machine.Parent then return end
 
 	-- Suspense freeze on final heroes' black silhouettes!
-	for i = 1, #slots do
-		local offer = offers[i]
-		if offer then
-			spawnHeroOnSlot(displayFolder :: Folder, slots[i], i, offer.UnitId, true, 0)
-			setPadGlowColor(slots[i], Color3.fromRGB(255, 255, 255))
+	for _, offer in ipairs(offers) do
+		local sm = allSlots[offer.SlotIndex]
+		if sm then
+			spawnHeroOnSlot(displayFolder :: Folder, sm, offer.SlotIndex, offer.UnitId, true, 0)
+			setPadGlowColor(sm, Color3.fromRGB(255, 255, 255))
 		end
 	end
 	playTickSound(1.5, 0.28)
 	task.wait(0.24)
 
-	-- Phase 3: Staggered Full-Color Reveal + Show Buy Price Plaque on Each Pedestal!
-	for i = 1, #slots do
+	-- Phase 3: Staggered Full-Color Reveal + Rarity Crystals/Particles + Price Plaque on active slots!
+	for _, offer in ipairs(offers) do
 		if activeRollTokens[plotId] ~= token or not machine.Parent then return end
 
-		local offer = offers[i]
-		local slotModel = slots[i]
-		if offer and slotModel then
+		local slotModel = allSlots[offer.SlotIndex]
+		if slotModel then
 			local def = Units.ById[offer.UnitId] or Units.List[1]
-			local rarityColor = Units.RarityColors[def.Rarity] or DEFAULT_PAD_GOLD
+			local rarityColor = Units.RarityColors[def.Rarity] or DEFAULT_PAD_WHITE
 			local rank = Units.RarityRank[def.Rarity] or 1
 
-			local hero = spawnHeroOnSlot(displayFolder :: Folder, slotModel, i, def.Id, false, 1.55)
+			local hero = spawnHeroOnSlot(displayFolder :: Folder, slotModel, offer.SlotIndex, def.Id, false, 1.55)
 			setPadGlowColor(slotModel, rarityColor)
 			setSlotPlaque(
 				slotModel,
@@ -387,7 +390,7 @@ end
 
 function PlotRollController.Start()
 	local PlotRollFx = Remotes.Get("PlotRollFx")
-	PlotRollFx.OnClientEvent:Connect(function(plotId: number, offers: { { UnitId: string, Level: number, Price: number } })
+	PlotRollFx.OnClientEvent:Connect(function(plotId: number, offers: { { SlotIndex: number, UnitId: string, Level: number, Price: number } })
 		if type(plotId) ~= "number" or type(offers) ~= "table" then return end
 		task.spawn(playPlotRollSequence, plotId, offers)
 	end)

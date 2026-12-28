@@ -21,17 +21,17 @@ local World = Workspace:WaitForChild("World")
 local LobbyIsland = World:WaitForChild("LobbyIsland")
 
 type RolledOffer = {
+	SlotIndex: number,
 	UnitId: string,
 	Level: number,
 	Price: number,
 	Claimed: boolean,
 }
 
--- Track player -> assigned Plot (Plot_1 .. Plot_6)
 local playerPlots: { [number]: number } = {}
 local plotRollingUntil: { [number]: number } = {}
 local plotRollToken: { [number]: number } = {}
-local plotRolledOffers: { [number]: { RolledOffer } } = {}
+local plotRolledOffers: { [number]: { [number]: RolledOffer } } = {}
 
 local function getPlotFolder(plotId: number): Folder?
 	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
@@ -48,12 +48,12 @@ local function getSlotClaimPrompt(plotId: number, slotIndex: number): ProximityP
 	return if p and p:IsA("ProximityPrompt") then p else nil
 end
 
-local function setPlotClaimPromptsEnabled(plotId: number, offers: { RolledOffer }?, enabled: boolean)
+local function setPlotClaimPromptsEnabled(plotId: number, offersBySlot: { [number]: RolledOffer }?, enabled: boolean)
 	for i = 1, Constants.PLOT_ROLL_SLOTS do
 		local prompt = getSlotClaimPrompt(plotId, i)
 		if prompt then
-			if enabled and offers and offers[i] and not offers[i].Claimed then
-				local offer = offers[i]
+			local offer = if offersBySlot then offersBySlot[i] else nil
+			if enabled and offer and not offer.Claimed then
 				local def = Units.ById[offer.UnitId] or Units.List[1]
 				prompt.ActionText = string.format("Buy (%s Coins)", Constants.FormatNumber(offer.Price))
 				prompt.ObjectText = string.format("%s Lv.%d [%s]", def.Name, offer.Level, def.Rarity)
@@ -135,7 +135,6 @@ local function releasePlot(player: Player)
 	updatePlotSign(id, "PLOT " .. id)
 end
 
--- Fast-travel Areas teleport handler (Sacred Tree Hub, My Plot, Waterfall Sanctuary)
 local function handleTeleportArea(player: Player, areaId: string)
 	if type(areaId) ~= "string" then return end
 
@@ -168,7 +167,6 @@ local function handleTeleportArea(player: Player, areaId: string)
 	end
 end
 
--- Party toggle handler
 local function handleToggleParty(player: Player, unitId: string)
 	if type(unitId) ~= "string" or not Units.ById[unitId] then
 		return
@@ -193,7 +191,6 @@ local function handleToggleParty(player: Player, unitId: string)
 	StageManager.SyncPlayer(player)
 end
 
--- Equip Best Party handler (picks up to 6 strongest owned heroes by Rarity -> Level -> DPS!)
 local function handleEquipBest(player: Player)
 	local profile = DataManager.Get(player)
 	local owned = {}
@@ -233,35 +230,80 @@ local function handleEquipBest(player: Player)
 	ToastMessage:FireClient(player, string.format("Equipped Best Party (%d/%d)!", #newParty, Constants.MAX_PARTY_SIZE), Color3.fromRGB(92, 246, 118))
 end
 
--- Plot Upgrade Board handler (Luck Multiplier & Coin Multiplier!)
+-- ============================================================
+-- 3 COLOR-CODED UPGRADE BOARDS HANDLER (RED / GREEN / BLUE)
+-- Red: BossLevel, GameSpeed | Green: Luck, RollSlots | Blue: Damage, Coins
+-- ============================================================
+local UPGRADE_META: { [string]: { Field: string, Label: string, Color: Color3, FormatNext: (number) -> string } } = {
+	BossLevel = {
+		Field = "BossLevel",
+		Label = "Boss Level",
+		Color = Color3.fromRGB(255, 96, 102),
+		FormatNext = function(n) return "Lv." .. tostring(n) end,
+	},
+	GameSpeed = {
+		Field = "GameSpeedLevel",
+		Label = "Game Speed",
+		Color = Color3.fromRGB(255, 148, 72),
+		FormatNext = function(n) return string.format("%.2gx", 1 + (n - 1) * 0.25) end,
+	},
+	Luck = {
+		Field = "LuckLevel",
+		Label = "Luck Boost",
+		Color = Color3.fromRGB(92, 246, 118),
+		FormatNext = function(n) return "x" .. tostring(n) end,
+	},
+	RollSlots = {
+		Field = "RollSlotsLevel",
+		Label = "Roll Slots",
+		Color = Color3.fromRGB(72, 244, 178),
+		FormatNext = function(n) return tostring(n) .. " Pedestals" end,
+	},
+	Damage = {
+		Field = "DamageLevel",
+		Label = "Damage Boost",
+		Color = Color3.fromRGB(82, 198, 255),
+		FormatNext = function(n) return string.format("+%d%%", (n - 1) * 25) end,
+	},
+	Coins = {
+		Field = "CoinLevel",
+		Label = "Coin Boost",
+		Color = Color3.fromRGB(255, 224, 72),
+		FormatNext = function(n) return "x" .. tostring(n) end,
+	},
+}
+
 local function handleBuyPlotUpgrade(player: Player, kind: any)
-	if kind ~= "Luck" and kind ~= "Coins" then return end
-	local profile = DataManager.Get(player)
-	local curLvl = if kind == "Luck" then (profile.LuckLevel or 1) else (profile.CoinLevel or 1)
-	if curLvl >= Constants.UPGRADE_MAX_LEVEL then
-		ToastMessage:FireClient(player, kind .. " Upgrade is already MAX!", Color3.fromRGB(255, 212, 72))
+	if type(kind) ~= "string" then return end
+	local meta = UPGRADE_META[kind]
+	if not meta then return end
+
+	local profile: any = DataManager.Get(player)
+	local curLvl = (profile[meta.Field] :: number?) or 1
+	local maxLvl = Constants.GetMaxUpgradeLevel(kind)
+	if curLvl >= maxLvl then
+		ToastMessage:FireClient(player, meta.Label .. " is already MAX!", Color3.fromRGB(255, 212, 72))
 		return
 	end
+
 	local cost = Constants.GetUpgradeCost(kind, curLvl)
 	if profile.Coins < cost then
-		ToastMessage:FireClient(player, string.format("Need %s Coins to upgrade %s!", Constants.FormatNumber(cost), kind), Color3.fromRGB(255, 96, 96))
+		ToastMessage:FireClient(player, string.format("Need %s Coins to upgrade %s!", Constants.FormatNumber(cost), meta.Label), Color3.fromRGB(255, 96, 96))
 		return
 	end
+
 	profile.Coins -= cost
-	if kind == "Luck" then
-		profile.LuckLevel = curLvl + 1
-	else
-		profile.CoinLevel = curLvl + 1
-	end
+	local nextLvl = curLvl + 1
+	profile[meta.Field] = nextLvl
+
 	DataManager.UpdateLeaderstats(player)
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
-	local col = if kind == "Luck" then Color3.fromRGB(92, 246, 118) else Color3.fromRGB(255, 224, 72)
-	ToastMessage:FireClient(player, string.format("%s upgraded to x%d!", kind, curLvl + 1), col)
+	ToastMessage:FireClient(player, string.format("%s upgraded to %s!", meta.Label, meta.FormatNext(nextLvl)), meta.Color)
 end
 
 -- ============================================================
--- ON-PLOT 6-PEDESTAL LEVER ROLL (100% FREE TO ROLL; PAY COINS TO BUY HEROES!)
+-- ON-PLOT LEVER ROLL (FREE TO ROLL! Active pedestal count = RollSlotsLevel 1..6!)
 -- ============================================================
 local function handlePullPlotLever(player: Player, targetPlotId: number?)
 	local pid = playerPlots[player.UserId] or assignPlot(player)
@@ -280,45 +322,46 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 	end
 
 	local profile = DataManager.Get(player)
-	plotRollingUntil[pid] = now + 3.1
+	local rollSlotsLvl = math.clamp(profile.RollSlotsLevel or 1, 1, Constants.PLOT_ROLL_SLOTS)
+	local activeSlots = Constants.ROLL_SLOT_PATTERNS[rollSlotsLvl] or { 5 }
+
+	local totalAnimDur = 1.9 + #activeSlots * 0.16
+	plotRollingUntil[pid] = now + totalAnimDur
 	local token = (plotRollToken[pid] or 0) + 1
 	plotRollToken[pid] = token
 
-	-- Disable previous claim prompts while spinning
 	setPlotClaimPromptsEnabled(pid, nil, false)
 
-	-- Roll 6 free hero offers (each has Rarity + Level + Price scaled by Rarity & Level!)
-	local offers: { RolledOffer } = {}
+	local offersBySlot: { [number]: RolledOffer } = {}
 	local clientPayload = {}
-	for i = 1, Constants.PLOT_ROLL_SLOTS do
+	for _, slotIndex in ipairs(activeSlots) do
 		local unit, lvl = Units.RollHeroWithLevel(profile.LuckLevel or 1)
 		local price = Units.GetBuyPrice(unit.Id, lvl)
-		offers[i] = {
+		offersBySlot[slotIndex] = {
+			SlotIndex = slotIndex,
 			UnitId = unit.Id,
 			Level = lvl,
 			Price = price,
 			Claimed = false,
 		}
-		clientPayload[i] = {
+		table.insert(clientPayload, {
+			SlotIndex = slotIndex,
 			UnitId = unit.Id,
 			Level = lvl,
 			Price = price,
-		}
+		})
 	end
-	plotRolledOffers[pid] = offers
+	plotRolledOffers[pid] = offersBySlot
 
-	-- Broadcast lever pull + black silhouette roulette + staggered reveal to everyone!
 	PlotRollFx:FireAllClients(pid, clientPayload)
 
-	-- Enable claim prompts on all 6 pedestals right as the reveal completes
-	task.delay(2.85, function()
+	task.delay(totalAnimDur - 0.15, function()
 		if plotRollToken[pid] == token and player.Parent then
-			setPlotClaimPromptsEnabled(pid, offers, true)
+			setPlotClaimPromptsEnabled(pid, offersBySlot, true)
 		end
 	end)
 end
 
--- Claim / Buy an individual revealed hero from pedestal 1..6!
 local function handleClaimPlotHero(player: Player, plotId: number, slotIndex: number)
 	local pid = playerPlots[player.UserId]
 	if not pid or pid ~= plotId then
@@ -356,12 +399,10 @@ local function handleClaimPlotHero(player: Player, plotId: number, slotIndex: nu
 	profile.UnitLevels[def.Id] = math.max(profile.UnitLevels[def.Id] or 0, offer.Level)
 	profile.DiscoveredUnits[def.Id] = true
 
-	-- Auto-equip into empty party slot if not already equipped
 	if not table.find(profile.Party, def.Id) and #profile.Party < Constants.MAX_PARTY_SIZE then
 		table.insert(profile.Party, def.Id)
 	end
 
-	-- Disable that pedestal's prompt & notify all clients!
 	local prompt = getSlotClaimPrompt(pid, slotIndex)
 	if prompt then prompt.Enabled = false end
 
@@ -378,7 +419,6 @@ local function handleClaimPlotHero(player: Player, plotId: number, slotIndex: nu
 	)
 end
 
--- Bind all 6 PlotRollMachine Pull Levers AND all 6x6 Pedestal Claim Prompts/Clicks!
 local function bindPlotRollMachines()
 	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
 	if not plots then return end
@@ -424,7 +464,6 @@ local function bindPlotRollMachines()
 end
 bindPlotRollMachines()
 
--- Central Action Router
 RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any, arg2: any)
 	if action == "PullPlotLever" then
 		handlePullPlotLever(player, if type(arg1) == "number" then arg1 else nil)
