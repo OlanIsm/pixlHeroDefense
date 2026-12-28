@@ -26,7 +26,7 @@ local GOLD_COLORS = {
 }
 
 local STAR_SPARKLE_TEX = "rbxthumb://type=Asset&id=17368097932&w=150&h=150" -- Crisp twinkling star glint!
-local SINGLE_COIN_ICON = "rbxthumb://type=Asset&id=118373110223745&w=150&h=150" -- Transparent single shiny gold star coin PNG!
+local SINGLE_COIN_ICON = "rbxassetid://132123388448433" -- Verified crisp transparent outlined gold star coin PNG!
 
 type PickupCallbacks = {
 	ReserveCurrency: ((currencyKey: string, amount: number) -> ())?,
