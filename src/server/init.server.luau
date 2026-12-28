@@ -38,19 +38,19 @@ local function getPlotFolder(plotId: number): Folder?
 	return if plots then plots:FindFirstChild("Plot_" .. tostring(plotId)) :: Folder? else nil
 end
 
-local function updatePlotSign(plotId: number, title: string, subtitle: string)
+local function updatePlotSign(plotId: number, title: string, _subtitle: string)
 	local pf = getPlotFolder(plotId)
 	if not pf then return end
 	local crown = pf:FindFirstChild("GateCrown")
 	if not crown then return end
-	local bb = crown:FindFirstChildOfClass("BillboardGui")
-	if not bb then return end
-	local labels = {}
-	for _, d in ipairs(bb:GetDescendants()) do
-		if d:IsA("TextLabel") then table.insert(labels, d) end
+	for _, sg in ipairs(crown:GetChildren()) do
+		if sg:IsA("SurfaceGui") then
+			local lbl = sg:FindFirstChild("PlotTitle", true)
+			if lbl and lbl:IsA("TextLabel") then
+				lbl.Text = title
+			end
+		end
 	end
-	if labels[1] then labels[1].Text = title end
-	if labels[2] then labels[2].Text = subtitle end
 end
 
 local function teleportToAssignedPlot(player: Player, plotId: number)
