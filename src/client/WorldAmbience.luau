@@ -1,5 +1,6 @@
 --!strict
 
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -199,9 +200,60 @@ function WorldAmbience.Start()
 	motes.LightEmission = 0.85
 	motes.Parent = moteHost
 
+	-- Camera-Occlusion Semi-Transparency for Giant Sacred Tree Canopy Leaves!
+	local fadedLeaves: { [BasePart]: boolean } = {}
+	local camFadeAccum = 0
+	local localPlayer = Players.LocalPlayer
+
 	local startTime = os.clock()
 	RunService.RenderStepped:Connect(function(dt: number)
 		local t = os.clock() - startTime
+
+		-- Smoothly fade any SacredLeaf blocking the player's camera view!
+		camFadeAccum += dt
+		if camFadeAccum >= 0.08 then
+			camFadeAccum = 0
+			local cam = Workspace.CurrentCamera
+			local char = localPlayer.Character
+			local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
+			local currentlyBlocking: { [BasePart]: boolean } = {}
+
+			if cam and hrp and hrp:IsA("BasePart") then
+				local plaza = Lobby:FindFirstChild("CentralPlaza")
+				local sacred = if plaza then plaza:FindFirstChild("SacredWorldTree") else nil
+				local leavesFolder = if sacred then sacred:FindFirstChild("CanopyLeaves") else nil
+				if leavesFolder then
+					local castList = { hrp.Position, hrp.Position + Vector3.new(0, 3, 0) }
+					local hitParts = cam:GetPartsObscuringTarget(castList, { char })
+					for _, hp in ipairs(hitParts) do
+						if hp:IsA("BasePart") and hp:IsDescendantOf(leavesFolder) then
+							currentlyBlocking[hp] = true
+						end
+					end
+				end
+			end
+
+			-- Fade IN occlusion (semi-transparent 0.72)
+			for leaf in pairs(currentlyBlocking) do
+				if not fadedLeaves[leaf] then
+					fadedLeaves[leaf] = true
+					TweenService:Create(leaf, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+						Transparency = 0.72,
+					}):Play()
+				end
+			end
+			-- Restore leaves no longer blocking the camera
+			for leaf in pairs(fadedLeaves) do
+				if not currentlyBlocking[leaf] then
+					fadedLeaves[leaf] = nil
+					if leaf.Parent then
+						TweenService:Create(leaf, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+							Transparency = 0,
+						}):Play()
+					end
+				end
+			end
+		end
 		for _, item in ipairs(bobItems) do
 			if item.Model.Parent then
 				local dy = math.sin(t * item.Speed + item.Phase) * item.Amp
