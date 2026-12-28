@@ -53,7 +53,17 @@ function SoundController.PlaySummon()
 end
 
 function SoundController.PlayUpgrade()
-	playOneShot(SOUNDS.Upgrade, 0.3, 1.65)
+	playOneShot(SOUNDS.Upgrade, 0.28, 1.55)
+	task.delay(0.07, function()
+		playOneShot(SOUNDS.Upgrade, 0.30, 1.98)
+	end)
+end
+
+function SoundController.PlayError()
+	playOneShot(SOUNDS.Click, 0.26, 0.56)
+	task.delay(0.06, function()
+		playOneShot(SOUNDS.Click, 0.22, 0.44)
+	end)
 end
 
 function SoundController.PlayShoot()

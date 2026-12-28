@@ -1,7 +1,9 @@
 --!strict
 
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -32,6 +34,19 @@ local mountedGuis: { SurfaceGui } = {}
 local rowRefs: { [string]: RowRef } = {}
 local boundPlotId: number? = nil
 local onBuyCallback: ((string) -> ())? = nil
+local boardRestPivots: { [Model]: CFrame } = {}
+local boardAnimTokens: { [Model]: number } = {}
+
+local KIND_TO_STATION: { [string]: string } = {
+	BossLevel = "UpgradeStation_Red",
+	GameSpeed = "UpgradeStation_Red",
+	Luck = "UpgradeStation_Green",
+	RollSlots = "UpgradeStation_Green",
+	Damage = "UpgradeStation_Blue",
+	Coins = "UpgradeStation_Blue",
+}
+
+local STAR_SPARKLE_TEX = "rbxthumb://type=Asset&id=17368097932&w=150&h=150"
 
 -- Crisp 100% Scale circular glossy single gold coin (zero white JPG box!)
 local function addSingleCoinBadge(parent: Instance, size: UDim2, pos: UDim2, zBase: number)
@@ -598,6 +613,120 @@ function PlotBoardController.Render(profile: any)
 	-- Blue Board
 	updateRowUI("Damage", profile.DamageLevel or 1, coins, function(n) return string.format("+%d%%", (n - 1) * 25) end)
 	updateRowUI("Coins", profile.CoinLevel or 1, coins, function(n) return "x" .. tostring(n) end)
+end
+
+-- Physical 3D Upgrade Board Juice:
+-- Success -> Board literally JUMPS UP with joyful bounce + star sparkles + button pop!
+-- Failure -> Board shakes side-to-side + row button flashes red!
+function PlotBoardController.PlayUpgradeFx(plotId: number, kind: string, success: boolean)
+	local stationName = KIND_TO_STATION[kind]
+	if not stationName then return end
+
+	local world = Workspace:FindFirstChild("World")
+	local lobby = if world then world:FindFirstChild("LobbyIsland") else nil
+	local plots = if lobby then lobby:FindFirstChild("PlayerPlots") else nil
+	local plot = if plots then plots:FindFirstChild("Plot_" .. tostring(plotId)) else nil
+	local station = if plot then plot:FindFirstChild(stationName) else nil
+
+	-- 1. Row button UI pop or red shake (for local player's mounted board)
+	local ref = rowRefs[kind]
+	if ref and ref.Btn and ref.Btn.Parent then
+		local origCol = ref.Btn.BackgroundColor3
+		if success then
+			ref.Btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			TweenService:Create(ref.Btn, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				BackgroundColor3 = origCol,
+			}):Play()
+		else
+			ref.Btn.BackgroundColor3 = Color3.fromRGB(255, 76, 76)
+			TweenService:Create(ref.Btn, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				BackgroundColor3 = origCol,
+			}):Play()
+		end
+	end
+
+	-- 2. Physical 3D Board JUMPY bounce (success) or side-to-side SHAKE (fail)!
+	if not station or not station:IsA("Model") then return end
+
+	if not boardRestPivots[station] then
+		boardRestPivots[station] = station:GetPivot()
+	end
+	local restCF = boardRestPivots[station]
+	boardAnimTokens[station] = (boardAnimTokens[station] or 0) + 1
+	local myToken = boardAnimTokens[station]
+
+	if success then
+		-- Emit crisp star sparkles right above the board!
+		local face = station:FindFirstChild("UpgradeBoardFace")
+		if face and face:IsA("BasePart") then
+			local att = Instance.new("Attachment")
+			att.Position = Vector3.new(0, 1.5, 0)
+			att.Parent = face
+			local pe = Instance.new("ParticleEmitter")
+			pe.Texture = STAR_SPARKLE_TEX
+			pe.Color = ColorSequence.new(Color3.fromRGB(255, 242, 128), Color3.fromRGB(255, 255, 255))
+			pe.LightEmission = 0.65
+			pe.Size = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.2),
+				NumberSequenceKeypoint.new(0.4, 0.85),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			pe.Lifetime = NumberRange.new(0.45, 0.85)
+			pe.Speed = NumberRange.new(6, 14)
+			pe.SpreadAngle = Vector2.new(75, 75)
+			pe.Drag = 3
+			pe.Rate = 0
+			pe.Parent = att
+			pe:Emit(18)
+			Debris:AddItem(att, 1.4)
+		end
+
+		-- Snappy 2-hop jumpy celebration animation!
+		task.spawn(function()
+			local dur = 0.44
+			local t0 = os.clock()
+			while station.Parent and boardAnimTokens[station] == myToken do
+				local a = math.clamp((os.clock() - t0) / dur, 0, 1)
+				local yOff = 0
+				local pitch = 0
+				if a < 0.62 then
+					-- Big joyful main hop up & down!
+					local u = a / 0.62
+					yOff = math.sin(u * math.pi) * 1.95
+					pitch = math.sin(u * math.pi * 2) * math.rad(3.2)
+				else
+					-- Cute secondary mini-bounce settle!
+					local u = (a - 0.62) / 0.38
+					yOff = math.sin(u * math.pi) * 0.46
+					pitch = math.sin(u * math.pi) * math.rad(-1.4)
+				end
+				station:PivotTo(restCF * CFrame.new(0, yOff, 0) * CFrame.Angles(pitch, 0, 0))
+				if a >= 1 then break end
+				RunService.RenderStepped:Wait()
+			end
+			if station.Parent and boardAnimTokens[station] == myToken then
+				station:PivotTo(restCF)
+			end
+		end)
+	else
+		-- Snappy side-to-side head shake on fail!
+		task.spawn(function()
+			local dur = 0.26
+			local t0 = os.clock()
+			while station.Parent and boardAnimTokens[station] == myToken do
+				local a = math.clamp((os.clock() - t0) / dur, 0, 1)
+				local decay = 1 - a
+				local xShake = math.sin(a * math.pi * 5) * 0.58 * decay
+				local roll = math.sin(a * math.pi * 5) * math.rad(2.2) * decay
+				station:PivotTo(restCF * CFrame.new(xShake, 0, 0) * CFrame.Angles(0, 0, roll))
+				if a >= 1 then break end
+				RunService.RenderStepped:Wait()
+			end
+			if station.Parent and boardAnimTokens[station] == myToken then
+				station:PivotTo(restCF)
+			end
+		end)
+	end
 end
 
 return PlotBoardController

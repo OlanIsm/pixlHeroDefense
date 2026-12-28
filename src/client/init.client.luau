@@ -1,5 +1,6 @@
 --!strict
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -20,9 +21,14 @@ local StateSync = Remotes.Get("StateSync")
 local ToastMessage = Remotes.Get("ToastMessage")
 local ProjectileFx = Remotes.Get("ProjectileFx")
 local DamagePopup = Remotes.Get("DamagePopup")
+local PlotUpgradeFx = Remotes.Get("PlotUpgradeFx")
 
-local ui = UIBuilder.Create({
+local ui: any = nil
+ui = UIBuilder.Create({
 	OnAction = function(action: string, arg: any?)
+		if action == "EquipBest" and ui then
+			ui.PulsePartyBar()
+		end
 		RequestAction:FireServer(action, arg)
 	end,
 })
@@ -34,6 +40,25 @@ end)
 
 ToastMessage.OnClientEvent:Connect(function(text, color)
 	ui.ShowToast(text, color)
+end)
+
+PlotUpgradeFx.OnClientEvent:Connect(function(plotId: number, kind: string, success: boolean, missingCurrency: string?, shortMsg: string?, actorUserId: number?)
+	if type(kind) == "string" and kind ~= "__CoinsFail" then
+		PlotBoardController.PlayUpgradeFx(plotId, kind, success)
+	end
+	if actorUserId == Players.LocalPlayer.UserId then
+		if success then
+			SoundController.PlayUpgrade()
+		else
+			SoundController.PlayError()
+			if type(missingCurrency) == "string" then
+				ui.PulseCurrencyInsufficient(missingCurrency)
+			end
+		end
+		if type(shortMsg) == "string" and shortMsg ~= "" then
+			ui.ShowToast(shortMsg)
+		end
+	end
 end)
 
 ProjectileFx.OnClientEvent:Connect(function(fromPos, toPos, color, splashRadius)

@@ -215,7 +215,9 @@ local function makeGridTile(props: {
 end
 
 type CurrencyTracker = {
+	Row: Frame,
 	Label: TextLabel,
+	BaseLabelPos: UDim2,
 	RowScale: UIScale,
 	IconScale: UIScale,
 	BaseColor: Color3,
@@ -289,7 +291,9 @@ local function makeCleanStatRow(parent: Instance, name: string, iconImage: strin
 	textOutline(lbl, 3.8)
 
 	return {
+		Row = row,
 		Label = lbl,
+		BaseLabelPos = lbl.Position,
 		RowScale = rowScale,
 		IconScale = iconScale,
 		BaseColor = textColor,
@@ -584,6 +588,10 @@ function UIBuilder.Create(callbacks: {
 	corner(lobbyPartyBar, 16)
 	borderStroke(lobbyPartyBar, Color3.fromRGB(18, 22, 34), 4.2)
 	addStudOverlay(lobbyPartyBar, 22, 0.86, 16, Color3.fromRGB(255, 255, 255))
+
+	local partyBarScale = Instance.new("UIScale")
+	partyBarScale.Scale = 1
+	partyBarScale.Parent = lobbyPartyBar
 
 	local lobbyPartySlots = Instance.new("Frame")
 	lobbyPartySlots.Name = "Slots"
@@ -1069,32 +1077,20 @@ function UIBuilder.Create(callbacks: {
 		buyBtn.ZIndex = 4
 		buyBtn.MouseButton1Click:Connect(function()
 			if showToastRef then
-				showToastRef(string.format("[Demo Store] %s (%s) — Ready for Robux DevProduct!", item.Name, item.Price), Color3.fromRGB(255, 212, 92))
+				showToastRef("Coming Soon!")
 			end
 		end)
 	end
 
 	-- ============================================================
-	-- TOAST NOTIFICATION (Centered below top buttons)
+	-- BORDERLESS FLOATING FEEDBACK LAYER (Pure WHITE text + BLACK outline ONLY — ZERO box!)
 	-- ============================================================
-	local toastLbl = Instance.new("TextLabel")
-	toastLbl.Name = "Toast"
-	toastLbl.AnchorPoint = Vector2.new(0.5, 0)
-	toastLbl.Size = UDim2.fromOffset(520, 42)
-	toastLbl.Position = UDim2.new(0.5, 0, 0, 26)
-	toastLbl.BackgroundColor3 = Color3.fromRGB(26, 32, 48)
-	toastLbl.BackgroundTransparency = 0.06
-	toastLbl.Font = Enum.Font.FredokaOne
-	toastLbl.Text = ""
-	toastLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	toastLbl.TextScaled = true
-	toastLbl.Visible = false
-	toastLbl.ZIndex = 20
-	toastLbl.Parent = gui
-	corner(toastLbl, 12)
-	borderStroke(toastLbl, Color3.fromRGB(255, 255, 255), 3)
-	textOutline(toastLbl, 2.2)
-	addStudOverlay(toastLbl, 18, 0.85, 12, Color3.fromRGB(255, 255, 255))
+	local floatNotifLayer = Instance.new("Frame")
+	floatNotifLayer.Name = "FloatingNotifLayer"
+	floatNotifLayer.Size = UDim2.fromScale(1, 1)
+	floatNotifLayer.BackgroundTransparency = 1
+	floatNotifLayer.ZIndex = 22
+	floatNotifLayer.Parent = gui
 
 	-- ============================================================
 	-- MODAL 5: QUESTS MODAL (Centered!)
@@ -1395,36 +1391,107 @@ function UIBuilder.Create(callbacks: {
 	aClose.MouseButton1Click:Connect(closeAllModals)
 	sClose.MouseButton1Click:Connect(closeAllModals)
 
-	local toastToken = 0
 	local api = {}
 
-	function api.ShowToast(text: string, color: Color3?)
-		toastToken += 1
-		local myToken = toastToken
-		toastLbl.Text = text
-		toastLbl.TextColor3 = color or Color3.fromRGB(255, 255, 255)
-		toastLbl.Visible = true
-		toastLbl.Position = UDim2.new(0.5, 0, 0, 14)
-		TweenService:Create(toastLbl, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Position = UDim2.new(0.5, 0, 0, 26),
+	-- Clean borderless White Text + Thick Black Outline floating popup (NO box, NO hologram!)
+	function api.ShowToast(text: string, _color: Color3?)
+		if not text or text == "" then return end
+
+		-- Push any existing floating messages up gently so rapid upgrades stack cleanly
+		for _, ch in ipairs(floatNotifLayer:GetChildren()) do
+			if ch:IsA("TextLabel") then
+				TweenService:Create(ch, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Position = ch.Position - UDim2.fromOffset(0, 38),
+				}):Play()
+			end
+		end
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Name = "CleanFloatMsg"
+		lbl.AnchorPoint = Vector2.new(0.5, 0.5)
+		lbl.Size = UDim2.fromOffset(560, 40)
+		lbl.Position = UDim2.new(0.5, 0, 0, 92)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.FredokaOne
+		lbl.Text = text
+		lbl.TextColor3 = Color3.fromRGB(255, 255, 255) -- Pure crisp white text!
+		lbl.TextScaled = true
+		lbl.ZIndex = 22
+		lbl.Parent = floatNotifLayer
+
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(12, 12, 18) -- Thick black outline only!
+		stroke.Thickness = 4.2
+		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		stroke.Parent = lbl
+
+		local sc = Instance.new("UIScale")
+		sc.Scale = 0.35
+		sc.Parent = lbl
+
+		-- Elastic BOING pop-in + gentle float upward
+		TweenService:Create(sc, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		TweenService:Create(lbl, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0.5, 0, 0, 74),
 		}):Play()
-		task.delay(2.8, function()
-			if toastToken == myToken then toastLbl.Visible = false end
+
+		task.delay(1.35, function()
+			if not lbl.Parent then return end
+			TweenService:Create(lbl, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = lbl.Position - UDim2.fromOffset(0, 26),
+				TextTransparency = 1,
+			}):Play()
+			TweenService:Create(stroke, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Transparency = 1,
+			}):Play()
+			task.delay(0.35, function()
+				if lbl.Parent then lbl:Destroy() end
+			end)
 		end)
 	end
 	showToastRef = api.ShowToast
-
-	function api.OpenParty()
-		openModalAnimated(partyModal)
-	end
-
-	local lastPartyKey = "__INIT__"
 
 	local trackersByKey: { [string]: CurrencyTracker } = {
 		Coins = lobbyCoinsRow,
 		Gems = gemsRow,
 		BossHearts = bossHeartsRow,
 	}
+
+	-- Visual red shake + flash on the bottom-left HUD currency counter when player doesn't have enough!
+	function api.PulseCurrencyInsufficient(currencyKey: string)
+		local tr = trackersByKey[currencyKey]
+		if not tr then return end
+		tr.Label.TextColor3 = Color3.fromRGB(255, 72, 72)
+		TweenService:Create(tr.RowScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.18 }):Play()
+		TweenService:Create(tr.IconScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.24 }):Play()
+
+		local baseX = tr.BaseLabelPos.X.Offset
+		local baseY = tr.BaseLabelPos.Y.Offset
+		task.spawn(function()
+			for _, dx in ipairs({ -9, 9, -7, 6, -3, 0 }) do
+				if not tr.Label.Parent then break end
+				tr.Label.Position = UDim2.new(0, baseX + dx, 0.5, baseY)
+				task.wait(0.035)
+			end
+			if tr.Label.Parent then
+				tr.Label.Position = tr.BaseLabelPos
+			end
+			TweenService:Create(tr.RowScale, TweenInfo.new(0.22, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+			TweenService:Create(tr.IconScale, TweenInfo.new(0.22, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+			TweenService:Create(tr.Label, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextColor3 = tr.BaseColor }):Play()
+		end)
+	end
+
+	function api.PulsePartyBar()
+		partyBarScale.Scale = 1.07
+		TweenService:Create(partyBarScale, TweenInfo.new(0.28, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+	end
+
+	function api.OpenParty()
+		openModalAnimated(partyModal)
+	end
+
+	local lastPartyKey = "__INIT__"
 
 	function api.ReserveCurrencyPickup(currencyKey: string, amount: number)
 		local tr = trackersByKey[currencyKey]

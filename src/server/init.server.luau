@@ -16,6 +16,7 @@ local RequestAction = Remotes.Get("RequestAction")
 local PlotRollFx = Remotes.Get("PlotRollFx")
 local PlotSlotClaimed = Remotes.Get("PlotSlotClaimed")
 local PlotCoinUpdate = Remotes.Get("PlotCoinUpdate")
+local PlotUpgradeFx = Remotes.Get("PlotUpgradeFx")
 local ToastMessage = Remotes.Get("ToastMessage")
 
 local World = Workspace:WaitForChild("World")
@@ -164,26 +165,21 @@ local function handleTeleportArea(player: Player, areaId: string)
 		local cf = getPlotFacingCFrame(pid)
 		if cf and player.Character then
 			player.Character:PivotTo(cf)
-			ToastMessage:FireClient(player, "Teleported to Your Plot (Plot " .. pid .. ")!", Color3.fromRGB(118, 232, 255))
 		end
 		return
 	end
 
 	local targetPartName: string? = nil
-	local label = "Sacred Tree Hub"
 	if areaId == "MainLobby" then
 		targetPartName = "LobbyHubAnchor"
-		label = "Sacred Tree Hub"
 	elseif areaId == "Waterfall" then
 		targetPartName = "WaterfallAnchor"
-		label = "Waterfall Sanctuary"
 	end
 
 	if not targetPartName then return end
 	local part = LobbyIsland:FindFirstChild(targetPartName, true)
 	if part and part:IsA("BasePart") and player.Character then
 		player.Character:PivotTo(part.CFrame + Vector3.new(0, 4, 0))
-		ToastMessage:FireClient(player, "Teleported to " .. label .. "!", Color3.fromRGB(118, 232, 255))
 	end
 end
 
@@ -201,7 +197,7 @@ local function handleToggleParty(player: Player, unitId: string)
 		table.remove(profile.Party, existingIdx)
 	else
 		if #profile.Party >= Constants.MAX_PARTY_SIZE then
-			ToastMessage:FireClient(player, string.format("Party full (max %d heroes)!", Constants.MAX_PARTY_SIZE), Color3.fromRGB(255, 175, 72))
+			ToastMessage:FireClient(player, "Party Full")
 			return
 		end
 		table.insert(profile.Party, unitId)
@@ -220,7 +216,7 @@ local function handleEquipBest(player: Player)
 		end
 	end
 	if #owned == 0 then
-		ToastMessage:FireClient(player, "No heroes owned yet — pull the FREE lever and buy heroes!", Color3.fromRGB(255, 175, 72))
+		ToastMessage:FireClient(player, "No Heroes Yet")
 		return
 	end
 
@@ -247,49 +243,42 @@ local function handleEquipBest(player: Player)
 	profile.Party = newParty
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
-	ToastMessage:FireClient(player, string.format("Equipped Best Party (%d/%d)!", #newParty, Constants.MAX_PARTY_SIZE), Color3.fromRGB(92, 246, 118))
 end
 
 -- ============================================================
 -- 3 COLOR-CODED UPGRADE BOARDS HANDLER (RED / GREEN / BLUE)
 -- Red: BossLevel, GameSpeed | Green: Luck, RollSlots | Blue: Damage, Coins
 -- ============================================================
-local UPGRADE_META: { [string]: { Field: string, Label: string, Color: Color3, FormatNext: (number) -> string } } = {
+local UPGRADE_META: { [string]: { Field: string, ShortName: string, FormatVal: (number) -> string } } = {
 	BossLevel = {
 		Field = "BossLevel",
-		Label = "Boss Level",
-		Color = Color3.fromRGB(255, 96, 102),
-		FormatNext = function(n) return "Lv." .. tostring(n) end,
+		ShortName = "Boss",
+		FormatVal = function(n) return "Lv." .. tostring(n) end,
 	},
 	GameSpeed = {
 		Field = "GameSpeedLevel",
-		Label = "Game Speed",
-		Color = Color3.fromRGB(255, 148, 72),
-		FormatNext = function(n) return string.format("%.2gx", 1 + (n - 1) * 0.25) end,
+		ShortName = "Speed",
+		FormatVal = function(n) return string.format("%.2gx", 1 + (n - 1) * 0.25) end,
 	},
 	Luck = {
 		Field = "LuckLevel",
-		Label = "Luck Boost",
-		Color = Color3.fromRGB(92, 246, 118),
-		FormatNext = function(n) return "x" .. tostring(n) end,
+		ShortName = "Luck",
+		FormatVal = function(n) return "x" .. tostring(n) end,
 	},
 	RollSlots = {
 		Field = "RollSlotsLevel",
-		Label = "Roll Slots",
-		Color = Color3.fromRGB(72, 244, 178),
-		FormatNext = function(n) return tostring(n) .. " Pedestals" end,
+		ShortName = "Roll Slots",
+		FormatVal = function(n) return tostring(n) end,
 	},
 	Damage = {
 		Field = "DamageLevel",
-		Label = "Damage Boost",
-		Color = Color3.fromRGB(82, 198, 255),
-		FormatNext = function(n) return string.format("+%d%%", (n - 1) * 25) end,
+		ShortName = "Damage",
+		FormatVal = function(n) return string.format("+%d%%", (n - 1) * 25) end,
 	},
 	Coins = {
 		Field = "CoinLevel",
-		Label = "Coin Boost",
-		Color = Color3.fromRGB(255, 224, 72),
-		FormatNext = function(n) return "x" .. tostring(n) end,
+		ShortName = "Coins",
+		FormatVal = function(n) return "x" .. tostring(n) end,
 	},
 }
 
@@ -298,11 +287,12 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 	local meta = UPGRADE_META[kind]
 	if not meta then return end
 
+	local pid = playerPlots[player.UserId] or 1
 	local profile: any = DataManager.Get(player)
 	local curLvl = (profile[meta.Field] :: number?) or 1
 	local maxLvl = Constants.GetMaxUpgradeLevel(kind)
 	if curLvl >= maxLvl then
-		ToastMessage:FireClient(player, meta.Label .. " is already MAX!", Color3.fromRGB(255, 212, 72))
+		PlotUpgradeFx:FireAllClients(pid, kind, false, nil, meta.ShortName .. " MAX", player.UserId)
 		return
 	end
 
@@ -311,19 +301,20 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 	if currency == "BossHearts" then
 		local hearts = profile.BossHearts or 0
 		if hearts < cost then
-			ToastMessage:FireClient(player, string.format("Need %s Boss Heart(s) from Boss fights to upgrade %s!", Constants.FormatNumber(cost), meta.Label), Color3.fromRGB(255, 96, 96))
+			-- Pure visual feedback: board shakes + BossHearts HUD flashes/shakes red!
+			PlotUpgradeFx:FireAllClients(pid, kind, false, "BossHearts", nil, player.UserId)
 			return
 		end
 		profile.BossHearts = hearts - cost
 	elseif currency == "Gems" then
 		if profile.Gems < cost then
-			ToastMessage:FireClient(player, string.format("Need %s Gems to upgrade %s!", Constants.FormatNumber(cost), meta.Label), Color3.fromRGB(255, 96, 96))
+			PlotUpgradeFx:FireAllClients(pid, kind, false, "Gems", nil, player.UserId)
 			return
 		end
 		profile.Gems -= cost
 	else
 		if profile.Coins < cost then
-			ToastMessage:FireClient(player, string.format("Need %s Coins to upgrade %s!", Constants.FormatNumber(cost), meta.Label), Color3.fromRGB(255, 96, 96))
+			PlotUpgradeFx:FireAllClients(pid, kind, false, "Coins", nil, player.UserId)
 			return
 		end
 		profile.Coins -= cost
@@ -335,7 +326,10 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 	DataManager.UpdateLeaderstats(player)
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
-	ToastMessage:FireClient(player, string.format("%s upgraded to %s!", meta.Label, meta.FormatNext(nextLvl)), meta.Color)
+
+	-- Visual-first upgrade feedback: 3D board JUMPY bounce + sparkles + clean white-outlined "Luck x1 -> x2"!
+	local shortMsg = string.format("%s %s -> %s", meta.ShortName, meta.FormatVal(curLvl), meta.FormatVal(nextLvl))
+	PlotUpgradeFx:FireAllClients(pid, kind, true, nil, shortMsg, player.UserId)
 end
 
 -- ============================================================
@@ -419,11 +413,7 @@ local function handleClaimPlotHero(player: Player, plotId: number, slotIndex: nu
 	if not def then return end
 
 	if profile.Coins < offer.Price then
-		ToastMessage:FireClient(
-			player,
-			string.format("Need %s Coins to buy %s (Lv.%d)!", Constants.FormatNumber(offer.Price), def.Name, offer.Level),
-			Color3.fromRGB(255, 96, 96)
-		)
+		PlotUpgradeFx:FireClient(player, pid, "__CoinsFail", false, "Coins", nil, player.UserId)
 		return
 	end
 
@@ -447,12 +437,9 @@ local function handleClaimPlotHero(player: Player, plotId: number, slotIndex: nu
 	StageManager.SyncPlayer(player)
 	PlotSlotClaimed:FireAllClients(pid, slotIndex, def.Id)
 
-	local suffix = if isNewIndex then " [NEW INDEX!]" else ""
-	ToastMessage:FireClient(
-		player,
-		string.format("Bought %s Lv.%d (-%s Coins)%s", def.Name, offer.Level, Constants.FormatNumber(offer.Price), suffix),
-		Units.RarityColors[def.Rarity] or Color3.fromRGB(92, 246, 118)
-	)
+	if isNewIndex then
+		ToastMessage:FireClient(player, "NEW! " .. def.Name)
+	end
 end
 
 local function bindPlotRollMachines()
