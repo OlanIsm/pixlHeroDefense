@@ -27,6 +27,19 @@ type PulseEntry = {
 	Phase: number,
 }
 
+type ScrollTexEntry = {
+	Tex: Texture,
+	ScrollU: number,
+	ScrollV: number,
+}
+
+type DriftCloudEntry = {
+	Model: Model,
+	BasePivot: CFrame,
+	Speed: number,
+	Phase: number,
+}
+
 local lobbyRef: Instance? = nil
 local chestAnimRunning = false
 
@@ -89,7 +102,41 @@ function WorldAmbience.Start()
 	local bobItems: { BobEntry } = {}
 	local spinParts: { SpinPartEntry } = {}
 	local pulseParts: { PulseEntry } = {}
+	local scrollTexes: { ScrollTexEntry } = {}
+	local driftClouds: { DriftCloudEntry } = {}
 	local seen: { [Instance]: boolean } = {}
+
+	-- Register SeaOfClouds scrolling parallax textures & drifting 3D voxel clouds
+	local function registerWorldEnv(inst: Instance)
+		if seen[inst] then return end
+		if inst:IsA("Texture") then
+			local su = inst:GetAttribute("ScrollU")
+			local sv = inst:GetAttribute("ScrollV")
+			if type(su) == "number" or type(sv) == "number" then
+				seen[inst] = true
+				table.insert(scrollTexes, {
+					Tex = inst,
+					ScrollU = if type(su) == "number" then su else 0,
+					ScrollV = if type(sv) == "number" then sv else 0,
+				})
+			end
+		elseif inst:IsA("Model") and inst:GetAttribute("DriftCloud") then
+			seen[inst] = true
+			table.insert(driftClouds, {
+				Model = inst,
+				BasePivot = inst:GetPivot(),
+				Speed = 4.5 + math.random() * 3.5,
+				Phase = math.random() * math.pi * 2,
+			})
+		end
+	end
+
+	for _, desc in ipairs(World:GetDescendants()) do
+		registerWorldEnv(desc)
+	end
+	World.DescendantAdded:Connect(function(desc)
+		task.defer(registerWorldEnv, desc)
+	end)
 
 	local function registerDesc(inst: Instance)
 		if seen[inst] then return end
@@ -153,7 +200,7 @@ function WorldAmbience.Start()
 	motes.Parent = moteHost
 
 	local startTime = os.clock()
-	RunService.RenderStepped:Connect(function()
+	RunService.RenderStepped:Connect(function(dt: number)
 		local t = os.clock() - startTime
 		for _, item in ipairs(bobItems) do
 			if item.Model.Parent then
@@ -174,6 +221,19 @@ function WorldAmbience.Start()
 		for _, pl in ipairs(pulseParts) do
 			if pl.Part.Parent then
 				pl.Part.Transparency = math.clamp(pl.BaseTransp + math.sin(t * 2.8 + pl.Phase) * 0.14, 0.02, 0.7)
+			end
+		end
+		for _, st in ipairs(scrollTexes) do
+			if st.Tex.Parent then
+				st.Tex.OffsetStudsU = (st.Tex.OffsetStudsU + st.ScrollU * dt) % st.Tex.StudsPerTileU
+				st.Tex.OffsetStudsV = (st.Tex.OffsetStudsV + st.ScrollV * dt) % st.Tex.StudsPerTileV
+			end
+		end
+		for _, dc in ipairs(driftClouds) do
+			if dc.Model.Parent then
+				local offsetX = math.sin(t * 0.08 + dc.Phase) * 45
+				local offsetY = math.sin(t * 0.4 + dc.Phase) * 3.0
+				dc.Model:PivotTo(dc.BasePivot + Vector3.new(offsetX, offsetY, 0))
 			end
 		end
 	end)
