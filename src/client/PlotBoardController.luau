@@ -11,13 +11,14 @@ local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
 local PlotBoardController = {}
 
-local STUD_UI_TEX = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
-local CLOVER_ICON = "rbxthumb://type=Asset&id=8975696466&w=150&h=150"
-local COINS_ICON  = "rbxassetid://132123388448433"
+local STUD_UI_TEX      = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
+local CLOVER_ICON      = "rbxthumb://type=Asset&id=8975696466&w=150&h=150"
+local COINS_STACK_ICON = "rbxassetid://132123388448433"
+local SINGLE_COIN_ICON = "rbxthumb://type=Asset&id=80571570505276&w=150&h=150"
 
-local function corner(parent: Instance, r: number)
+local function corner(parent: Instance, scaleR: number)
 	local c = Instance.new("UICorner")
-	c.CornerRadius = UDim.new(0, r)
+	c.CornerRadius = UDim.new(scaleR, 0)
 	c.Parent = parent
 end
 
@@ -29,19 +30,63 @@ local function stroke(parent: Instance, col: Color3, thick: number, mode: Enum.A
 	s.Parent = parent
 end
 
-local function addStudOverlay(parent: GuiObject, tilePx: number, transp: number, r: number, tint: Color3?)
+local function addStudOverlay(parent: GuiObject, tileScaleX: number, tileScaleY: number, transp: number, cornerR: number)
 	local ov = Instance.new("ImageLabel")
 	ov.Name = "StudOverlay"
 	ov.Size = UDim2.fromScale(1, 1)
 	ov.BackgroundTransparency = 1
 	ov.Image = STUD_UI_TEX
 	ov.ScaleType = Enum.ScaleType.Tile
-	ov.TileSize = UDim2.fromOffset(tilePx, tilePx)
-	ov.ImageColor3 = tint or Color3.fromRGB(0, 0, 0)
+	ov.TileSize = UDim2.fromScale(tileScaleX, tileScaleY)
+	ov.ImageColor3 = Color3.fromRGB(0, 0, 0)
 	ov.ImageTransparency = transp
 	ov.ZIndex = 1
 	ov.Parent = parent
-	corner(ov, r)
+	if cornerR > 0 then
+		corner(ov, cornerR)
+	end
+end
+
+-- Renders an icon with crisp dark outline copies behind it (100% Scale-based!)
+local function addOutlinedIcon(parent: Instance, img: string, size: UDim2, pos: UDim2, zBase: number)
+	local wrap = Instance.new("Frame")
+	wrap.Size = size
+	wrap.Position = pos
+	wrap.BackgroundTransparency = 1
+	wrap.ZIndex = zBase
+	wrap.Parent = parent
+
+	local ar = Instance.new("UIAspectRatioConstraint")
+	ar.AspectRatio = 1
+	ar.Parent = wrap
+
+	local d = 0.045
+	for _, off in ipairs({
+		Vector2.new(-d, 0), Vector2.new(d, 0),
+		Vector2.new(0, -d), Vector2.new(0, d),
+		Vector2.new(-d * 0.7, -d * 0.7), Vector2.new(d * 0.7, -d * 0.7),
+		Vector2.new(-d * 0.7,  d * 0.7), Vector2.new(d * 0.7,  d * 0.7),
+	}) do
+		local ol = Instance.new("ImageLabel")
+		ol.Size = UDim2.fromScale(1, 1)
+		ol.Position = UDim2.fromScale(off.X, off.Y)
+		ol.BackgroundTransparency = 1
+		ol.Image = img
+		ol.ImageColor3 = Color3.fromRGB(16, 20, 26)
+		ol.ScaleType = Enum.ScaleType.Fit
+		ol.ZIndex = zBase
+		ol.Parent = wrap
+	end
+
+	local main = Instance.new("ImageLabel")
+	main.Name = "Icon"
+	main.Size = UDim2.fromScale(1, 1)
+	main.BackgroundTransparency = 1
+	main.Image = img
+	main.ScaleType = Enum.ScaleType.Fit
+	main.ZIndex = zBase + 1
+	main.Parent = wrap
+	return wrap
 end
 
 local surfaceGui: SurfaceGui? = nil
@@ -57,104 +102,171 @@ local onBuyCallback: ((string) -> ())? = nil
 local function buildRow(parent: Instance, props: {
 	Name: string,
 	Order: number,
+	Title: string,
 	Icon: string,
 	CardTop: Color3,
 	CardBot: Color3,
-	CardBorder: Color3,
+	NeonBorder: Color3,
+	InnerDarkBorder: Color3,
 	BtnTop: Color3,
 	BtnBot: Color3,
+	BtnShadowColor: Color3,
 	BtnBorder: Color3,
-	MultColor: Color3,
 	Kind: string,
 })
+	-- Outer Neon Glow Card Frame (100% Scale!)
 	local row = Instance.new("Frame")
 	row.Name = props.Name
 	row.LayoutOrder = props.Order
-	row.Size = UDim2.new(1, 0, 0.46, 0)
+	row.Size = UDim2.fromScale(1, 0.465)
 	row.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	row.ClipsDescendants = true
+	row.ClipsDescendants = false
 	row.Parent = parent
-	corner(row, 18)
-	stroke(row, props.CardBorder, 5)
+	corner(row, 0.14)
+	stroke(row, props.NeonBorder, 6)
+
+	local innerCard = Instance.new("Frame")
+	innerCard.Name = "CardBody"
+	innerCard.Size = UDim2.fromScale(1, 1)
+	innerCard.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	innerCard.ClipsDescendants = true
+	innerCard.Parent = row
+	corner(innerCard, 0.14)
+	stroke(innerCard, props.InnerDarkBorder, 3)
 
 	local cg = Instance.new("UIGradient")
 	cg.Color = ColorSequence.new(props.CardTop, props.CardBot)
 	cg.Rotation = 90
-	cg.Parent = row
-	addStudOverlay(row, 26, 0.78, 18, Color3.fromRGB(0, 0, 0))
+	cg.Parent = innerCard
+	addStudOverlay(innerCard, 0.052, 0.18, 0.78, 0.14)
 
-	-- Left Side: Big Icon + Multiplier directly below it ("x1 → x2")!
+	-- LEFT COLUMN: Big Outlined Icon + "LUCK BOOST"/"COIN BOOST" + "x1 → x2" (100% Scale!)
 	local leftBox = Instance.new("Frame")
-	leftBox.Size = UDim2.new(0.42, 0, 1, -12)
-	leftBox.Position = UDim2.new(0, 10, 0, 6)
+	leftBox.Size = UDim2.fromScale(0.41, 0.92)
+	leftBox.Position = UDim2.fromScale(0.02, 0.04)
 	leftBox.BackgroundTransparency = 1
 	leftBox.ZIndex = 3
-	leftBox.Parent = row
+	leftBox.Parent = innerCard
 
-	local ico = Instance.new("ImageLabel")
-	ico.Size = UDim2.fromOffset(78, 78)
-	ico.Position = UDim2.new(0.5, -39, 0, 2)
-	ico.BackgroundTransparency = 1
-	ico.Image = props.Icon
-	ico.ScaleType = Enum.ScaleType.Fit
-	ico.ZIndex = 3
-	ico.Parent = leftBox
+	addOutlinedIcon(leftBox, props.Icon, UDim2.fromScale(0.46, 0.50), UDim2.fromScale(0.27, 0.02), 3)
+
+	local titleLbl = Instance.new("TextLabel")
+	titleLbl.Name = "BoostTitle"
+	titleLbl.Size = UDim2.fromScale(0.96, 0.24)
+	titleLbl.Position = UDim2.fromScale(0.02, 0.51)
+	titleLbl.BackgroundTransparency = 1
+	titleLbl.Font = Enum.Font.FredokaOne
+	titleLbl.Text = props.Title
+	titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	titleLbl.TextScaled = true
+	titleLbl.ZIndex = 5
+	titleLbl.Parent = leftBox
+	stroke(titleLbl, Color3.fromRGB(14, 16, 22), 3.5, Enum.ApplyStrokeMode.Contextual)
 
 	local multLbl = Instance.new("TextLabel")
 	multLbl.Name = "MultLabel"
-	multLbl.Size = UDim2.new(1, 0, 0, 38)
-	multLbl.Position = UDim2.new(0, 0, 1, -40)
+	multLbl.Size = UDim2.fromScale(0.96, 0.23)
+	multLbl.Position = UDim2.fromScale(0.02, 0.75)
 	multLbl.BackgroundTransparency = 1
 	multLbl.Font = Enum.Font.FredokaOne
 	multLbl.Text = "x1 → x2"
-	multLbl.TextColor3 = props.MultColor
+	multLbl.TextColor3 = Color3.fromRGB(255, 252, 224)
 	multLbl.TextScaled = true
-	multLbl.ZIndex = 4
+	multLbl.ZIndex = 5
 	multLbl.Parent = leftBox
-	stroke(multLbl, Color3.fromRGB(14, 16, 22), 3.5, Enum.ApplyStrokeMode.Contextual)
+	stroke(multLbl, Color3.fromRGB(14, 16, 22), 3.2, Enum.ApplyStrokeMode.Contextual)
 
-	-- Right Side: Clean Stud Cost Button showing ONLY currency amount needed!
+	-- RIGHT COLUMN: Raised 3D-Effect Button with Drop Shadow Underneath! (100% Scale!)
+	local btnHolder = Instance.new("Frame")
+	btnHolder.Name = "BtnHolder"
+	btnHolder.Size = UDim2.fromScale(0.52, 0.74)
+	btnHolder.Position = UDim2.fromScale(0.45, 0.14)
+	btnHolder.BackgroundTransparency = 1
+	btnHolder.ZIndex = 4
+	btnHolder.Parent = innerCard
+
+	-- Dark 3D Drop Shadow resting beneath the raised button
+	local shadow = Instance.new("Frame")
+	shadow.Name = "BtnShadow"
+	shadow.Size = UDim2.fromScale(1, 0.92)
+	shadow.Position = UDim2.fromScale(0, 0.08)
+	shadow.BackgroundColor3 = props.BtnShadowColor
+	shadow.BorderSizePixel = 0
+	shadow.ZIndex = 4
+	shadow.Parent = btnHolder
+	corner(shadow, 0.18)
+	stroke(shadow, Color3.fromRGB(14, 16, 22), 3.5)
+
 	local btn = Instance.new("TextButton")
 	btn.Name = props.Kind .. "UpgradeBtn"
-	btn.Size = UDim2.new(0.53, -10, 0.74, 0)
-	btn.Position = UDim2.new(0.45, 0, 0.13, 0)
+	btn.Size = UDim2.fromScale(1, 0.90)
+	btn.Position = UDim2.fromScale(0, 0)
 	btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	btn.Text = ""
 	btn.AutoButtonColor = true
 	btn.ClipsDescendants = true
-	btn.ZIndex = 4
-	btn.Parent = row
-	corner(btn, 16)
-	stroke(btn, props.BtnBorder, 5)
+	btn.ZIndex = 5
+	btn.Parent = btnHolder
+	corner(btn, 0.18)
+	stroke(btn, props.BtnBorder, 4)
 
 	local bg = Instance.new("UIGradient")
 	bg.Color = ColorSequence.new(props.BtnTop, props.BtnBot)
 	bg.Rotation = 90
 	bg.Parent = btn
-	addStudOverlay(btn, 22, 0.74, 16, Color3.fromRGB(0, 0, 0))
+	addStudOverlay(btn, 0.085, 0.24, 0.76, 0.18)
+
+	-- Top subtle glossy highlight bar for raised 3D look
+	local shine = Instance.new("Frame")
+	shine.Size = UDim2.fromScale(0.92, 0.18)
+	shine.Position = UDim2.fromScale(0.04, 0.05)
+	shine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	shine.BackgroundTransparency = 0.78
+	shine.BorderSizePixel = 0
+	shine.ZIndex = 6
+	shine.Parent = btn
+	corner(shine, 0.5)
+
+	-- Centered Price + Single Gold Coin Icon on the RIGHT of the price! (100% Scale!)
+	local content = Instance.new("Frame")
+	content.Size = UDim2.fromScale(0.88, 0.76)
+	content.Position = UDim2.fromScale(0.06, 0.12)
+	content.BackgroundTransparency = 1
+	content.ZIndex = 7
+	content.Parent = btn
 
 	local costLbl = Instance.new("TextLabel")
 	costLbl.Name = "CostLabel"
-	costLbl.Size = UDim2.new(1, -20, 1, -12)
-	costLbl.Position = UDim2.new(0, 10, 0, 6)
+	costLbl.Size = UDim2.fromScale(0.64, 1)
+	costLbl.Position = UDim2.fromScale(0.02, 0)
 	costLbl.BackgroundTransparency = 1
 	costLbl.Font = Enum.Font.FredokaOne
 	costLbl.Text = "100"
 	costLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	costLbl.TextXAlignment = Enum.TextXAlignment.Right
 	costLbl.TextScaled = true
-	costLbl.ZIndex = 5
-	costLbl.Parent = btn
-	stroke(costLbl, Color3.fromRGB(16, 18, 26), 4, Enum.ApplyStrokeMode.Contextual)
+	costLbl.ZIndex = 7
+	costLbl.Parent = content
+	stroke(costLbl, Color3.fromRGB(14, 16, 22), 4.2, Enum.ApplyStrokeMode.Contextual)
 
-	local sc = Instance.new("UIScale")
-	sc.Scale = 1
-	sc.Parent = btn
+	addOutlinedIcon(content, SINGLE_COIN_ICON, UDim2.fromScale(0.30, 0.86), UDim2.fromScale(0.69, 0.07), 7)
+
+	-- Tactile press animation (button physically presses DOWN into its drop shadow!)
 	btn.MouseButton1Down:Connect(function()
 		SoundController.PlayClick()
-		TweenService:Create(sc, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.93 }):Play()
+		TweenService:Create(btn, TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.fromScale(0, 0.06),
+		}):Play()
 	end)
 	btn.MouseButton1Up:Connect(function()
-		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		TweenService:Create(btn, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Position = UDim2.fromScale(0, 0),
+		}):Play()
+	end)
+	btn.MouseLeave:Connect(function()
+		TweenService:Create(btn, TweenInfo.new(0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Position = UDim2.fromScale(0, 0),
+		}):Play()
 	end)
 	btn.MouseButton1Click:Connect(function()
 		if onBuyCallback then
@@ -179,7 +291,6 @@ local function mountOnPlot(plotId: number)
 		return
 	end
 
-	-- Hide the static placeholder SurfaceGui on the player's OWN board so our clickable SurfaceGui takes over cleanly!
 	for _, ch in ipairs(boardFace:GetChildren()) do
 		if ch:IsA("SurfaceGui") then
 			ch.Enabled = false
@@ -196,68 +307,63 @@ local function mountOnPlot(plotId: number)
 	sg.Adornee = boardFace
 	sg.Face = Enum.NormalId.Front
 	sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-	sg.CanvasSize = Vector2.new(540, 320)
+	sg.CanvasSize = Vector2.new(640, 380)
 	sg.LightInfluence = 0
-	sg.Brightness = 1.15
+	sg.Brightness = 1.18
 	sg.MaxDistance = 85
 	sg.ResetOnSpawn = false
 	sg.Parent = playerGui
 
 	local root = Instance.new("Frame")
 	root.Size = UDim2.fromScale(1, 1)
-	root.BackgroundColor3 = Color3.fromRGB(214, 160, 74)
+	root.BackgroundColor3 = Color3.fromRGB(64, 42, 28)
 	root.ClipsDescendants = true
 	root.Parent = sg
-	addStudOverlay(root, 26, 0.78, 0, Color3.fromRGB(0, 0, 0))
+	addStudOverlay(root, 0.055, 0.095, 0.72, 0)
 
-	-- Separate rowsContainer so UIListLayout NEVER pushes StudOverlay!
 	local rowsContainer = Instance.new("Frame")
 	rowsContainer.Name = "Rows"
-	rowsContainer.Size = UDim2.fromScale(1, 1)
+	rowsContainer.Size = UDim2.fromScale(0.94, 0.90)
+	rowsContainer.Position = UDim2.fromScale(0.03, 0.05)
 	rowsContainer.BackgroundTransparency = 1
 	rowsContainer.ZIndex = 2
 	rowsContainer.Parent = root
 
-	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 18)
-	pad.PaddingRight = UDim.new(0, 18)
-	pad.PaddingTop = UDim.new(0, 16)
-	pad.PaddingBottom = UDim.new(0, 16)
-	pad.Parent = rowsContainer
-
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.VerticalAlignment = Enum.VerticalAlignment.Center
-	list.Padding = UDim.new(0, 16)
+	list.Padding = UDim.new(0.06, 0)
 	list.Parent = rowsContainer
 
-	-- Row 1: GREEN LUCK UPGRADE (Clover + "x1 → x2" + Green Cost Button)
 	luckMultLbl, luckCostLbl, luckBtnRef = buildRow(rowsContainer, {
 		Name = "LuckRow",
 		Order = 1,
+		Title = "LUCK BOOST",
 		Icon = CLOVER_ICON,
-		CardTop = Color3.fromRGB(82, 224, 96),
-		CardBot = Color3.fromRGB(34, 152, 54),
-		CardBorder = Color3.fromRGB(16, 68, 24),
-		BtnTop = Color3.fromRGB(108, 250, 114),
-		BtnBot = Color3.fromRGB(38, 178, 56),
-		BtnBorder = Color3.fromRGB(14, 58, 20),
-		MultColor = Color3.fromRGB(238, 255, 224),
+		CardTop = Color3.fromRGB(78, 224, 92),
+		CardBot = Color3.fromRGB(32, 152, 54),
+		NeonBorder = Color3.fromRGB(168, 255, 172),
+		InnerDarkBorder = Color3.fromRGB(18, 72, 26),
+		BtnTop = Color3.fromRGB(112, 252, 118),
+		BtnBot = Color3.fromRGB(38, 186, 56),
+		BtnShadowColor = Color3.fromRGB(18, 92, 28),
+		BtnBorder = Color3.fromRGB(14, 62, 22),
 		Kind = "Luck",
 	})
 
-	-- Row 2: GOLD COINS UPGRADE (Coins + "x1 → x2" + Gold Cost Button)
 	coinMultLbl, coinCostLbl, coinBtnRef = buildRow(rowsContainer, {
 		Name = "CoinsRow",
 		Order = 2,
-		Icon = COINS_ICON,
+		Title = "COIN BOOST",
+		Icon = COINS_STACK_ICON,
 		CardTop = Color3.fromRGB(255, 214, 68),
-		CardBot = Color3.fromRGB(224, 134, 24),
-		CardBorder = Color3.fromRGB(92, 50, 10),
-		BtnTop = Color3.fromRGB(255, 232, 92),
-		BtnBot = Color3.fromRGB(238, 154, 26),
-		BtnBorder = Color3.fromRGB(82, 42, 8),
-		MultColor = Color3.fromRGB(255, 248, 206),
+		CardBot = Color3.fromRGB(218, 134, 24),
+		NeonBorder = Color3.fromRGB(255, 244, 146),
+		InnerDarkBorder = Color3.fromRGB(98, 54, 12),
+		BtnTop = Color3.fromRGB(255, 236, 98),
+		BtnBot = Color3.fromRGB(238, 156, 26),
+		BtnShadowColor = Color3.fromRGB(132, 74, 12),
+		BtnBorder = Color3.fromRGB(84, 44, 8),
 		Kind = "Coins",
 	})
 
@@ -298,7 +404,7 @@ function PlotBoardController.Render(profile: any)
 			local cost = Constants.GetUpgradeCost("Luck", luckLvl)
 			luckMultLbl.Text = string.format("x%d → x%d", luckLvl, luckLvl + 1)
 			luckCostLbl.Text = Constants.FormatNumber(cost)
-			luckBtnRef.BackgroundTransparency = if coins >= cost then 0 else 0.35
+			luckBtnRef.BackgroundTransparency = if coins >= cost then 0 else 0.30
 		end
 	end
 
@@ -311,7 +417,7 @@ function PlotBoardController.Render(profile: any)
 			local cost = Constants.GetUpgradeCost("Coins", coinLvl)
 			coinMultLbl.Text = string.format("x%d → x%d", coinLvl, coinLvl + 1)
 			coinCostLbl.Text = Constants.FormatNumber(cost)
-			coinBtnRef.BackgroundTransparency = if coins >= cost then 0 else 0.35
+			coinBtnRef.BackgroundTransparency = if coins >= cost then 0 else 0.30
 		end
 	end
 end
