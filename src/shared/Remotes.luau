@@ -13,6 +13,7 @@ local EVENT_NAMES = {
 	"DamagePopup",      -- Server -> Client: floating damage number
 	"PlotRollFx",       -- Server -> Client: 3D lever pull + black silhouette roulette + 6-slot hero reveal on plot
 	"PlotSlotClaimed",  -- Server -> Client: hero bought/claimed from a rolled pedestal
+	"PlotCoinUpdate",   -- Server -> Client: pending coins stacked/claimed on plot CoinCollector platform
 	"RequestAction",    -- Client -> Server: all gameplay actions
 }
 

@@ -15,6 +15,7 @@ local StageManager = require(script:WaitForChild("StageManager"))
 local RequestAction = Remotes.Get("RequestAction")
 local PlotRollFx = Remotes.Get("PlotRollFx")
 local PlotSlotClaimed = Remotes.Get("PlotSlotClaimed")
+local PlotCoinUpdate = Remotes.Get("PlotCoinUpdate")
 local ToastMessage = Remotes.Get("ToastMessage")
 
 local World = Workspace:WaitForChild("World")
@@ -32,6 +33,8 @@ local playerPlots: { [number]: number } = {}
 local plotRollingUntil: { [number]: number } = {}
 local plotRollToken: { [number]: number } = {}
 local plotRolledOffers: { [number]: { [number]: RolledOffer } } = {}
+local plotPendingCoins: { [number]: number } = {}
+local plotLastClaim: { [number]: number } = {}
 
 local function getPlotFolder(plotId: number): Folder?
 	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
@@ -129,6 +132,8 @@ local function releasePlot(player: Player)
 	if not id then return end
 	playerPlots[player.UserId] = nil
 	plotRolledOffers[id] = nil
+	plotPendingCoins[id] = 0
+	PlotCoinUpdate:FireAllClients(id, 0, 0, 0)
 	setPlotClaimPromptsEnabled(id, nil, false)
 	local pf = getPlotFolder(id)
 	if pf then pf:SetAttribute("OwnerUserId", 0) end
@@ -479,6 +484,93 @@ local function bindPlotRollMachines()
 	end
 end
 bindPlotRollMachines()
+
+-- ============================================================
+-- ON-PLOT COIN COLLECTOR (Unlimited pending coins, 4 visual pile tiers + walk-on claim!)
+-- ============================================================
+local function addPlotPendingCoins(plotId: number, amount: number)
+	if amount <= 0 then return end
+	local newTotal = (plotPendingCoins[plotId] or 0) + math.floor(amount)
+	plotPendingCoins[plotId] = newTotal
+	PlotCoinUpdate:FireAllClients(plotId, newTotal, math.floor(amount), 0)
+end
+
+local function handleClaimPlotCoins(player: Player, plotId: number)
+	local pid = playerPlots[player.UserId]
+	if not pid or pid ~= plotId then
+		return
+	end
+	local now = os.clock()
+	if now - (plotLastClaim[pid] or 0) < 0.35 then
+		return
+	end
+	local pending = plotPendingCoins[pid] or 0
+	if pending <= 0 then
+		return
+	end
+
+	plotLastClaim[pid] = now
+	plotPendingCoins[pid] = 0
+
+	local profile = DataManager.Get(player)
+	profile.Coins += pending
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+
+	PlotCoinUpdate:FireAllClients(pid, 0, 0, pending)
+	ToastMessage:FireClient(
+		player,
+		string.format("+%s Coins Collected!", Constants.FormatNumber(pending)),
+		Color3.fromRGB(255, 226, 72)
+	)
+end
+
+local function bindCoinCollectors()
+	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
+	if not plots then return end
+	for id = 1, 6 do
+		local pf = plots:FindFirstChild("Plot_" .. tostring(id))
+		local col = if pf then pf:FindFirstChild("CoinCollector") else nil
+		if col then
+			local touch = col:FindFirstChild("ClaimTouchTrigger")
+			if touch and touch:IsA("BasePart") then
+				touch.Touched:Connect(function(hit)
+					local char = hit.Parent
+					if not char then return end
+					local plr = Players:GetPlayerFromCharacter(char)
+					if plr then
+						handleClaimPlotCoins(plr, id)
+					end
+				end)
+			end
+			local click = col:FindFirstChild("ClaimCoinClick", true)
+			if click and click:IsA("ClickDetector") then
+				click.MouseClick:Connect(function(plr)
+					handleClaimPlotCoins(plr, id)
+				end)
+			end
+		end
+	end
+end
+bindCoinCollectors()
+
+-- Periodic enemy-kill / defender coin drops into each active player's CoinCollector (scales with CoinBoost & Party!)
+task.spawn(function()
+	while true do
+		task.wait(2.0)
+		for _, player in ipairs(Players:GetPlayers()) do
+			local pid = playerPlots[player.UserId]
+			if pid then
+				local profile = DataManager.Get(player)
+				local coinMult = profile.CoinLevel or 1
+				local partyBonus = math.max(1, #profile.Party)
+				local drop = math.floor((35 + partyBonus * 20) * coinMult)
+				addPlotPendingCoins(pid, drop)
+			end
+		end
+	end
+end)
 
 RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any, arg2: any)
 	if action == "PullPlotLever" then
