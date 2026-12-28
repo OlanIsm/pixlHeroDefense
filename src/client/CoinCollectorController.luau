@@ -1,6 +1,7 @@
 --!strict
 
 local Debris = game:GetService("Debris")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
@@ -15,100 +16,103 @@ local CoinCollectorController = {}
 local World = Workspace:WaitForChild("World")
 local LobbyIsland = World:WaitForChild("LobbyIsland")
 
+-- Subtle warm golden Neon hues (catches Bloom softly without washing out white!)
 local GOLD_COLORS = {
-	Color3.fromRGB(255, 212, 48),
-	Color3.fromRGB(246, 188, 36),
-	Color3.fromRGB(255, 228, 86),
+	Color3.fromRGB(244, 188, 34),
+	Color3.fromRGB(255, 206, 48),
+	Color3.fromRGB(234, 174, 28),
 }
 
--- 42 Handcrafted Classic-Stud Golden Coin Stack Positions (relative to CoinPileAnchor!)
--- Tier 1 (Dikit: 1..249)   = blocks 1..8
--- Tier 2 (Sedeng: 250..999) = blocks 9..22
--- Tier 3 (Mentok: 1000+)    = blocks 23..42 (towering golden treasure pyramid!)
+local STAR_SPARKLE_TEX = "rbxthumb://type=Asset&id=17368097932&w=150&h=150" -- Crisp twinkling star glint!
+
+-- 42 Handcrafted Compact 3D Coin Stack Positions (tightly clustered, cute scale!)
+-- Tier 1 (Dikit: 1..249)    = coins 1..8
+-- Tier 2 (Sedeng: 250..999) = coins 9..22
+-- Tier 3 (Mentok: 1000+)    = coins 23..42 (gleaming golden treasure mountain!)
 type CoinBlockSpec = {
 	Offset: Vector3,
-	Size: Vector3,
+	Diam: number,
 	YawDeg: number,
 	Tone: number,
 }
 
 local PILE_LAYOUT: { CoinBlockSpec } = {}
 do
-	-- Layer 1 (Base spread - 12 wide golden coin stacks, y = 0.25)
-	local baseCoords = {
-		{  0.0,  0.0, 2.2, 12 }, -- 1 (center)
-		{ -2.4,  0.4, 2.0, -8 }, -- 2
-		{  2.4, -0.3, 2.0, 18 }, -- 3
-		{  0.2,  2.1, 1.9, 25 }, -- 4
-		{ -0.4, -2.0, 1.9, -15 },-- 5
-		{ -2.6, -1.8, 1.8, 32 }, -- 6
-		{  2.6,  1.8, 1.8, -22 },-- 7
-		{  0.0,  0.0, 2.0, 5 },  -- 8 (2nd stack on center -> completes Tier 1!)
-		-- Tier 2 base widening + mid mound (9..22)
-		{ -4.6,  0.1, 1.9, 14 }, -- 9
-		{  4.6,  0.2, 1.9, -18 },-- 10
-		{ -2.3,  2.2, 1.8, 8 },  -- 11
-		{  2.4, -2.1, 1.8, -12 },-- 12
-		{ -4.4, -1.7, 1.7, 28 }, -- 13
-		{  4.4,  1.7, 1.7, -26 },-- 14
+	local dy = 0.27 -- exact flush stack thickness for 0.26-thick coins!
+
+	-- Tier 1 (Dikit: 1..8) — neat tight cluster of small golden coin stacks right in center
+	local t1 = {
+		{  0.00,  0.00, 0, 1.24,  12 },
+		{ -1.35,  0.22, 0, 1.18, -14 },
+		{  1.35, -0.18, 0, 1.18,  22 },
+		{  0.12,  1.25, 0, 1.14,  35 },
+		{ -0.20, -1.22, 0, 1.14, -20 },
+		{  0.00,  0.00, 1, 1.22,  28 },
+		{ -1.32,  0.20, 1, 1.16,  10 },
+		{  1.32, -0.16, 1, 1.16, -24 },
 	}
-	for i, c in ipairs(baseCoords) do
-		local y = if i == 8 then 0.80 else 0.28
+	for i, c in ipairs(t1) do
 		table.insert(PILE_LAYOUT, {
-			Offset = Vector3.new(c[1], y, c[2]),
-			Size = Vector3.new(c[3], 0.52, c[3]),
-			YawDeg = c[4],
+			Offset = Vector3.new(c[1], 0.14 + c[3] * dy, c[2]),
+			Diam = c[4],
+			YawDeg = c[5],
 			Tone = ((i - 1) % 3) + 1,
 		})
 	end
 
-	-- Layer 2 (Mid stacks - blocks 15..22, y = 0.80..1.35)
-	local midCoords = {
-		{ -2.3,  0.3, 0.80, 1.9, 15 },
-		{  2.3, -0.2, 0.80, 1.9, -10 },
-		{  0.2,  1.9, 0.80, 1.8, 22 },
-		{ -0.3, -1.8, 0.80, 1.8, -20 },
-		{  0.0,  0.0, 1.34, 2.0, 30 },
-		{ -2.0, -1.2, 0.80, 1.7, 12 },
-		{  2.1,  1.3, 0.80, 1.7, -14 },
-		{ -1.4,  0.2, 1.34, 1.85, -8 },
+	-- Tier 2 (Sedeng: 9..22) — wider rich mid-height gold coin stacks
+	local t2 = {
+		{ -2.55,  0.05, 0, 1.16,  15 },
+		{  2.55,  0.12, 0, 1.16, -18 },
+		{ -1.45,  1.35, 0, 1.12,  26 },
+		{  1.48, -1.32, 0, 1.12, -12 },
+		{ -1.42, -1.28, 0, 1.12,  32 },
+		{  1.42,  1.28, 0, 1.12, -28 },
+		{  0.10,  1.22, 1, 1.14,  14 },
+		{ -0.18, -1.20, 1, 1.14, -16 },
+		{  0.00,  0.00, 2, 1.20,  40 },
+		{ -1.30,  0.18, 2, 1.14,  -8 },
+		{  1.30, -0.14, 2, 1.14,  18 },
+		{ -2.52,  0.04, 1, 1.14, -22 },
+		{  2.52,  0.10, 1, 1.14,  24 },
+		{  0.02,  0.00, 3, 1.18,  -6 },
 	}
-	for i, c in ipairs(midCoords) do
+	for i, c in ipairs(t2) do
 		table.insert(PILE_LAYOUT, {
-			Offset = Vector3.new(c[1], c[3], c[2]),
-			Size = Vector3.new(c[4], 0.52, c[4]),
+			Offset = Vector3.new(c[1], 0.14 + c[3] * dy, c[2]),
+			Diam = c[4],
 			YawDeg = c[5],
 			Tone = (i % 3) + 1,
 		})
 	end
 
-	-- Tier 3 (Full / Mentok towering treasure mountain - blocks 23..42, y = 1.34..5.2!)
-	local towerCoords = {
-		{  1.5, -0.2, 1.34, 1.85, 16 },
-		{  0.1,  1.4, 1.34, 1.75, -18 },
-		{ -0.2, -1.4, 1.34, 1.75, 24 },
-		{ -3.6,  0.1, 0.80, 1.75, -12 },
-		{  3.7,  0.1, 0.80, 1.75, 20 },
-		{  0.0,  0.0, 1.88, 1.95, 6 },
-		{ -1.4,  0.3, 1.88, 1.75, -22 },
-		{  1.4, -0.3, 1.88, 1.75, 18 },
-		{  0.1,  1.2, 1.88, 1.65, 32 },
-		{ -0.1, -1.2, 1.88, 1.65, -28 },
-		{  0.0,  0.0, 2.42, 1.90, 14 },
-		{ -1.2, -0.2, 2.42, 1.65, -12 },
-		{  1.2,  0.3, 2.42, 1.65, 22 },
-		{  0.0,  0.0, 2.96, 1.80, -8 },
-		{ -0.9,  0.3, 2.96, 1.55, 28 },
-		{  0.9, -0.2, 2.96, 1.55, -18 },
-		{  0.0,  0.0, 3.50, 1.70, 18 },
-		{  0.2,  0.1, 4.04, 1.55, -24 },
-		{ -0.1, -0.1, 4.58, 1.40, 12 },
-		{  0.0,  0.0, 5.10, 1.22, 35 }, -- Crown golden coin stack at peak!
+	-- Tier 3 (Full / Mentok: 23..42) — gleaming towering stacks of golden coins!
+	local t3 = {
+		{ -1.28,  0.16, 3, 1.14,  20 },
+		{  1.28, -0.12, 3, 1.14, -18 },
+		{  0.08,  1.20, 2, 1.12,  30 },
+		{ -0.16, -1.18, 2, 1.12, -26 },
+		{ -1.42,  1.32, 1, 1.10,  12 },
+		{  1.44, -1.28, 1, 1.10, -14 },
+		{ -1.38, -1.24, 1, 1.10,  22 },
+		{  1.38,  1.24, 1, 1.10, -20 },
+		{  0.00,  0.00, 4, 1.18,  16 },
+		{ -1.26,  0.14, 4, 1.12, -24 },
+		{  1.26, -0.10, 4, 1.12,  28 },
+		{  0.06,  1.16, 3, 1.10, -10 },
+		{ -0.14, -1.14, 3, 1.10,  18 },
+		{  0.00,  0.00, 5, 1.16, -14 },
+		{ -1.22,  0.12, 5, 1.10,  26 },
+		{  1.22, -0.08, 5, 1.10, -22 },
+		{  0.00,  0.00, 6, 1.14,  34 },
+		{  0.04,  0.02, 7, 1.12, -16 },
+		{ -0.04, -0.02, 8, 1.08,  20 },
+		{  0.00,  0.00, 9, 1.05,  42 }, -- Shining peak coin!
 	}
-	for i, c in ipairs(towerCoords) do
+	for i, c in ipairs(t3) do
 		table.insert(PILE_LAYOUT, {
-			Offset = Vector3.new(c[1], c[3], c[2]),
-			Size = Vector3.new(c[4], 0.52, c[4]),
+			Offset = Vector3.new(c[1], 0.14 + c[3] * dy, c[2]),
+			Diam = c[4],
 			YawDeg = c[5],
 			Tone = ((i + 1) % 3) + 1,
 		})
@@ -117,6 +121,109 @@ end
 
 local plotVisibleCount: { [number]: number } = {}
 local plotPileFolders: { [number]: Folder } = {}
+
+-- Gently ensure subtle warm Bloom is active so glowing golden coins have a crisp shiny halo!
+local function ensureSubtleCoinBloom()
+	local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
+	if not bloom then
+		bloom = Instance.new("BloomEffect")
+		bloom.Name = "Bloom"
+		bloom.Parent = Lighting
+	end
+	if bloom then
+		bloom.Enabled = true
+		bloom.Intensity = math.max(bloom.Intensity, 0.42)
+		bloom.Size = math.max(bloom.Size, 18)
+		bloom.Threshold = math.min(bloom.Threshold, 0.92)
+	end
+end
+
+-- Attach shiny star-sparkle emitters + soft warm golden PointLight around the coin pile!
+local function ensureShinyFx(anchor: BasePart): (ParticleEmitter, ParticleEmitter, PointLight)
+	local light = anchor:FindFirstChild("CoinGlowLight") :: PointLight?
+	if not light then
+		local pl = Instance.new("PointLight")
+		pl.Name = "CoinGlowLight"
+		pl.Color = Color3.fromRGB(255, 212, 68)
+		pl.Range = 14
+		pl.Brightness = 0
+		pl.Parent = anchor
+		light = pl
+	end
+
+	-- Invisible emitter volume spanning the whole coin pile so sparkles twinkle all around it!
+	local fxBox = anchor:FindFirstChild("CoinShinyBox") :: BasePart?
+	if not fxBox then
+		local box = Instance.new("Part")
+		box.Name = "CoinShinyBox"
+		box.Anchored = true
+		box.CanCollide = false
+		box.CanQuery = false
+		box.CanTouch = false
+		box.Transparency = 1
+		box.Size = Vector3.new(6.2, 2.4, 4.2)
+		box.CFrame = anchor.CFrame * CFrame.new(0, 1.3, 0)
+		box.Parent = anchor
+		fxBox = box
+	end
+
+	local starGlints = (fxBox :: BasePart):FindFirstChild("CoinStarGlints") :: ParticleEmitter?
+	if not starGlints then
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "CoinStarGlints"
+		pe.Texture = STAR_SPARKLE_TEX
+		pe.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 248, 178)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 218, 68)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 255, 255)),
+		})
+		pe.LightEmission = 1
+		pe.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0),
+			NumberSequenceKeypoint.new(0.35, 0.55),
+			NumberSequenceKeypoint.new(0.7, 0.35),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		pe.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.2),
+			NumberSequenceKeypoint.new(0.6, 0.05),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		pe.RotSpeed = NumberRange.new(-90, 90)
+		pe.Rotation = NumberRange.new(0, 360)
+		pe.Lifetime = NumberRange.new(0.55, 1.05)
+		pe.Speed = NumberRange.new(0.6, 1.8)
+		pe.SpreadAngle = Vector2.new(180, 180)
+		pe.Rate = 0
+		pe.Parent = fxBox
+		starGlints = pe
+	end
+
+	local microSparkle = (fxBox :: BasePart):FindFirstChild("CoinMicroSparkles") :: ParticleEmitter?
+	if not microSparkle then
+		local pe = Instance.new("ParticleEmitter")
+		pe.Name = "CoinMicroSparkles"
+		pe.Color = ColorSequence.new(Color3.fromRGB(255, 232, 92), Color3.fromRGB(255, 255, 224))
+		pe.LightEmission = 1
+		pe.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.4, 0.22),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		pe.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		pe.Lifetime = NumberRange.new(0.6, 1.2)
+		pe.Speed = NumberRange.new(1.2, 3.2)
+		pe.SpreadAngle = Vector2.new(40, 40)
+		pe.Rate = 0
+		pe.Parent = fxBox
+		microSparkle = pe
+	end
+
+	return starGlints :: ParticleEmitter, microSparkle :: ParticleEmitter, light :: PointLight
+end
 
 local function playCoinClink(pitch: number, vol: number?)
 	pcall(function()
@@ -146,7 +253,8 @@ local function getCollector(plotId: number): Model?
 	return if pf then pf:FindFirstChild("CoinCollector") :: Model? else nil
 end
 
-local function makeCoinStudPart(size: Vector3, cf: CFrame, toneIdx: number): BasePart
+local function makeCoinPart(diam: number, cf: CFrame, toneIdx: number): BasePart
+	local col = GOLD_COLORS[toneIdx] or GOLD_COLORS[1]
 	local tmpl = ReplicatedStorage:FindFirstChild("CoinTemplate")
 	if tmpl and tmpl:IsA("BasePart") then
 		local c = tmpl:Clone()
@@ -155,9 +263,10 @@ local function makeCoinStudPart(size: Vector3, cf: CFrame, toneIdx: number): Bas
 		c.CanQuery = false
 		c.CanTouch = false
 		c.CastShadow = true
-		-- Keep coin thickness flush (~0.48) so stacked coin towers rest cleanly with zero floating gap!
-		local diam = math.clamp(size.X * 1.25, 1.85, 2.85)
-		c.Size = Vector3.new(diam, 0.50, diam * (tmpl.Size.Z / math.max(tmpl.Size.X, 0.01)))
+		c.Color = col
+		c.Material = Enum.Material.Neon -- Soft glowing golden shine with Bloom!
+		local aspect = tmpl.Size.Z / math.max(tmpl.Size.X, 0.01)
+		c.Size = Vector3.new(diam, 0.26, diam * aspect)
 		c.CFrame = cf
 		return c
 	end
@@ -167,46 +276,34 @@ local function makeCoinStudPart(size: Vector3, cf: CFrame, toneIdx: number): Bas
 	p.CanCollide = false
 	p.CanQuery = false
 	p.CastShadow = true
-	p.Size = size
+	p.Size = Vector3.new(diam, 0.26, diam)
 	p.CFrame = cf
-	p.Color = GOLD_COLORS[toneIdx] or GOLD_COLORS[1]
-	p.Material = Enum.Material.Plastic
-	p.MaterialVariant = ""
-	p.TopSurface = Enum.SurfaceType.Studs
-	p.BottomSurface = Enum.SurfaceType.Studs
-	p.FrontSurface = Enum.SurfaceType.Studs
-	p.BackSurface = Enum.SurfaceType.Studs
-	p.LeftSurface = Enum.SurfaceType.Studs
-	p.RightSurface = Enum.SurfaceType.Studs
+	p.Color = col
+	p.Material = Enum.Material.Neon
 	return p
 end
 
--- Maps unlimited pending coins -> visual coin stack count (0..42), visually capping at 1000+ (Full / Mentok!)
 local function getTargetBlockCount(pendingAmount: number): (number, number)
 	if pendingAmount <= 0 then
 		return 0, 0 -- Empty
 	elseif pendingAmount < 250 then
-		-- Dikit: 3 .. 8 blocks
 		local t = math.clamp(pendingAmount / 249, 0, 1)
-		return math.floor(3 + t * 5 + 0.5), 1
+		return math.floor(3 + t * 5 + 0.5), 1 -- Dikit (3..8)
 	elseif pendingAmount < 1000 then
-		-- Sedeng: 10 .. 22 blocks
 		local t = math.clamp((pendingAmount - 250) / 749, 0, 1)
-		return math.floor(10 + t * 12 + 0.5), 2
+		return math.floor(10 + t * 12 + 0.5), 2 -- Sedeng (10..22)
 	else
-		-- Mentok / Full: all 42 blocks (visual cap regardless of 1,000 or 1,000,000+ coins!)
-		return #PILE_LAYOUT, 3
+		return #PILE_LAYOUT, 3 -- Full / Mentok (42 coins!)
 	end
 end
 
 local function updateCounterUI(collector: Model, pendingAmount: number, tier: number)
 	local anchor = collector:FindFirstChild("CoinPileAnchor")
-	if not anchor then return end
+	if not anchor or not anchor:IsA("BasePart") then return end
 
 	local floatGui = anchor:FindFirstChild("CoinFloatGui")
 	if floatGui and floatGui:IsA("BillboardGui") then
-		-- Ride cleanly right above the top of the coin pile!
-		local targetY = if tier == 0 then 2.5 elseif tier == 1 then 3.5 elseif tier == 2 then 4.6 else 7.4
+		local targetY = if tier == 0 then 2.3 elseif tier == 1 then 2.8 elseif tier == 2 then 3.5 else 4.9
 		TweenService:Create(floatGui, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			StudsOffsetWorldSpace = Vector3.new(0, targetY, 0),
 		}):Play()
@@ -218,40 +315,43 @@ local function updateCounterUI(collector: Model, pendingAmount: number, tier: nu
 		end
 	end
 
+	-- Scale shiny star glints, micro sparkles & warm golden glow light with pile size!
+	local starGlints, microSparkle, glowLight = ensureShinyFx(anchor)
+	starGlints.Rate = if tier == 0 then 0 elseif tier == 1 then 7 elseif tier == 2 then 14 else 24
+	microSparkle.Rate = if tier == 0 then 0 elseif tier == 1 then 8 elseif tier == 2 then 16 else 28
+	glowLight.Brightness = if tier == 0 then 0 elseif tier == 1 then 0.55 elseif tier == 2 then 1.05 else 1.55
+
 	local shimmer = anchor:FindFirstChild("CoinShimmer", true)
 	if shimmer and shimmer:IsA("ParticleEmitter") then
-		shimmer.Rate = if tier == 0 then 0 elseif tier == 1 then 4 elseif tier == 2 then 11 else 22
+		shimmer.Rate = if tier == 0 then 0 elseif tier == 1 then 4 elseif tier == 2 then 9 else 16
 	end
 end
 
--- Drops a juicy animated bulk golden coin slab straight onto the top of the current pile!
 local function spawnBulkDropAnim(anchor: BasePart, currentBlocks: number)
 	local topIdx = math.clamp(currentBlocks, 1, #PILE_LAYOUT)
 	local spec = PILE_LAYOUT[topIdx]
 	local restCF = anchor.CFrame
-		* CFrame.new(spec.Offset + Vector3.new((math.random() - 0.5) * 1.4, 0.55, (math.random() - 0.5) * 1.4))
+		* CFrame.new(spec.Offset + Vector3.new((math.random() - 0.5) * 0.9, 0.32, (math.random() - 0.5) * 0.9))
 		* CFrame.Angles(0, math.rad(math.random(0, 360)), 0)
-	local startCF = restCF + Vector3.new(0, 4.4, 0)
+	local startCF = restCF + Vector3.new(0, 3.2, 0)
 
-	local coin = makeCoinStudPart(Vector3.new(1.9, 0.55, 1.9), startCF, math.random(1, 3))
+	local coin = makeCoinPart(1.16, startCF, math.random(1, 3))
 	coin.Name = "FallingBulkCoin"
 	coin.Parent = anchor
 
-	local dropTw = TweenService:Create(coin, TweenInfo.new(0.28, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
+	local dropTw = TweenService:Create(coin, TweenInfo.new(0.26, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
 		CFrame = restCF,
 	})
 	dropTw:Play()
 	dropTw.Completed:Connect(function()
 		if not coin.Parent then return end
-		local shimmer = anchor:FindFirstChild("CoinShimmer", true)
-		if shimmer and shimmer:IsA("ParticleEmitter") then
-			shimmer:Emit(6)
-		end
-		-- Briefly settle then merge cleanly into the pile!
-		task.delay(0.18, function()
+		local starGlints, microSparkle = ensureShinyFx(anchor)
+		starGlints:Emit(4)
+		microSparkle:Emit(6)
+		task.delay(0.16, function()
 			if not coin.Parent then return end
 			local shrink = TweenService:Create(coin, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-				Size = Vector3.new(0.2, 0.1, 0.2),
+				Size = Vector3.new(0.15, 0.06, 0.15),
 				Transparency = 1,
 			})
 			shrink:Play()
@@ -288,17 +388,15 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 
 	updateCounterUI(collector, pendingAmount, tier)
 
-	-- Case 1: Player Claimed Coins -> Celebratory burst & clear pile smoothly back to Empty!
 	if claimedAmount and claimedAmount > 0 then
 		playClaimFanfare()
-		local shimmer = anchor:FindFirstChild("CoinShimmer", true)
-		if shimmer and shimmer:IsA("ParticleEmitter") then
-			shimmer:Emit(36)
-		end
+		local starGlints, microSparkle = ensureShinyFx(anchor)
+		starGlints:Emit(24)
+		microSparkle:Emit(32)
 		for _, ch in ipairs(pileFolder:GetChildren()) do
 			if ch:IsA("BasePart") then
 				local pop = TweenService:Create(ch, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
-					Position = ch.Position + Vector3.new(0, 2.6, 0),
+					Position = ch.Position + Vector3.new(0, 2.2, 0),
 					Transparency = 1,
 				})
 				pop:Play()
@@ -309,7 +407,6 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 		return
 	end
 
-	-- Case 2: Coins stacked higher -> cascade-drop each new coin slab onto the stack!
 	if targetCount > prevCount then
 		local newlyAdded = targetCount - prevCount
 		plotVisibleCount[plotId] = targetCount
@@ -320,17 +417,17 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 					local finalCF = anchor.CFrame
 						* CFrame.new(spec.Offset)
 						* CFrame.Angles(0, math.rad(spec.YawDeg), 0)
-					local startCF = finalCF + Vector3.new(0, 3.8, 0)
-					local blk = makeCoinStudPart(spec.Size, startCF, spec.Tone)
+					local startCF = finalCF + Vector3.new(0, 3.0, 0)
+					local blk = makeCoinPart(spec.Diam, startCF, spec.Tone)
 					blk.Name = "CoinBlock_" .. tostring(idx)
 					blk.Parent = pileFolder
 
-					TweenService:Create(blk, TweenInfo.new(0.28, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
+					TweenService:Create(blk, TweenInfo.new(0.26, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
 						CFrame = finalCF,
 					}):Play()
 
 					if idx == targetCount or idx % 3 == 0 then
-						playCoinClink(1.1 + (idx / #PILE_LAYOUT) * 0.7, 0.12)
+						playCoinClink(1.15 + (idx / #PILE_LAYOUT) * 0.7, 0.12)
 					end
 					if newlyAdded > 1 then
 						task.wait(0.045)
@@ -339,7 +436,6 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 			end
 		end)
 	elseif targetCount < prevCount then
-		-- Sync down cleanly (e.g. reset)
 		for i = prevCount, targetCount + 1, -1 do
 			local blk = pileFolder:FindFirstChild("CoinBlock_" .. tostring(i))
 			if blk then blk:Destroy() end
@@ -347,11 +443,10 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 		plotVisibleCount[plotId] = targetCount
 	end
 
-	-- Continuous bulk stacking animation whenever coins arrive (even when visual is already Full at 1000+!)
 	if deltaAdded > 0 then
 		task.spawn(function()
 			local drops = if deltaAdded >= 120 then 3 elseif deltaAdded >= 40 then 2 else 1
-			for d = 1, drops do
+			for _ = 1, drops do
 				if anchor.Parent then
 					spawnBulkDropAnim(anchor, math.max(1, targetCount))
 				end
@@ -362,6 +457,7 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 end
 
 function CoinCollectorController.Start()
+	ensureSubtleCoinBloom()
 	local PlotCoinUpdate = Remotes.Get("PlotCoinUpdate")
 	PlotCoinUpdate.OnClientEvent:Connect(function(plotId: number, pendingAmount: number, deltaAdded: number, claimedAmount: number?)
 		if type(plotId) ~= "number" or type(pendingAmount) ~= "number" then return end
