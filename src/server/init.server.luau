@@ -16,15 +16,47 @@ local RequestAction = Remotes.Get("RequestAction")
 local GachaResult = Remotes.Get("GachaResult")
 local ToastMessage = Remotes.Get("ToastMessage")
 
--- Connect Lobby ProximityPrompts
 local World = Workspace:WaitForChild("World")
 local LobbyIsland = World:WaitForChild("LobbyIsland")
 
-local playPrompt = LobbyIsland:FindFirstChild("PlayPrompt", true)
-if playPrompt and playPrompt:IsA("ProximityPrompt") then
-	playPrompt.Triggered:Connect(function(player)
+-- Connect Play Portal ProximityPrompt (on PlayIsland)
+local function bindPlayPrompt()
+	local playPrompt = LobbyIsland:FindFirstChild("PlayPrompt", true)
+	if playPrompt and playPrompt:IsA("ProximityPrompt") then
+		playPrompt.Triggered:Connect(function(player)
+			StageManager.EnterStage(player)
+		end)
+	end
+end
+bindPlayPrompt()
+
+-- Fast-travel Areas teleport handler (Lobby floating islands)
+local function handleTeleportArea(player: Player, areaId: string)
+	if type(areaId) ~= "string" then return end
+	if areaId == "Stage1" then
 		StageManager.EnterStage(player)
-	end)
+		return
+	end
+
+	local targetPartName: string? = nil
+	local label = "Main Lobby"
+	if areaId == "MainLobby" then
+		targetPartName = "LobbySpawn"
+		label = "Main Lobby (Waterfall Plaza)"
+	elseif areaId == "SummonIsland" then
+		targetPartName = "SummonIslandSpawn"
+		label = "Summon Island (Giant Chest)"
+	elseif areaId == "PlayIsland" then
+		targetPartName = "PlayIslandSpawn"
+		label = "Play Island (Stage Portal)"
+	end
+
+	if not targetPartName then return end
+	local part = LobbyIsland:FindFirstChild(targetPartName, true)
+	if part and part:IsA("BasePart") and player.Character then
+		player.Character:PivotTo(part.CFrame + Vector3.new(0, 4, 0))
+		ToastMessage:FireClient(player, "Teleported to " .. label .. "!", Color3.fromRGB(118, 232, 255))
+	end
 end
 
 -- Gacha handler
@@ -45,7 +77,6 @@ local function handleRollGacha(player: Player, count: number)
 		local unit = Units.RollGacha()
 		local isNew = profile.OwnedUnits[unit.Id] == nil
 		profile.OwnedUnits[unit.Id] = (profile.OwnedUnits[unit.Id] or 0) + 1
-		-- Auto-add new hero to party if party has free slot
 		if isNew and #profile.Party < Constants.MAX_PARTY_SIZE then
 			table.insert(profile.Party, unit.Id)
 		end
@@ -96,6 +127,8 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		handleRollGacha(player, if type(arg1) == "number" then arg1 else 1)
 	elseif action == "ToggleParty" then
 		handleToggleParty(player, arg1)
+	elseif action == "TeleportArea" then
+		handleTeleportArea(player, arg1)
 	elseif action == "EnterStage" then
 		StageManager.EnterStage(player)
 	elseif action == "LeaveStage" then
@@ -117,7 +150,6 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 	end
 end)
 
--- Player lifecycle
 local function onPlayerAdded(player: Player)
 	DataManager.LoadPlayer(player)
 	task.defer(function()
