@@ -56,27 +56,6 @@ local function getPlotRollMachine(plotId: number): Model?
 	return pf:FindFirstChild("PlotRollMachine") :: Model?
 end
 
-local function setScreenStatus(machine: Model, text: string, topColor: Color3, botColor: Color3)
-	local console = machine:FindFirstChild("RollConsole")
-	if not console then return end
-	local screen = console:FindFirstChild("RollScreen")
-	if not screen then return end
-	local sg = screen:FindFirstChild("RollScreenGui")
-	if not sg then return end
-	local bg = sg:FindFirstChild("Bg")
-	if bg and bg:IsA("Frame") then
-		bg.BackgroundColor3 = topColor
-		local grad = bg:FindFirstChildOfClass("UIGradient")
-		if grad then
-			grad.Color = ColorSequence.new(topColor, botColor)
-		end
-		local lbl = bg:FindFirstChild("StatusText")
-		if lbl and lbl:IsA("TextLabel") then
-			lbl.Text = text
-		end
-	end
-end
-
 local function setPadGlowColor(slotModel: Model, color: Color3)
 	local glow = slotModel:FindFirstChild("PadGlow")
 	if glow and glow:IsA("BasePart") then
@@ -293,7 +272,6 @@ local function playPlotRollSequence(plotId: number, offers: { { UnitId: string, 
 
 	-- Phase 1: Pull mechanical lever!
 	animateLeverPull(machine)
-	setScreenStatus(machine, "ROLLING...", Color3.fromRGB(255, 198, 44), Color3.fromRGB(214, 126, 18))
 
 	-- Phase 2: Black Silhouette Roulette Spin!
 	local unitPool = Units.List
@@ -330,14 +308,10 @@ local function playPlotRollSequence(plotId: number, offers: { { UnitId: string, 
 			setPadGlowColor(slots[i], Color3.fromRGB(255, 255, 255))
 		end
 	end
-	setScreenStatus(machine, "REVEALING!", Color3.fromRGB(182, 92, 255), Color3.fromRGB(116, 44, 212))
 	playTickSound(1.5, 0.28)
 	task.wait(0.24)
 
 	-- Phase 3: Staggered Full-Color Reveal + Show Buy Price Plaque on Each Pedestal!
-	local bestRarity = "Common"
-	local bestRank = 0
-
 	for i = 1, #slots do
 		if activeRollTokens[plotId] ~= token or not machine.Parent then return end
 
@@ -347,10 +321,6 @@ local function playPlotRollSequence(plotId: number, offers: { { UnitId: string, 
 			local def = Units.ById[offer.UnitId] or Units.List[1]
 			local rarityColor = Units.RarityColors[def.Rarity] or DEFAULT_PAD_GOLD
 			local rank = Units.RarityRank[def.Rarity] or 1
-			if rank > bestRank then
-				bestRank = rank
-				bestRarity = def.Rarity
-			end
 
 			local hero = spawnHeroOnSlot(displayFolder :: Folder, slotModel, i, def.Id, false, 1.55)
 			setPadGlowColor(slotModel, rarityColor)
@@ -375,27 +345,6 @@ local function playPlotRollSequence(plotId: number, offers: { { UnitId: string, 
 			task.wait(0.16)
 		end
 	end
-
-	if activeRollTokens[plotId] ~= token or not machine.Parent then return end
-
-	-- Celebrate best rarity briefly, then return screen to FREE ROLL!
-	if bestRarity == "Secret" then
-		setScreenStatus(machine, "SECRET!!", Color3.fromRGB(48, 255, 232), Color3.fromRGB(18, 146, 178))
-	elseif bestRarity == "Mythic" then
-		setScreenStatus(machine, "MYTHIC!!", Color3.fromRGB(255, 78, 138), Color3.fromRGB(186, 24, 86))
-	elseif bestRarity == "Legendary" then
-		setScreenStatus(machine, "LEGENDARY!", Color3.fromRGB(255, 224, 62), Color3.fromRGB(224, 146, 18))
-	elseif bestRarity == "Epic" then
-		setScreenStatus(machine, "EPIC PULL!", Color3.fromRGB(214, 118, 255), Color3.fromRGB(134, 48, 218))
-	else
-		setScreenStatus(machine, "PICK HEROES", Color3.fromRGB(72, 232, 108), Color3.fromRGB(20, 142, 56))
-	end
-
-	task.delay(2.4, function()
-		if activeRollTokens[plotId] == token and machine.Parent then
-			setScreenStatus(machine, "FREE ROLL", Color3.fromRGB(72, 232, 108), Color3.fromRGB(20, 142, 56))
-		end
-	end)
 end
 
 local function handleSlotClaimed(plotId: number, slotIndex: number)
