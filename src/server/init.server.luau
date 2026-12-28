@@ -53,8 +53,27 @@ local function updatePlotSign(plotId: number, title: string, subtitle: string)
 	if labels[2] then labels[2].Text = subtitle end
 end
 
+local function teleportToAssignedPlot(player: Player, plotId: number)
+	local pf = getPlotFolder(plotId)
+	local sp = if pf then pf:FindFirstChild("PlotSpawn") else nil
+	if sp and sp:IsA("SpawnLocation") then
+		player.RespawnLocation = sp
+	end
+	if sp and sp:IsA("BasePart") and player.Character then
+		player.Character:PivotTo(sp.CFrame + Vector3.new(0, 3.8, 0))
+	end
+end
+
 local function assignPlot(player: Player): number?
-	if playerPlots[player.UserId] then return playerPlots[player.UserId] end
+	if playerPlots[player.UserId] then
+		local existing = playerPlots[player.UserId]
+		local pf = getPlotFolder(existing)
+		local sp = if pf then pf:FindFirstChild("PlotSpawn") else nil
+		if sp and sp:IsA("SpawnLocation") then
+			player.RespawnLocation = sp
+		end
+		return existing
+	end
 	for id = 1, 6 do
 		local taken = false
 		for _, pid in pairs(playerPlots) do
@@ -63,7 +82,13 @@ local function assignPlot(player: Player): number?
 		if not taken then
 			playerPlots[player.UserId] = id
 			local pf = getPlotFolder(id)
-			if pf then pf:SetAttribute("OwnerUserId", player.UserId) end
+			if pf then
+				pf:SetAttribute("OwnerUserId", player.UserId)
+				local sp = pf:FindFirstChild("PlotSpawn")
+				if sp and sp:IsA("SpawnLocation") then
+					player.RespawnLocation = sp
+				end
+			end
 			updatePlotSign(id, player.DisplayName .. "'s Plot", "Plot " .. id .. " • Your TD Base")
 			return id
 		end
@@ -102,7 +127,7 @@ local function handleTeleportArea(player: Player, areaId: string)
 	local targetPartName: string? = nil
 	local label = "Sacred Tree Hub"
 	if areaId == "MainLobby" then
-		targetPartName = "LobbySpawn"
+		targetPartName = "LobbyHubAnchor"
 		label = "Sacred Tree Hub"
 	elseif areaId == "SummonIsland" then
 		targetPartName = "SummonIslandSpawn"
@@ -210,7 +235,23 @@ end)
 
 local function onPlayerAdded(player: Player)
 	DataManager.LoadPlayer(player)
-	assignPlot(player)
+	local pid = assignPlot(player)
+
+	local function moveCharacterToPlot(char: Model)
+		local assigned = playerPlots[player.UserId] or assignPlot(player)
+		if not assigned then return end
+		char:WaitForChild("HumanoidRootPart", 5)
+		task.wait(0.12)
+		if char.Parent then
+			teleportToAssignedPlot(player, assigned)
+		end
+	end
+
+	player.CharacterAdded:Connect(moveCharacterToPlot)
+	if pid and player.Character then
+		task.spawn(moveCharacterToPlot, player.Character)
+	end
+
 	task.defer(function()
 		StageManager.SyncPlayer(player)
 	end)

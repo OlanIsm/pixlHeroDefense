@@ -217,9 +217,9 @@ end
 
 function StageManager.LeaveStage(player: Player)
 	match.PlayersInStage[player] = nil
-	local lobbySpawn = LobbyIsland:FindFirstChild("LobbySpawn")
-	if lobbySpawn and lobbySpawn:IsA("BasePart") then
-		teleportCharacter(player, lobbySpawn.CFrame + Vector3.new(0, 4, 0))
+	local returnPart = player.RespawnLocation or LobbyIsland:FindFirstChild("LobbyHubAnchor", true)
+	if returnPart and returnPart:IsA("BasePart") then
+		teleportCharacter(player, returnPart.CFrame + Vector3.new(0, 4, 0))
 	end
 
 	if next(match.PlayersInStage) == nil then
