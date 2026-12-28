@@ -7,6 +7,7 @@ local Constants = {
 	-- Lobby Economy
 	STARTING_GEMS = 300,
 	STARTING_LOBBY_COINS = 500,
+	STARTING_BOSS_HEARTS = 0,
 	GACHA_SINGLE_COST = 100,
 	GACHA_MULTI_COST = 450,
 	GACHA_MULTI_COUNT = 5,
@@ -67,8 +68,20 @@ local SPEED_COSTS = {
 	150, 400, 1000, 2500, 6500, 16000, 40000, 100000,
 }
 
+-- Boss Level costs Boss Hearts (dropped by defeating Bosses!)
+local BOSS_HEART_COSTS = {
+	1, 2, 3, 5, 8, 12, 18, 25, 35, 50, 70, 95, 130, 180,
+}
+
 function Constants.GetMaxUpgradeLevel(kind: string): number
 	return Constants.UPGRADE_MAX_BY_KIND[kind] or Constants.UPGRADE_MAX_LEVEL
+end
+
+function Constants.GetUpgradeCurrency(kind: string): "Coins" | "BossHearts"
+	if kind == "BossLevel" then
+		return "BossHearts"
+	end
+	return "Coins"
 end
 
 function Constants.GetUpgradeCost(kind: string, currentLevel: number): number
@@ -77,7 +90,9 @@ function Constants.GetUpgradeCost(kind: string, currentLevel: number): number
 	if lvl >= maxLvl then
 		return 0
 	end
-	if kind == "RollSlots" then
+	if kind == "BossLevel" then
+		return BOSS_HEART_COSTS[lvl] or math.floor(lvl * 15)
+	elseif kind == "RollSlots" then
 		return ROLL_SLOT_COSTS[lvl] or 25000
 	elseif kind == "GameSpeed" then
 		return SPEED_COSTS[lvl] or 100000

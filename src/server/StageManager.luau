@@ -20,6 +20,7 @@ function StageManager.BuildClientState(player: Player)
 		Profile = {
 			Gems = profile.Gems,
 			Coins = profile.Coins,
+			BossHearts = profile.BossHearts or 0,
 			Wins = profile.Wins,
 			BossLevel = profile.BossLevel or 1,
 			GameSpeedLevel = profile.GameSpeedLevel or 1,

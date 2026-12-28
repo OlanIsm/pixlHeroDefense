@@ -14,10 +14,11 @@ local PlotBoardController = {}
 local STUD_UI_TEX      = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 local CLOVER_ICON      = "rbxthumb://type=Asset&id=8975696466&w=150&h=150"
 local COINS_STACK_ICON = "rbxassetid://132123388448433"
-local SWORD_ICON       = "rbxassetid://95338657327605"
-local SPEED_ICON       = "rbxassetid://113532507482722"
-local CHEST_ICON       = "rbxassetid://15402896733"
-local BOSS_ICON        = "rbxassetid://83899021818887" -- Warning/Boss icon from Simulator Icon Pack
+local SWORD_ICON       = "rbxthumb://type=Asset&id=47433&w=150&h=150" -- Classic Roblox LinkedSword
+local SPEED_ARROW_ICON = "rbxassetid://15403015683"                   -- Glossy Right Arrow
+local PLAYER_SLOT_ICON = "rbxassetid://92109681457452"                -- Standing Character Icon
+local BOSS_LEVEL_ICON  = "rbxassetid://98045667920759"                -- Custom bossLevel.png
+local BOSS_HEART_ICON  = "rbxassetid://109869490475403"               -- Custom bossHeart.png
 
 type RowRef = {
 	Kind: string,
@@ -180,6 +181,7 @@ type RowSpec = {
 	BtnShadowColor: Color3,
 	BtnBorder: Color3,
 	Kind: string,
+	Currency: ("Coins" | "BossHearts")?,
 }
 
 local function buildRow(parent: Instance, props: RowSpec): RowRef
@@ -312,7 +314,11 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 	costLbl.Parent = content
 	stroke(costLbl, Color3.fromRGB(14, 16, 22), 4.2, Enum.ApplyStrokeMode.Contextual)
 
-	addSingleCoinBadge(content, UDim2.fromScale(0.30, 0.84), UDim2.fromScale(0.69, 0.08), 7)
+	if props.Currency == "BossHearts" then
+		addOutlinedIcon(content, BOSS_HEART_ICON, UDim2.fromScale(0.32, 0.90), UDim2.fromScale(0.66, 0.05), 7)
+	else
+		addSingleCoinBadge(content, UDim2.fromScale(0.30, 0.84), UDim2.fromScale(0.69, 0.08), 7)
+	end
 
 	btn.MouseButton1Down:Connect(function()
 		SoundController.PlayClick()
@@ -355,7 +361,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 				Name = "BossLevelRow",
 				Order = 1,
 				Title = "BOSS LEVEL",
-				Icon = BOSS_ICON,
+				Icon = BOSS_LEVEL_ICON,
 				CardTop = Color3.fromRGB(255, 134, 162),
 				CardBot = Color3.fromRGB(224, 76, 112),
 				NeonBorder = Color3.fromRGB(255, 198, 212),
@@ -365,12 +371,13 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 				BtnShadowColor = Color3.fromRGB(134, 38, 62),
 				BtnBorder = Color3.fromRGB(92, 24, 42),
 				Kind = "BossLevel",
+				Currency = "BossHearts",
 			},
 			{
 				Name = "GameSpeedRow",
 				Order = 2,
 				Title = "GAME SPEED",
-				Icon = SPEED_ICON,
+				Icon = SPEED_ARROW_ICON,
 				CardTop = Color3.fromRGB(255, 162, 122),
 				CardBot = Color3.fromRGB(234, 102, 74),
 				NeonBorder = Color3.fromRGB(255, 222, 192),
@@ -407,7 +414,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 				Name = "RollSlotsRow",
 				Order = 2,
 				Title = "ROLL SLOTS",
-				Icon = CHEST_ICON,
+				Icon = PLAYER_SLOT_ICON,
 				CardTop = Color3.fromRGB(112, 246, 198),
 				CardBot = Color3.fromRGB(52, 188, 146),
 				NeonBorder = Color3.fromRGB(192, 255, 232),
@@ -576,12 +583,13 @@ function PlotBoardController.Render(profile: any)
 	if not profile then return end
 
 	local coins = profile.Coins or 0
+	local hearts = profile.BossHearts or 0
 	-- Red Board
-	updateRowUI("BossLevel", profile.BossLevel or 1, coins, function(n) return "Lv." .. tostring(n) end)
+	updateRowUI("BossLevel", profile.BossLevel or 1, hearts, function(n) return "Lv." .. tostring(n) end)
 	updateRowUI("GameSpeed", profile.GameSpeedLevel or 1, coins, function(n) return string.format("%.2gx", 1 + (n - 1) * 0.25) end)
 	-- Green Board
 	updateRowUI("Luck", profile.LuckLevel or 1, coins, function(n) return "x" .. tostring(n) end)
-	updateRowUI("RollSlots", profile.RollSlotsLevel or 1, coins, function(n) return tostring(n) .. "x" end)
+	updateRowUI("RollSlots", profile.RollSlotsLevel or 1, coins, function(n) return tostring(n) end)
 	-- Blue Board
 	updateRowUI("Damage", profile.DamageLevel or 1, coins, function(n) return string.format("+%d%%", (n - 1) * 25) end)
 	updateRowUI("Coins", profile.CoinLevel or 1, coins, function(n) return "x" .. tostring(n) end)

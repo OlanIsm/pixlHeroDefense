@@ -11,6 +11,7 @@ local Units = require(Shared:WaitForChild("Units"))
 export type PlayerProfile = {
 	Gems: number,
 	Coins: number,
+	BossHearts: number,
 	Wins: number,
 	-- Red Board (Battle)
 	BossLevel: number,
@@ -54,6 +55,7 @@ local function createDefaultProfile(): PlayerProfile
 	return {
 		Gems = Constants.STARTING_GEMS,
 		Coins = Constants.STARTING_LOBBY_COINS,
+		BossHearts = Constants.STARTING_BOSS_HEARTS,
 		Wins = 0,
 		BossLevel = 1,
 		GameSpeedLevel = 1,
@@ -85,6 +87,7 @@ local function sanitizeProfile(raw: any): PlayerProfile
 	local profile: PlayerProfile = {
 		Gems = if type(raw.Gems) == "number" then math.max(0, math.floor(raw.Gems)) else def.Gems,
 		Coins = if type(raw.Coins) == "number" then math.max(0, math.floor(raw.Coins)) else def.Coins,
+		BossHearts = if type(raw.BossHearts) == "number" then math.max(0, math.floor(raw.BossHearts)) else def.BossHearts,
 		Wins = if type(raw.Wins) == "number" then math.max(0, math.floor(raw.Wins)) else 0,
 		BossLevel = clampLevel(raw.BossLevel, "BossLevel"),
 		GameSpeedLevel = clampLevel(raw.GameSpeedLevel, "GameSpeed"),

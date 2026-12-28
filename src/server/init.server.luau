@@ -287,12 +287,22 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 	end
 
 	local cost = Constants.GetUpgradeCost(kind, curLvl)
-	if profile.Coins < cost then
-		ToastMessage:FireClient(player, string.format("Need %s Coins to upgrade %s!", Constants.FormatNumber(cost), meta.Label), Color3.fromRGB(255, 96, 96))
-		return
+	local currency = Constants.GetUpgradeCurrency(kind)
+	if currency == "BossHearts" then
+		local hearts = profile.BossHearts or 0
+		if hearts < cost then
+			ToastMessage:FireClient(player, string.format("Need %s Boss Heart(s) from Boss fights to upgrade %s!", Constants.FormatNumber(cost), meta.Label), Color3.fromRGB(255, 96, 96))
+			return
+		end
+		profile.BossHearts = hearts - cost
+	else
+		if profile.Coins < cost then
+			ToastMessage:FireClient(player, string.format("Need %s Coins to upgrade %s!", Constants.FormatNumber(cost), meta.Label), Color3.fromRGB(255, 96, 96))
+			return
+		end
+		profile.Coins -= cost
 	end
 
-	profile.Coins -= cost
 	local nextLvl = curLvl + 1
 	profile[meta.Field] = nextLvl
 
