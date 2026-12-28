@@ -204,12 +204,56 @@ local function handleToggleParty(player: Player, unitId: string)
 	StageManager.SyncPlayer(player)
 end
 
+-- Equip Best Party handler (picks up to MAX_PARTY_SIZE strongest owned heroes by rarity & DPS!)
+local RARITY_RANK: { [string]: number } = {
+	Common = 1,
+	Rare = 2,
+	Epic = 3,
+	Legendary = 4,
+}
+
+local function handleEquipBest(player: Player)
+	local profile = DataManager.Get(player)
+	local owned = {}
+	for _, unit in ipairs(Units.List) do
+		if (profile.OwnedUnits[unit.Id] or 0) > 0 then
+			table.insert(owned, unit)
+		end
+	end
+	if #owned == 0 then
+		ToastMessage:FireClient(player, "No heroes owned yet — roll some heroes first!", Color3.fromRGB(255, 175, 72))
+		return
+	end
+
+	table.sort(owned, function(a, b)
+		local ra = RARITY_RANK[a.Rarity] or 1
+		local rb = RARITY_RANK[b.Rarity] or 1
+		if ra ~= rb then
+			return ra > rb
+		end
+		local dpsA = a.BaseDamage / math.max(a.BaseCooldown, 0.1)
+		local dpsB = b.BaseDamage / math.max(b.BaseCooldown, 0.1)
+		return dpsA > dpsB
+	end)
+
+	local newParty = {}
+	for i = 1, math.min(#owned, Constants.MAX_PARTY_SIZE) do
+		table.insert(newParty, owned[i].Id)
+	end
+	profile.Party = newParty
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	ToastMessage:FireClient(player, string.format("Equipped Best Party (%d/%d)!", #newParty, Constants.MAX_PARTY_SIZE), Color3.fromRGB(92, 246, 118))
+end
+
 -- Central Action Router
 RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any)
 	if action == "RollGacha" then
 		handleRollGacha(player, if type(arg1) == "number" then arg1 else 1)
 	elseif action == "ToggleParty" then
 		handleToggleParty(player, arg1)
+	elseif action == "EquipBest" then
+		handleEquipBest(player)
 	elseif action == "TeleportArea" then
 		handleTeleportArea(player, arg1)
 	elseif action == "EnterStage" then

@@ -12,6 +12,9 @@ local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
 local UIBuilder = {}
 
+-- Classic 1x1 Roblox Stud Pattern for ALL UI panels, cards, & buttons!
+local STUD_UI_TEX = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
+
 -- Verified High-Res Marketplace Icons (Berry Basic UI + Simulator Icon Pack)
 local ICONS = {
 	Play = "rbxassetid://104915011936755",
@@ -51,6 +54,40 @@ local function textOutline(label: GuiObject, thickness: number?)
 	s.Thickness = thickness or 2.5
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 	s.Parent = label
+end
+
+-- Stamps the classic tiled Roblox stud pattern inside any GUI frame/button/card!
+local function addStudOverlay(parent: GuiObject, tilePx: number?, transparency: number?, radius: number?, tint: Color3?)
+	local existing = parent:FindFirstChild("StudOverlay")
+	if existing then existing:Destroy() end
+	local overlay = Instance.new("ImageLabel")
+	overlay.Name = "StudOverlay"
+	overlay.Size = UDim2.fromScale(1, 1)
+	overlay.BackgroundTransparency = 1
+	overlay.Image = STUD_UI_TEX
+	overlay.ScaleType = Enum.ScaleType.Tile
+	overlay.TileSize = UDim2.fromOffset(tilePx or 20, tilePx or 20)
+	overlay.ImageColor3 = tint or Color3.fromRGB(0, 0, 0)
+	overlay.ImageTransparency = transparency or 0.78
+	overlay.ZIndex = 1
+	overlay.Parent = parent
+	if radius and radius > 0 then
+		corner(overlay, radius)
+	end
+	return overlay
+end
+
+-- Helper to derive bright top & rich deep bottom vertical gradient from a base color (Stud Button look!)
+local function addButtonGradient(parent: GuiObject, topCol: Color3, botCol: Color3?)
+	local existing = parent:FindFirstChildOfClass("UIGradient")
+	if existing then existing:Destroy() end
+	local h, s, v = topCol:ToHSV()
+	local brightTop = if botCol then topCol else Color3.fromHSV(h, math.clamp(s * 0.92, 0, 1), math.clamp(v * 1.15, 0, 1))
+	local deepBot = botCol or Color3.fromHSV(h, math.clamp(s * 1.08, 0, 1), math.clamp(v * 0.76, 0, 1))
+	local g = Instance.new("UIGradient")
+	g.Color = ColorSequence.new(brightTop, deepBot)
+	g.Rotation = 90
+	g.Parent = parent
 end
 
 -- Attach a UIScale to any modal frame so we can spring-pop it open & closed smoothly!
@@ -127,6 +164,7 @@ local function makeGridTile(props: {
 	grad.Color = ColorSequence.new(props.TopColor, props.BottomColor)
 	grad.Rotation = 90
 	grad.Parent = inner
+	addStudOverlay(inner, 18, 0.78, 8, Color3.fromRGB(0, 0, 0))
 
 	local icon = Instance.new("ImageLabel")
 	icon.Name = "Icon"
@@ -135,6 +173,7 @@ local function makeGridTile(props: {
 	icon.BackgroundTransparency = 1
 	icon.Image = props.IconImage
 	icon.ScaleType = Enum.ScaleType.Fit
+	icon.ZIndex = 3
 	icon.Parent = inner
 
 	local lbl = Instance.new("TextLabel")
@@ -146,6 +185,7 @@ local function makeGridTile(props: {
 	lbl.Text = props.Label
 	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	lbl.TextScaled = true
+	lbl.ZIndex = 3
 	lbl.Parent = inner
 	textOutline(lbl, 2.4)
 
@@ -224,6 +264,7 @@ local function makeButton(props: {
 	Size: UDim2,
 	Position: UDim2?,
 	Color: Color3,
+	BottomColor: Color3?,
 	OutlineColor: Color3?,
 	Parent: Instance,
 	Order: number?,
@@ -233,16 +274,35 @@ local function makeButton(props: {
 	btn.Size = props.Size
 	if props.Position then btn.Position = props.Position end
 	if props.Order then btn.LayoutOrder = props.Order end
-	btn.BackgroundColor3 = props.Color
+	btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	btn.Font = Enum.Font.FredokaOne
 	btn.Text = props.Text
-	btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	btn.TextScaled = true
+	btn.TextTransparency = 1
 	btn.AutoButtonColor = true
+	btn.ClipsDescendants = true
 	btn.Parent = props.Parent
-	corner(btn, 10)
-	borderStroke(btn, props.OutlineColor or Color3.fromRGB(18, 22, 34), 3.5)
-	textOutline(btn, 2.2)
+	corner(btn, 12)
+	borderStroke(btn, props.OutlineColor or Color3.fromRGB(18, 22, 34), 3.8)
+	addButtonGradient(btn, props.Color, props.BottomColor)
+	addStudOverlay(btn, 18, 0.76, 12, Color3.fromRGB(0, 0, 0))
+
+	-- Crisp FredokaOne label above StudOverlay (auto-syncs whenever btn.Text changes!)
+	local btnLabel = Instance.new("TextLabel")
+	btnLabel.Name = "BtnText"
+	btnLabel.Size = UDim2.new(1, -16, 1, -8)
+	btnLabel.Position = UDim2.new(0, 8, 0, 4)
+	btnLabel.BackgroundTransparency = 1
+	btnLabel.Font = Enum.Font.FredokaOne
+	btnLabel.Text = props.Text
+	btnLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
+	btnLabel.TextScaled = true
+	btnLabel.ZIndex = 3
+	btnLabel.Parent = btn
+	textOutline(btnLabel, 3.0)
+
+	btn:GetPropertyChangedSignal("Text"):Connect(function()
+		btnLabel.Text = btn.Text
+	end)
 
 	local sc = Instance.new("UIScale")
 	sc.Scale = 1
@@ -351,6 +411,46 @@ function UIBuilder.Create(callbacks: {
 	textOutline(waveLbl, 3)
 
 	-- ============================================================
+	-- LOBBY TOP-CENTER QUICK ACTION BUTTONS: GREEN "EQUIP BEST" & BLUE "BASE"
+	-- ============================================================
+	local lobbyTopCenter = Instance.new("Frame")
+	lobbyTopCenter.Name = "LobbyTopCenter"
+	lobbyTopCenter.AnchorPoint = Vector2.new(0.5, 0)
+	lobbyTopCenter.Size = UDim2.fromOffset(336, 54)
+	lobbyTopCenter.Position = UDim2.new(0.5, 0, 0, 10)
+	lobbyTopCenter.BackgroundTransparency = 1
+	lobbyTopCenter.Parent = gui
+
+	local ltcLayout = Instance.new("UIListLayout")
+	ltcLayout.FillDirection = Enum.FillDirection.Horizontal
+	ltcLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	ltcLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	ltcLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	ltcLayout.Padding = UDim.new(0, 14)
+	ltcLayout.Parent = lobbyTopCenter
+
+	local equipBestBtn = makeButton({
+		Name = "EquipBestBtn",
+		Text = "Equip Best",
+		Size = UDim2.fromOffset(168, 48),
+		Color = Color3.fromRGB(92, 246, 98),
+		BottomColor = Color3.fromRGB(32, 174, 46),
+		OutlineColor = Color3.fromRGB(16, 44, 18),
+		Parent = lobbyTopCenter,
+		Order = 1,
+	})
+	local backToBaseBtn = makeButton({
+		Name = "BackToBaseBtn",
+		Text = "Base",
+		Size = UDim2.fromOffset(148, 48),
+		Color = Color3.fromRGB(54, 224, 255),
+		BottomColor = Color3.fromRGB(26, 114, 244),
+		OutlineColor = Color3.fromRGB(14, 28, 62),
+		Parent = lobbyTopCenter,
+		Order = 2,
+	})
+
+	-- ============================================================
 	-- LOBBY LEFT PANEL: 2x3 Marketplace Icon Grid + Big Borderless Purple Gems & Coins
 	-- ============================================================
 	local lobbyLeft = Instance.new("Frame")
@@ -402,17 +502,19 @@ function UIBuilder.Create(callbacks: {
 	lobbyPartyBar.Name = "LobbyPartyBar"
 	lobbyPartyBar.Size = UDim2.fromOffset(520, 96)
 	lobbyPartyBar.Position = UDim2.new(0.5, -260, 1, -108)
-	lobbyPartyBar.BackgroundColor3 = Color3.fromRGB(22, 28, 42)
-	lobbyPartyBar.BackgroundTransparency = 0.14
+	lobbyPartyBar.BackgroundColor3 = Color3.fromRGB(28, 36, 54)
+	lobbyPartyBar.BackgroundTransparency = 0.08
 	lobbyPartyBar.Parent = gui
 	corner(lobbyPartyBar, 16)
-	borderStroke(lobbyPartyBar, Color3.fromRGB(82, 198, 255), 3.5)
+	borderStroke(lobbyPartyBar, Color3.fromRGB(18, 22, 34), 4.2)
+	addStudOverlay(lobbyPartyBar, 22, 0.86, 16, Color3.fromRGB(255, 255, 255))
 
 	local lobbyPartySlots = Instance.new("Frame")
 	lobbyPartySlots.Name = "Slots"
 	lobbyPartySlots.Size = UDim2.new(1, -20, 1, -14)
 	lobbyPartySlots.Position = UDim2.new(0, 10, 0, 7)
 	lobbyPartySlots.BackgroundTransparency = 1
+	lobbyPartySlots.ZIndex = 2
 	lobbyPartySlots.Parent = lobbyPartyBar
 
 	local lpsLayout = Instance.new("UIListLayout")
@@ -448,18 +550,20 @@ function UIBuilder.Create(callbacks: {
 	stageBottom.Name = "StageBottom"
 	stageBottom.Size = UDim2.fromOffset(724, 108)
 	stageBottom.Position = UDim2.new(0.5, -362, 1, -120)
-	stageBottom.BackgroundColor3 = Color3.fromRGB(26, 32, 46)
-	stageBottom.BackgroundTransparency = 0.08
+	stageBottom.BackgroundColor3 = Color3.fromRGB(28, 36, 54)
+	stageBottom.BackgroundTransparency = 0.06
 	stageBottom.Visible = false
 	stageBottom.Parent = gui
 	corner(stageBottom, 16)
-	borderStroke(stageBottom, Color3.fromRGB(82, 198, 255), 4)
+	borderStroke(stageBottom, Color3.fromRGB(18, 22, 34), 4.2)
+	addStudOverlay(stageBottom, 22, 0.86, 16, Color3.fromRGB(255, 255, 255))
 
 	local partySlotsFrame = Instance.new("Frame")
 	partySlotsFrame.Name = "PartySlots"
 	partySlotsFrame.Size = UDim2.new(0, 496, 1, -16)
 	partySlotsFrame.Position = UDim2.new(0, 12, 0, 8)
 	partySlotsFrame.BackgroundTransparency = 1
+	partySlotsFrame.ZIndex = 2
 	partySlotsFrame.Parent = stageBottom
 
 	local psLayout = Instance.new("UIListLayout")
@@ -477,12 +581,13 @@ function UIBuilder.Create(callbacks: {
 	inspector.Name = "TowerInspector"
 	inspector.Size = UDim2.fromOffset(252, 212)
 	inspector.Position = UDim2.new(0, 16, 1, -228)
-	inspector.BackgroundColor3 = Color3.fromRGB(26, 32, 48)
+	inspector.BackgroundColor3 = Color3.fromRGB(30, 38, 56)
 	inspector.Visible = false
 	inspector.ZIndex = 6
 	inspector.Parent = gui
 	corner(inspector, 14)
-	borderStroke(inspector, Color3.fromRGB(255, 206, 68), 3.5)
+	borderStroke(inspector, Color3.fromRGB(255, 206, 68), 3.8)
+	addStudOverlay(inspector, 22, 0.86, 14, Color3.fromRGB(255, 255, 255))
 	local inspScale = ensureModalScale(inspector)
 
 	local inspTitle = Instance.new("TextLabel")
@@ -522,12 +627,13 @@ function UIBuilder.Create(callbacks: {
 	gachaModal.Name = "GachaModal"
 	gachaModal.Size = UDim2.fromOffset(620, 470)
 	gachaModal.Position = UDim2.new(0.5, -310, 0.5, -235)
-	gachaModal.BackgroundColor3 = Color3.fromRGB(24, 22, 44)
+	gachaModal.BackgroundColor3 = Color3.fromRGB(36, 28, 62)
 	gachaModal.Visible = false
 	gachaModal.ZIndex = 6
 	gachaModal.Parent = gui
 	corner(gachaModal, 18)
 	borderStroke(gachaModal, Color3.fromRGB(204, 112, 255), 4.5)
+	addStudOverlay(gachaModal, 24, 0.86, 18, Color3.fromRGB(255, 255, 255))
 	ensureModalScale(gachaModal)
 
 	local gTitle = Instance.new("TextLabel")
@@ -567,6 +673,7 @@ function UIBuilder.Create(callbacks: {
 		cg.Color = ColorSequence.new(cols[1], cols[2])
 		cg.Rotation = 90
 		cg.Parent = card
+		addStudOverlay(card, 18, 0.78, 12, Color3.fromRGB(0, 0, 0))
 
 		local nameLbl = Instance.new("TextLabel")
 		nameLbl.Size = UDim2.new(1, -8, 0, 24)
@@ -617,7 +724,7 @@ function UIBuilder.Create(callbacks: {
 	revealModal.Name = "GachaRevealModal"
 	revealModal.Size = UDim2.fromOffset(660, 340)
 	revealModal.Position = UDim2.new(0.5, -330, 0.5, -170)
-	revealModal.BackgroundColor3 = Color3.fromRGB(20, 18, 40)
+	revealModal.BackgroundColor3 = Color3.fromRGB(30, 26, 56)
 	revealModal.Visible = false
 	revealModal.ZIndex = 12
 	revealModal.Parent = gui
@@ -626,6 +733,7 @@ function UIBuilder.Create(callbacks: {
 	revealStroke.Color = Color3.fromRGB(255, 214, 72)
 	revealStroke.Thickness = 5
 	revealStroke.Parent = revealModal
+	addStudOverlay(revealModal, 24, 0.86, 20, Color3.fromRGB(255, 255, 255))
 	ensureModalScale(revealModal)
 
 	local revealTitle = Instance.new("TextLabel")
@@ -661,12 +769,13 @@ function UIBuilder.Create(callbacks: {
 	partyModal.Name = "PartyModal"
 	partyModal.Size = UDim2.fromOffset(620, 420)
 	partyModal.Position = UDim2.new(0.5, -310, 0.5, -210)
-	partyModal.BackgroundColor3 = Color3.fromRGB(24, 30, 46)
+	partyModal.BackgroundColor3 = Color3.fromRGB(208, 152, 68)
 	partyModal.Visible = false
 	partyModal.ZIndex = 6
 	partyModal.Parent = gui
 	corner(partyModal, 18)
-	borderStroke(partyModal, Color3.fromRGB(82, 206, 255), 4.5)
+	borderStroke(partyModal, Color3.fromRGB(56, 36, 16), 4.5)
+	addStudOverlay(partyModal, 24, 0.78, 18, Color3.fromRGB(0, 0, 0))
 	ensureModalScale(partyModal)
 
 	local pTitle = Instance.new("TextLabel")
@@ -689,10 +798,12 @@ function UIBuilder.Create(callbacks: {
 	partyHint.BackgroundTransparency = 1
 	partyHint.Font = Enum.Font.GothamBold
 	partyHint.Text = "Click owned units to equip/unequip. Stage Summon picks randomly from your Party!"
-	partyHint.TextColor3 = Color3.fromRGB(185, 214, 248)
+	partyHint.TextColor3 = Color3.fromRGB(255, 246, 214)
 	partyHint.TextXAlignment = Enum.TextXAlignment.Left
 	partyHint.TextScaled = true
+	partyHint.ZIndex = 3
 	partyHint.Parent = partyModal
+	textOutline(partyHint, 1.8)
 
 	local partyGrid = Instance.new("Frame")
 	partyGrid.Size = UDim2.new(1, -32, 0, 318)
@@ -725,6 +836,7 @@ function UIBuilder.Create(callbacks: {
 		cg.Color = ColorSequence.new(cols[1], cols[2])
 		cg.Rotation = 90
 		cg.Parent = card
+		addStudOverlay(card, 18, 0.78, 12, Color3.fromRGB(0, 0, 0))
 
 		local nm = Instance.new("TextLabel")
 		nm.Size = UDim2.new(1, -8, 0, 24)
@@ -769,12 +881,13 @@ function UIBuilder.Create(callbacks: {
 	areasModal.Name = "AreasModal"
 	areasModal.Size = UDim2.fromOffset(480, 360)
 	areasModal.Position = UDim2.new(0.5, -240, 0.5, -180)
-	areasModal.BackgroundColor3 = Color3.fromRGB(24, 30, 46)
+	areasModal.BackgroundColor3 = Color3.fromRGB(208, 152, 68)
 	areasModal.Visible = false
 	areasModal.ZIndex = 6
 	areasModal.Parent = gui
 	corner(areasModal, 18)
-	borderStroke(areasModal, Color3.fromRGB(255, 198, 66), 4.5)
+	borderStroke(areasModal, Color3.fromRGB(56, 36, 16), 4.5)
+	addStudOverlay(areasModal, 24, 0.78, 18, Color3.fromRGB(0, 0, 0))
 	ensureModalScale(areasModal)
 
 	local aTitle = Instance.new("TextLabel")
@@ -816,12 +929,13 @@ function UIBuilder.Create(callbacks: {
 	storeModal.Name = "StoreModal"
 	storeModal.Size = UDim2.fromOffset(620, 440)
 	storeModal.Position = UDim2.new(0.5, -310, 0.5, -220)
-	storeModal.BackgroundColor3 = Color3.fromRGB(24, 30, 46)
+	storeModal.BackgroundColor3 = Color3.fromRGB(208, 152, 68)
 	storeModal.Visible = false
 	storeModal.ZIndex = 6
 	storeModal.Parent = gui
 	corner(storeModal, 18)
-	borderStroke(storeModal, Color3.fromRGB(255, 102, 168), 4.5)
+	borderStroke(storeModal, Color3.fromRGB(56, 36, 16), 4.5)
+	addStudOverlay(storeModal, 24, 0.78, 18, Color3.fromRGB(0, 0, 0))
 	ensureModalScale(storeModal)
 
 	local sTitle = Instance.new("TextLabel")
@@ -870,6 +984,7 @@ function UIBuilder.Create(callbacks: {
 		cg.Color = ColorSequence.new(item.Top, item.Bot)
 		cg.Rotation = 90
 		cg.Parent = card
+		addStudOverlay(card, 18, 0.78, 14, Color3.fromRGB(0, 0, 0))
 
 		local tag = Instance.new("TextLabel")
 		tag.Size = UDim2.new(1, -12, 0, 20)
@@ -879,6 +994,7 @@ function UIBuilder.Create(callbacks: {
 		tag.Text = item.Tag
 		tag.TextColor3 = Color3.fromRGB(255, 242, 150)
 		tag.TextScaled = true
+		tag.ZIndex = 3
 		tag.Parent = card
 		textOutline(tag, 1.8)
 
@@ -888,6 +1004,7 @@ function UIBuilder.Create(callbacks: {
 		ico.BackgroundTransparency = 1
 		ico.Image = item.Icon
 		ico.ScaleType = Enum.ScaleType.Fit
+		ico.ZIndex = 3
 		ico.Parent = card
 
 		local nm = Instance.new("TextLabel")
@@ -898,10 +1015,12 @@ function UIBuilder.Create(callbacks: {
 		nm.Text = item.Name
 		nm.TextColor3 = Color3.fromRGB(255, 255, 255)
 		nm.TextScaled = true
+		nm.ZIndex = 3
 		nm.Parent = card
 		textOutline(nm, 2.2)
 
 		local buyBtn = makeButton({ Name = "BuyBtn", Text = item.Price, Size = UDim2.new(1, -20, 0, 38), Position = UDim2.new(0, 10, 1, -46), Color = Color3.fromRGB(64, 206, 92), OutlineColor = Color3.fromRGB(16, 22, 32), Parent = card })
+		buyBtn.ZIndex = 4
 		buyBtn.MouseButton1Click:Connect(function()
 			if showToastRef then
 				showToastRef(string.format("[Demo Store] %s (%s) — Ready for Robux DevProduct!", item.Name, item.Price), Color3.fromRGB(255, 212, 92))
@@ -916,12 +1035,13 @@ function UIBuilder.Create(callbacks: {
 	resultModal.Name = "ResultModal"
 	resultModal.Size = UDim2.fromOffset(420, 230)
 	resultModal.Position = UDim2.new(0.5, -210, 0.5, -115)
-	resultModal.BackgroundColor3 = Color3.fromRGB(24, 30, 46)
+	resultModal.BackgroundColor3 = Color3.fromRGB(30, 38, 56)
 	resultModal.Visible = false
 	resultModal.ZIndex = 10
 	resultModal.Parent = gui
 	corner(resultModal, 18)
-	borderStroke(resultModal, Color3.fromRGB(255, 212, 64), 4)
+	borderStroke(resultModal, Color3.fromRGB(255, 212, 64), 4.2)
+	addStudOverlay(resultModal, 22, 0.86, 18, Color3.fromRGB(255, 255, 255))
 	ensureModalScale(resultModal)
 
 	local resultTitle = Instance.new("TextLabel")
@@ -952,8 +1072,8 @@ function UIBuilder.Create(callbacks: {
 	toastLbl.Name = "Toast"
 	toastLbl.Size = UDim2.fromOffset(520, 42)
 	toastLbl.Position = UDim2.new(0.5, -260, 0, 68)
-	toastLbl.BackgroundColor3 = Color3.fromRGB(22, 26, 40)
-	toastLbl.BackgroundTransparency = 0.08
+	toastLbl.BackgroundColor3 = Color3.fromRGB(26, 32, 48)
+	toastLbl.BackgroundTransparency = 0.06
 	toastLbl.Font = Enum.Font.FredokaOne
 	toastLbl.Text = ""
 	toastLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
@@ -961,9 +1081,10 @@ function UIBuilder.Create(callbacks: {
 	toastLbl.Visible = false
 	toastLbl.ZIndex = 20
 	toastLbl.Parent = gui
-	corner(toastLbl, 10)
-	borderStroke(toastLbl, Color3.fromRGB(255, 255, 255), 2.5)
-	textOutline(toastLbl, 2)
+	corner(toastLbl, 12)
+	borderStroke(toastLbl, Color3.fromRGB(255, 255, 255), 3)
+	textOutline(toastLbl, 2.2)
+	addStudOverlay(toastLbl, 18, 0.85, 12, Color3.fromRGB(255, 255, 255))
 
 	-- ============================================================
 	-- SPRING POP-UP MODAL ANIMATOR!
@@ -1047,12 +1168,15 @@ function UIBuilder.Create(callbacks: {
 		rowBtn.Name = "Area_" .. area.Id
 		rowBtn.LayoutOrder = idx
 		rowBtn.Size = UDim2.new(1, 0, 0, 62)
-		rowBtn.BackgroundColor3 = area.Color
+		rowBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		rowBtn.Text = ""
 		rowBtn.AutoButtonColor = true
+		rowBtn.ClipsDescendants = true
 		rowBtn.Parent = areasList
 		corner(rowBtn, 12)
-		borderStroke(rowBtn, area.Outline, 3)
+		borderStroke(rowBtn, Color3.fromRGB(18, 22, 34), 3.5)
+		addButtonGradient(rowBtn, area.Color)
+		addStudOverlay(rowBtn, 18, 0.77, 12, Color3.fromRGB(0, 0, 0))
 
 		local ico = Instance.new("ImageLabel")
 		ico.Size = UDim2.fromOffset(44, 44)
@@ -1060,6 +1184,7 @@ function UIBuilder.Create(callbacks: {
 		ico.BackgroundTransparency = 1
 		ico.Image = area.Icon
 		ico.ScaleType = Enum.ScaleType.Fit
+		ico.ZIndex = 3
 		ico.Parent = rowBtn
 
 		local t1 = Instance.new("TextLabel")
@@ -1071,8 +1196,9 @@ function UIBuilder.Create(callbacks: {
 		t1.TextColor3 = Color3.fromRGB(255, 255, 255)
 		t1.TextXAlignment = Enum.TextXAlignment.Left
 		t1.TextScaled = true
+		t1.ZIndex = 3
 		t1.Parent = rowBtn
-		textOutline(t1, 2)
+		textOutline(t1, 2.2)
 
 		local t2 = Instance.new("TextLabel")
 		t2.Size = UDim2.new(1, -140, 0, 20)
@@ -1083,7 +1209,9 @@ function UIBuilder.Create(callbacks: {
 		t2.TextColor3 = Color3.fromRGB(242, 248, 255)
 		t2.TextXAlignment = Enum.TextXAlignment.Left
 		t2.TextScaled = true
+		t2.ZIndex = 3
 		t2.Parent = rowBtn
+		textOutline(t2, 1.4)
 
 		local tpBadge = Instance.new("TextLabel")
 		tpBadge.Size = UDim2.fromOffset(64, 34)
@@ -1093,8 +1221,10 @@ function UIBuilder.Create(callbacks: {
 		tpBadge.Text = "GO"
 		tpBadge.TextColor3 = Color3.fromRGB(255, 255, 255)
 		tpBadge.TextScaled = true
+		tpBadge.ZIndex = 3
 		tpBadge.Parent = rowBtn
 		corner(tpBadge, 8)
+		borderStroke(tpBadge, area.Outline, 2)
 		textOutline(tpBadge, 2)
 
 		rowBtn.MouseButton1Click:Connect(function()
@@ -1105,6 +1235,13 @@ function UIBuilder.Create(callbacks: {
 	end
 
 	-- Nav & Modal Wiring
+	equipBestBtn.MouseButton1Click:Connect(function()
+		callbacks.OnAction("EquipBest")
+	end)
+	backToBaseBtn.MouseButton1Click:Connect(function()
+		closeAllLobbyModals()
+		callbacks.OnAction("TeleportArea", "MyPlot")
+	end)
 	modalBackdrop.MouseButton1Click:Connect(function()
 		if not revealModal.Visible then
 			closeAllLobbyModals()
@@ -1332,10 +1469,10 @@ function UIBuilder.Create(callbacks: {
 		inspStats.Text = string.format("DMG: %d   RNG: %d   CD: %.2fs\n%s", stats.Damage, math.floor(stats.Range), stats.Cooldown, def.Description)
 		if towerData.Level >= Constants.MAX_TOWER_LEVEL then
 			upgradeBtn.Text = "MAX LEVEL"
-			upgradeBtn.BackgroundColor3 = Color3.fromRGB(130, 140, 160)
+			addButtonGradient(upgradeBtn, Color3.fromRGB(130, 140, 160))
 		else
 			upgradeBtn.Text = string.format("UPGRADE (%d Gold)", stats.UpgradeCost)
-			upgradeBtn.BackgroundColor3 = Color3.fromRGB(68, 198, 92)
+			addButtonGradient(upgradeBtn, Color3.fromRGB(68, 198, 92))
 		end
 		local refund = math.floor(towerData.TotalSpent * Constants.SELL_REFUND_RATIO)
 		sellBtn.Text = string.format("SELL (+%d Gold)", refund)
@@ -1362,6 +1499,7 @@ function UIBuilder.Create(callbacks: {
 		waveLbl.Text = string.format("Wave %d/%d", m.Wave, m.TotalWaves)
 
 		topBar.Visible = inStage
+		lobbyTopCenter.Visible = not inStage
 		lobbyLeft.Visible = not inStage
 		lobbyPartyBar.Visible = not inStage
 		stageRight.Visible = inStage
@@ -1374,12 +1512,12 @@ function UIBuilder.Create(callbacks: {
 		end
 
 		startWaveBtn.Text = if m.WaveInProgress then "FIGHTING..." else "START WAVE"
-		startWaveBtn.BackgroundColor3 = if m.WaveInProgress then Color3.fromRGB(110, 120, 140) else Color3.fromRGB(72, 204, 86)
+		addButtonGradient(startWaveBtn, if m.WaveInProgress then Color3.fromRGB(110, 120, 140) else Color3.fromRGB(72, 204, 86))
 		speedBtn.Text = string.format("SPEED: %dx", m.GameSpeed)
 		autoBtn.Text = if m.AutoWave then "AUTO: ON" else "AUTO: OFF"
-		autoBtn.BackgroundColor3 = if m.AutoWave then Color3.fromRGB(68, 186, 255) else Color3.fromRGB(118, 128, 148)
+		addButtonGradient(autoBtn, if m.AutoWave then Color3.fromRGB(68, 186, 255) else Color3.fromRGB(118, 128, 148))
 		quickSummonBtn.Text = string.format("SUMMON\n%d Gold", m.SummonCost)
-		quickSummonBtn.BackgroundColor3 = if m.Coins >= m.SummonCost then Color3.fromRGB(76, 206, 92) else Color3.fromRGB(130, 96, 96)
+		addButtonGradient(quickSummonBtn, if m.Coins >= m.SummonCost then Color3.fromRGB(76, 206, 92) else Color3.fromRGB(130, 96, 96))
 
 		if inStage and m.MatchResult ~= "None" then
 			if lastMatchResult == "None" then
@@ -1435,9 +1573,10 @@ function UIBuilder.Create(callbacks: {
 					local uid = profile.Party[i]
 					local slot = Instance.new("TextButton")
 					slot.Size = UDim2.fromOffset(76, 82)
-					slot.BackgroundColor3 = Color3.fromRGB(34, 42, 62)
+					slot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 					slot.Text = ""
 					slot.AutoButtonColor = isLobbyBar
+					slot.ClipsDescendants = true
 					slot.Parent = container
 					corner(slot, 10)
 
@@ -1447,7 +1586,7 @@ function UIBuilder.Create(callbacks: {
 					num.BackgroundTransparency = 1
 					num.Font = Enum.Font.FredokaOne
 					num.Text = tostring(i)
-					num.TextColor3 = Color3.fromRGB(185, 206, 238)
+					num.TextColor3 = Color3.fromRGB(220, 234, 255)
 					num.TextScaled = true
 					num.ZIndex = 4
 					num.Parent = slot
@@ -1455,8 +1594,12 @@ function UIBuilder.Create(callbacks: {
 
 					if uid and Units.ById[uid] then
 						local u = Units.ById[uid]
-						borderStroke(slot, Units.RarityColors[u.Rarity], 3)
-						createHeroViewport(slot, uid, UDim2.new(1, -4, 0, 56), UDim2.new(0, 2, 0, 2), false)
+						local cols = CARD_GRADIENTS[u.Rarity] or CARD_GRADIENTS.Common
+						addButtonGradient(slot, cols[1], cols[2])
+						addStudOverlay(slot, 16, 0.78, 10, Color3.fromRGB(0, 0, 0))
+						borderStroke(slot, Units.RarityColors[u.Rarity], 3.5)
+						local vp = createHeroViewport(slot, uid, UDim2.new(1, -4, 0, 56), UDim2.new(0, 2, 0, 2), false)
+						vp.ZIndex = 2
 
 						local nm = Instance.new("TextLabel")
 						nm.Size = UDim2.new(1, -6, 0, 22)
@@ -1470,14 +1613,17 @@ function UIBuilder.Create(callbacks: {
 						nm.Parent = slot
 						textOutline(nm, 2)
 					else
-						borderStroke(slot, Color3.fromRGB(64, 76, 98), 2)
+						slot.BackgroundColor3 = Color3.fromRGB(38, 48, 70)
+						addStudOverlay(slot, 16, 0.86, 10, Color3.fromRGB(255, 255, 255))
+						borderStroke(slot, Color3.fromRGB(72, 86, 112), 2.5)
 						local emptyLbl = Instance.new("TextLabel")
 						emptyLbl.Size = UDim2.fromScale(1, 1)
 						emptyLbl.BackgroundTransparency = 1
 						emptyLbl.Font = Enum.Font.FredokaOne
 						emptyLbl.Text = "+"
-						emptyLbl.TextColor3 = Color3.fromRGB(102, 118, 146)
+						emptyLbl.TextColor3 = Color3.fromRGB(118, 136, 168)
 						emptyLbl.TextScaled = true
+						emptyLbl.ZIndex = 3
 						emptyLbl.Parent = slot
 					end
 
