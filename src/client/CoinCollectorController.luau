@@ -26,6 +26,14 @@ local GOLD_COLORS = {
 }
 
 local STAR_SPARKLE_TEX = "rbxthumb://type=Asset&id=17368097932&w=150&h=150" -- Crisp twinkling star glint!
+local SINGLE_COIN_ICON = "rbxassetid://118373110223745" -- Transparent 512px single shiny gold star coin PNG!
+
+type PickupCallbacks = {
+	ReserveCurrency: ((currencyKey: string, amount: number) -> ())?,
+	DeliverCurrency: ((currencyKey: string, chunkAmount: number) -> ())?,
+}
+
+local pickupCallbacks: PickupCallbacks = {}
 
 -- 42 Handcrafted Compact 3D Coin Stack Positions (tightly clustered, cute scale!)
 -- Tier 1 (Dikit: 1..249)    = coins 1..8
@@ -239,16 +247,6 @@ local function playCoinClink(pitch: number, vol: number?)
 	end)
 end
 
-local function playClaimFanfare()
-	task.spawn(function()
-		playCoinClink(1.45, 0.28)
-		task.wait(0.06)
-		playCoinClink(1.75, 0.30)
-		task.wait(0.06)
-		playCoinClink(2.10, 0.32)
-	end)
-end
-
 local function getCollector(plotId: number): Model?
 	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
 	local pf = if plots then plots:FindFirstChild("Plot_" .. tostring(plotId)) else nil
@@ -378,83 +376,235 @@ local function ensurePileFolder(plotId: number, collector: Model): Folder
 	return f
 end
 
--- Juicy 3-Stage 3D Coin Pickup Animation:
--- 1. Fountain jump upward & outward -> 2. Brief mid-air floating spin -> 3. Magnetic swoop straight into player's body!
-local function playFlyingCoinsToPlayer(anchor: BasePart, claimedAmount: number)
-	local localPlayer = Players.LocalPlayer
-	local char = localPlayer and localPlayer.Character
+-- Reusable Juicy 2D PNG Loot Pickup Animation:
+-- 1. Pop Out (fountain arc upward & outward) -> 2. Fall to Ground + Crisp Bounce + Settle
+-- -> 3. Magnetic Swoop into Player's Body WITH White Trail -> Count-up + BOING fires ONLY on arrival!
+function CoinCollectorController.SpawnItemPickupFx(
+	originPos: Vector3,
+	groundY: number,
+	targetPlayer: Player?,
+	iconAssetId: string,
+	totalAmount: number,
+	currencyKey: string?,
+	preferredCount: number?
+)
+	if totalAmount <= 0 then return end
+	local char = if targetPlayer then targetPlayer.Character else nil
 	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	if not hrp or not hrp:IsA("BasePart") then return end
 
-	-- Only home into local player if they are near this collector (their own claim!)
-	if (hrp.Position - anchor.Position).Magnitude > 35 then return end
+	local isLocalOwner = (targetPlayer == Players.LocalPlayer)
+	if isLocalOwner and currencyKey and pickupCallbacks.ReserveCurrency then
+		pickupCallbacks.ReserveCurrency(currencyKey, totalAmount)
+	end
 
-	local coinCount = math.clamp(math.floor(4 + math.log10(math.max(10, claimedAmount)) * 2.2), 5, 10)
-	local baseOrigin = anchor.Position + Vector3.new(0, 1.0, 0)
+	-- Exact count: 5 floating PNG icons for >= 5 coins (e.g. 1000 -> 5x "+200"), or exact amount if < 5
+	local iconCount = if preferredCount then math.min(totalAmount, preferredCount) else math.min(totalAmount, 5)
+	local baseChunk = math.floor(totalAmount / iconCount)
+	local remainder = totalAmount - baseChunk * iconCount
 
-	for i = 1, coinCount do
+	for i = 1, iconCount do
+		local chunkVal = baseChunk + (if i <= remainder then 1 else 0)
 		task.spawn(function()
-			task.wait((i - 1) * 0.028)
-			local angle = ((i - 1) / coinCount) * math.pi * 2 + math.random() * 0.6
-			local spread = 2.0 + math.random() * 2.4
-			local peakY = 3.4 + math.random() * 2.2
-			local startPos = baseOrigin + Vector3.new((math.random() - 0.5) * 2.5, 0, (math.random() - 0.5) * 2.0)
-			local hoverPos = baseOrigin + Vector3.new(math.cos(angle) * spread, peakY, math.sin(angle) * spread)
+			task.wait((i - 1) * 0.032)
 
-			local coin = makeCoinPart(1.05, CFrame.new(startPos), ((i - 1) % 3) + 1)
-			coin.Name = "FlyingRewardCoin"
-			coin.CastShadow = false
-			coin.Parent = Workspace
+			-- Invisible lightweight world anchor carrying the 2D PNG BillboardGui + White Trail
+			local orb = Instance.new("Part")
+			orb.Name = "FloatingLootIcon"
+			orb.Anchored = true
+			orb.CanCollide = false
+			orb.CanQuery = false
+			orb.CanTouch = false
+			orb.CastShadow = false
+			orb.Transparency = 1
+			orb.Size = Vector3.new(0.4, 0.4, 0.4)
+			orb.Position = originPos
+			orb.Parent = Workspace
 
-			-- Stage 1: Pop-Jump upward in a crisp fountain arc (0.24s)
-			local t0 = os.clock()
-			local jumpDur = 0.24
-			while coin.Parent and os.clock() - t0 < jumpDur do
-				local a = math.clamp((os.clock() - t0) / jumpDur, 0, 1)
-				local ease = 1 - (1 - a) * (1 - a) * (1 - a)
-				local pos = startPos:Lerp(hoverPos, ease) + Vector3.new(0, math.sin(a * math.pi) * 1.1, 0)
-				local spin = (os.clock() - t0) * 12
-				coin.CFrame = CFrame.new(pos) * CFrame.Angles(math.rad(75), spin, 0)
+			-- White luminous trail (stays OFF while popping/bouncing, turns ON when zipping into player!)
+			local attTop = Instance.new("Attachment")
+			attTop.Position = Vector3.new(0, 0.42, 0)
+			attTop.Parent = orb
+			local attBot = Instance.new("Attachment")
+			attBot.Position = Vector3.new(0, -0.42, 0)
+			attBot.Parent = orb
+
+			local trail = Instance.new("Trail")
+			trail.Name = "PickupWhiteTrail"
+			trail.Attachment0 = attTop
+			trail.Attachment1 = attBot
+			trail.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
+			trail.LightEmission = 0.92
+			trail.LightInfluence = 0
+			trail.FaceCamera = true
+			trail.Lifetime = 0.26
+			trail.MinLength = 0.04
+			trail.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.04),
+				NumberSequenceKeypoint.new(0.5, 0.28),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			trail.WidthScale = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 1.0),
+				NumberSequenceKeypoint.new(0.45, 0.65),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			trail.Enabled = false
+			trail.Parent = orb
+
+			-- Crisp 2D PNG Icon + "+200" Black-Outlined Label floating in BillboardGui!
+			local bb = Instance.new("BillboardGui")
+			bb.Name = "LootIconGui"
+			bb.Adornee = orb
+			bb.Size = UDim2.fromOffset(116, 62)
+			bb.AlwaysOnTop = true
+			bb.LightInfluence = 0
+			bb.MaxDistance = 120
+			bb.Parent = orb
+
+			local holder = Instance.new("Frame")
+			holder.Name = "Holder"
+			holder.AnchorPoint = Vector2.new(0.5, 0.5)
+			holder.Position = UDim2.fromScale(0.5, 0.5)
+			holder.Size = UDim2.fromScale(1, 1)
+			holder.BackgroundTransparency = 1
+			holder.Parent = bb
+
+			local uiScale = Instance.new("UIScale")
+			uiScale.Scale = 0.15
+			uiScale.Parent = holder
+
+			local ico = Instance.new("ImageLabel")
+			ico.Name = "Icon"
+			ico.AnchorPoint = Vector2.new(0.5, 0.5)
+			ico.Position = UDim2.fromScale(0.32, 0.5)
+			ico.Size = UDim2.fromOffset(48, 48)
+			ico.BackgroundTransparency = 1
+			ico.Image = iconAssetId
+			ico.ScaleType = Enum.ScaleType.Fit
+			ico.ZIndex = 2
+			ico.Parent = holder
+
+			local amtLbl = Instance.new("TextLabel")
+			amtLbl.Name = "ChunkText"
+			amtLbl.AnchorPoint = Vector2.new(0, 0.5)
+			amtLbl.Position = UDim2.new(0.54, -4, 0.52, 0)
+			amtLbl.Size = UDim2.fromOffset(66, 32)
+			amtLbl.BackgroundTransparency = 1
+			amtLbl.Font = Enum.Font.FredokaOne
+			amtLbl.Text = "+" .. Constants.FormatNumber(chunkVal)
+			amtLbl.TextColor3 = Color3.fromRGB(255, 248, 224)
+			amtLbl.TextXAlignment = Enum.TextXAlignment.Left
+			amtLbl.TextScaled = true
+			amtLbl.ZIndex = 3
+			amtLbl.Parent = holder
+
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = Color3.fromRGB(14, 14, 20)
+			stroke.Thickness = 3.2
+			stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+			stroke.Parent = amtLbl
+
+			-- Elastic pop-out scale as icon launches!
+			TweenService:Create(uiScale, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				Scale = 1.0,
+			}):Play()
+
+			-- Stage 1 & 2: Pop Out upward/outward -> Fall to ground -> Crisp little bounce -> Settle!
+			local angle = ((i - 1) / iconCount) * math.pi * 2 + (math.random() - 0.5) * 0.45
+			local horizSpeed = 7.5 + math.random() * 4.5
+			local vx = math.cos(angle) * horizSpeed
+			local vz = math.sin(angle) * horizSpeed
+			local vy = 17.5 + math.random() * 4.5
+			local gravity = -64
+			local pos = originPos + Vector3.new(math.cos(angle) * 0.5, 0.3, math.sin(angle) * 0.5)
+			local restY = groundY + 0.95
+			local bounces = 0
+
+			local lastT = os.clock()
+			while orb.Parent do
+				local now = os.clock()
+				local dt = math.clamp(now - lastT, 0.001, 0.05)
+				lastT = now
+
+				vy += gravity * dt
+				pos += Vector3.new(vx * dt, vy * dt, vz * dt)
+
+				if pos.Y <= restY and vy < 0 then
+					pos = Vector3.new(pos.X, restY, pos.Z)
+					bounces += 1
+					if bounces == 1 then
+						-- Crisp ground bounce + tiny squash pop!
+						vy = math.abs(vy) * 0.36
+						vx *= 0.48
+						vz *= 0.48
+						uiScale.Scale = 0.84
+						TweenService:Create(uiScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+							Scale = 1.0,
+						}):Play()
+						if isLocalOwner then
+							playCoinClink(1.12 + i * 0.06, 0.09)
+						end
+					else
+						-- Settled on ground!
+						break
+					end
+				end
+
+				orb.Position = pos
 				RunService.RenderStepped:Wait()
 			end
 
-			-- Stage 2: Dramatic mid-air float & gentle bob (0.20s)
-			local tFloat = os.clock()
-			local floatDur = 0.20 + (i - 1) * 0.022
-			while coin.Parent and os.clock() - tFloat < floatDur do
-				local dt = os.clock() - tFloat
-				local bob = math.sin(dt * 12) * 0.22
-				coin.CFrame = CFrame.new(hoverPos + Vector3.new(0, bob, 0)) * CFrame.Angles(math.rad(75), (os.clock() - t0) * 9, 0)
+			-- Brief grounded rest so player clearly sees the popped "+200" icons on the ground before zipping in!
+			local restDur = 0.16 + (i - 1) * 0.055
+			local tRest = os.clock()
+			while orb.Parent and os.clock() - tRest < restDur do
+				local bob = math.sin((os.clock() - tRest) * 14) * 0.10
+				orb.Position = Vector3.new(pos.X, restY + bob, pos.Z)
 				RunService.RenderStepped:Wait()
 			end
 
-			-- Stage 3: Magnetic swoop accelerating right into the player's body! (0.24s)
+			-- Stage 3: Turn ON crisp White Trail & zip smoothly into the player's body!
+			trail.Enabled = true
+			local fromPos = orb.Position
+			local sideSign = if i % 2 == 0 then 1 else -1
+			local perpVec = Vector3.new(-math.sin(angle), 0, math.cos(angle)) * (1.8 * sideSign)
 			local tHome = os.clock()
-			local homeDur = 0.24
-			local fromPos = coin.Position
-			local origSize = coin.Size
-			while coin.Parent and hrp.Parent and os.clock() - tHome < homeDur do
+			local homeDur = 0.28
+
+			while orb.Parent and hrp.Parent and os.clock() - tHome < homeDur do
 				local a = math.clamp((os.clock() - tHome) / homeDur, 0, 1)
-				local ease = a * a * a -- brisk magnetic pull acceleration!
-				local targetPos = hrp.Position + Vector3.new(0, 0.5, 0)
-				local pos = fromPos:Lerp(targetPos, ease)
-				local shrink = 1 - ease * 0.65
-				coin.Size = origSize * shrink
-				coin.CFrame = CFrame.new(pos) * CFrame.Angles(math.rad(75), (os.clock() - t0) * 18, 0)
+				local ease = a * a * (1.25 - 0.25 * a) -- snappy accelerating magnetic pull!
+				local targetPos = hrp.Position + Vector3.new(0, 0.45, 0)
+				local midControl = fromPos:Lerp(targetPos, 0.45) + Vector3.new(0, 2.0, 0) + perpVec
+
+				-- Smooth quadratic Bezier arc so the white trail curves gracefully into the torso!
+				local p1 = fromPos:Lerp(midControl, ease)
+				local p2 = midControl:Lerp(targetPos, ease)
+				orb.Position = p1:Lerp(p2, ease)
+
+				if a > 0.72 then
+					local shrinkA = (a - 0.72) / 0.28
+					uiScale.Scale = math.max(0.15, 1.0 - shrinkA * 0.85)
+				end
 				RunService.RenderStepped:Wait()
 			end
 
-			if coin.Parent then
-				coin:Destroy()
+			-- Arrived inside player's body! Hide icon, let white trail fade naturally, play clink, trigger HUD count-up!
+			bb.Enabled = false
+			trail.Enabled = false
+			if isLocalOwner then
+				playCoinClink(1.48 + (i / iconCount) * 0.72, 0.24)
+				if currencyKey and pickupCallbacks.DeliverCurrency then
+					pickupCallbacks.DeliverCurrency(currencyKey, chunkVal)
+				end
 			end
-			if i == 1 or i == coinCount or i % 2 == 0 then
-				playCoinClink(1.45 + (i / coinCount) * 0.75, 0.20)
-			end
+			Debris:AddItem(orb, 0.34)
 		end)
 	end
 end
 
-local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdded: number, claimedAmount: number?)
+local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdded: number, claimedAmount: number?, claimerUserId: number?)
 	local collector = getCollector(plotId)
 	if not collector then return end
 	local anchor = collector:FindFirstChild("CoinPileAnchor")
@@ -467,11 +617,20 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 	updateCounterUI(collector, pendingAmount, tier)
 
 	if claimedAmount and claimedAmount > 0 then
-		playClaimFanfare()
 		local starGlints, microSparkle = ensureShinyFx(anchor)
 		starGlints:Emit(24)
 		microSparkle:Emit(32)
-		playFlyingCoinsToPlayer(anchor, claimedAmount)
+
+		local claimerPlayer: Player? = if claimerUserId then Players:GetPlayerByUserId(claimerUserId) else Players.LocalPlayer
+		CoinCollectorController.SpawnItemPickupFx(
+			anchor.Position + Vector3.new(0, 0.9, 0),
+			anchor.Position.Y,
+			claimerPlayer,
+			SINGLE_COIN_ICON,
+			claimedAmount,
+			"Coins",
+			5
+		)
 		for _, ch in ipairs(pileFolder:GetChildren()) do
 			if ch:IsA("BasePart") then
 				local pop = TweenService:Create(ch, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
@@ -535,12 +694,15 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 	end
 end
 
-function CoinCollectorController.Start()
+function CoinCollectorController.Start(callbacks: PickupCallbacks?)
+	if callbacks then
+		pickupCallbacks = callbacks
+	end
 	ensureSubtleCoinBloom()
 	local PlotCoinUpdate = Remotes.Get("PlotCoinUpdate")
-	PlotCoinUpdate.OnClientEvent:Connect(function(plotId: number, pendingAmount: number, deltaAdded: number, claimedAmount: number?)
+	PlotCoinUpdate.OnClientEvent:Connect(function(plotId: number, pendingAmount: number, deltaAdded: number, claimedAmount: number?, claimerUserId: number?)
 		if type(plotId) ~= "number" or type(pendingAmount) ~= "number" then return end
-		handleCoinUpdate(plotId, pendingAmount, deltaAdded or 0, claimedAmount)
+		handleCoinUpdate(plotId, pendingAmount, deltaAdded or 0, claimedAmount, claimerUserId)
 	end)
 end
 

@@ -221,6 +221,9 @@ type CurrencyTracker = {
 	BaseColor: Color3,
 	Displayed: number,
 	Target: number,
+	ServerValue: number,
+	Deferred: number,
+	ReserveId: number,
 	AnimToken: number,
 	Initialized: boolean,
 }
@@ -292,17 +295,21 @@ local function makeCleanStatRow(parent: Instance, name: string, iconImage: strin
 		BaseColor = textColor,
 		Displayed = 0,
 		Target = 0,
+		ServerValue = 0,
+		Deferred = 0,
+		ReserveId = 0,
 		AnimToken = 0,
 		Initialized = false,
 	}
 end
 
 -- Juicy Fast Count-Up + Elastic "BOING!" Pop-Out animation whenever a currency increases!
-local function updateCurrencyTracker(tr: CurrencyTracker, newValue: number, delaySec: number?)
+local function animateTrackerTo(tr: CurrencyTracker, newValue: number, durationSec: number?)
 	if not tr.Initialized then
 		tr.Initialized = true
 		tr.Displayed = newValue
 		tr.Target = newValue
+		tr.ServerValue = newValue
 		tr.Label.Text = Constants.FormatNumber(newValue)
 		return
 	end
@@ -327,19 +334,13 @@ local function updateCurrencyTracker(tr: CurrencyTracker, newValue: number, dela
 		return
 	end
 
-	-- Gained currency! Wait briefly if synced with flying 3D coins, then fast count-up + elastic BOING!
+	-- Gained currency! Crisp fast count-up + elastic BOING pop-out on hit!
 	task.spawn(function()
-		if delaySec and delaySec > 0 then
-			task.wait(delaySec)
-		end
-		if tr.AnimToken ~= myToken then return end
-
-		-- Juicy BOING pop-out on both the row and the currency icon!
 		tr.Label.TextColor3 = Color3.fromRGB(255, 255, 255)
-		TweenService:Create(tr.RowScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.24 }):Play()
-		TweenService:Create(tr.IconScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.32 }):Play()
+		TweenService:Create(tr.RowScale, TweenInfo.new(0.11, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.24 }):Play()
+		TweenService:Create(tr.IconScale, TweenInfo.new(0.11, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.32 }):Play()
 
-		local dur = 0.42
+		local dur = durationSec or 0.20
 		local t0 = os.clock()
 		while tr.AnimToken == myToken do
 			local a = math.clamp((os.clock() - t0) / dur, 0, 1)
@@ -355,11 +356,22 @@ local function updateCurrencyTracker(tr: CurrencyTracker, newValue: number, dela
 			tr.Displayed = newValue
 			tr.Label.Text = Constants.FormatNumber(newValue)
 			-- Elastic spring settle back to 1.0 + warm color restore!
-			TweenService:Create(tr.RowScale, TweenInfo.new(0.32, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
-			TweenService:Create(tr.IconScale, TweenInfo.new(0.32, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
-			TweenService:Create(tr.Label, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextColor3 = tr.BaseColor }):Play()
+			TweenService:Create(tr.RowScale, TweenInfo.new(0.30, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+			TweenService:Create(tr.IconScale, TweenInfo.new(0.30, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+			TweenService:Create(tr.Label, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextColor3 = tr.BaseColor }):Play()
 		end
 	end)
+end
+
+local function updateCurrencyTracker(tr: CurrencyTracker, serverValue: number)
+	tr.ServerValue = serverValue
+	if not tr.Initialized then
+		animateTrackerTo(tr, serverValue, 0)
+		return
+	end
+	-- Hold back any deferred flying pickup amount until each floating icon actually enters the player's body!
+	local visibleTarget = math.max(0, serverValue - tr.Deferred)
+	animateTrackerTo(tr, visibleTarget, 0.26)
 end
 
 local function makeButton(props: {
@@ -1408,14 +1420,42 @@ function UIBuilder.Create(callbacks: {
 
 	local lastPartyKey = "__INIT__"
 
+	local trackersByKey: { [string]: CurrencyTracker } = {
+		Coins = lobbyCoinsRow,
+		Gems = gemsRow,
+		BossHearts = bossHeartsRow,
+	}
+
+	function api.ReserveCurrencyPickup(currencyKey: string, amount: number)
+		local tr = trackersByKey[currencyKey]
+		if not tr or amount <= 0 then return end
+		tr.Deferred += amount
+		tr.ReserveId += 1
+		local myRes = tr.ReserveId
+		-- Safety valve: if player resets mid-flight, flush any remaining deferred balance after 3.5s
+		task.delay(3.5, function()
+			if tr.ReserveId == myRes and tr.Deferred > 0 then
+				tr.Deferred = 0
+				animateTrackerTo(tr, tr.ServerValue, 0.22)
+			end
+		end)
+	end
+
+	function api.DeliverCurrencyChunk(currencyKey: string, chunkAmount: number)
+		local tr = trackersByKey[currencyKey]
+		if not tr or chunkAmount <= 0 then return end
+		tr.Deferred = math.max(0, tr.Deferred - chunkAmount)
+		local vis = math.max(0, tr.ServerValue - tr.Deferred)
+		animateTrackerTo(tr, vis, 0.16)
+	end
+
 	function api.RenderState(state: any)
 		local profile = state.Profile
 		if not profile then return end
 
-		updateCurrencyTracker(bossHeartsRow, profile.BossHearts or 0, 0.35)
-		updateCurrencyTracker(gemsRow, profile.Gems or 0, 0.35)
-		-- Sync Coins count-up + BOING right as the flying 3D coins swoop into the player's body!
-		updateCurrencyTracker(lobbyCoinsRow, profile.Coins or 0, 0.42)
+		updateCurrencyTracker(bossHeartsRow, profile.BossHearts or 0)
+		updateCurrencyTracker(gemsRow, profile.Gems or 0)
+		updateCurrencyTracker(lobbyCoinsRow, profile.Coins or 0)
 
 		local ownedMap = profile.OwnedUnits or {}
 		local levelsMap = profile.UnitLevels or {}

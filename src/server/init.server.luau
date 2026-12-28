@@ -531,10 +531,10 @@ local function handleClaimPlotCoins(player: Player, plotId: number)
 	profile.Coins += pending
 	DataManager.UpdateLeaderstats(player)
 	DataManager.SavePlayer(player)
-	StageManager.SyncPlayer(player)
 
-	-- Pure visual feedback (3D flying coins into player body + HUD boing count-up, no noisy text toast!)
-	PlotCoinUpdate:FireAllClients(pid, 0, 0, pending)
+	-- Fire PlotCoinUpdate BEFORE StateSync so client reserves HUD delta until floating PNG icons enter player's body!
+	PlotCoinUpdate:FireAllClients(pid, 0, 0, pending, player.UserId)
+	StageManager.SyncPlayer(player)
 end
 
 local function bindCoinCollectors()

@@ -51,6 +51,9 @@ PlotBoardController.Start(function(kind: string)
 	RequestAction:FireServer("BuyPlotUpgrade", kind)
 end)
 PlotRollController.Start()
-CoinCollectorController.Start()
+CoinCollectorController.Start({
+	ReserveCurrency = ui.ReserveCurrencyPickup,
+	DeliverCurrency = ui.DeliverCurrencyChunk,
+})
 
 print(string.format("[%s Client] Ready (v%s)", Constants.GAME_NAME, Constants.VERSION))
