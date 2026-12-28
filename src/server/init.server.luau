@@ -129,9 +129,9 @@ local function handleTeleportArea(player: Player, areaId: string)
 	if areaId == "MainLobby" then
 		targetPartName = "LobbyHubAnchor"
 		label = "Sacred Tree Hub"
-	elseif areaId == "SummonIsland" then
-		targetPartName = "SummonIslandSpawn"
-		label = "Gacha Island (Amethyst Forest)"
+	elseif areaId == "Waterfall" then
+		targetPartName = "WaterfallAnchor"
+		label = "Waterfall Sanctuary"
 	end
 
 	if not targetPartName then return end

@@ -805,7 +805,7 @@ function UIBuilder.Create(callbacks: {
 	local areaDefs = {
 		{ Id = "MainLobby", Title = "Sacred Tree Hub", Sub = "Center Lobby — Shops, Raids & Leaderboard", Icon = ICONS.Home, Color = Color3.fromRGB(64, 168, 245), Outline = Color3.fromRGB(136, 218, 255) },
 		{ Id = "MyPlot", Title = "My Plot (TD Base)", Sub = "Your Personal Plot — Roll, Upgrade & Defend!", Icon = ICONS.Areas, Color = Color3.fromRGB(246, 164, 48), Outline = Color3.fromRGB(255, 216, 112) },
-		{ Id = "SummonIsland", Title = "Gacha Island", Sub = "NW Amethyst Forest — Giant Treasure Chest", Icon = ICONS.Summon, Color = Color3.fromRGB(178, 86, 244), Outline = Color3.fromRGB(224, 152, 255) },
+		{ Id = "Waterfall", Title = "Waterfall Sanctuary", Sub = "NW Mountain Cliff — Sunken Moving Lagoon", Icon = ICONS.Summon, Color = Color3.fromRGB(48, 188, 232), Outline = Color3.fromRGB(142, 236, 255) },
 		{ Id = "Stage1", Title = "Classic TD Stage 1", Sub = "Quick Battle — Emerald Sky Keep", Icon = ICONS.Play, Color = Color3.fromRGB(72, 204, 88), Outline = Color3.fromRGB(142, 255, 154) },
 	}
 
