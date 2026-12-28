@@ -81,6 +81,7 @@ local function assignPlot(player: Player): number?
 		end
 		if not taken then
 			playerPlots[player.UserId] = id
+			player:SetAttribute("AssignedPlotId", id)
 			local pf = getPlotFolder(id)
 			if pf then
 				pf:SetAttribute("OwnerUserId", player.UserId)
@@ -157,7 +158,7 @@ local function handleRollGacha(player: Player, count: number)
 	profile.Gems -= cost
 	local results = {}
 	for _ = 1, pullCount do
-		local unit = Units.RollGacha()
+		local unit = Units.RollGacha(profile.LuckLevel or 1)
 		local isNew = profile.OwnedUnits[unit.Id] == nil
 		profile.OwnedUnits[unit.Id] = (profile.OwnedUnits[unit.Id] or 0) + 1
 		if isNew and #profile.Party < Constants.MAX_PARTY_SIZE then
@@ -231,8 +232,8 @@ local function handleEquipBest(player: Player)
 		if ra ~= rb then
 			return ra > rb
 		end
-		local dpsA = a.BaseDamage / math.max(a.BaseCooldown, 0.1)
-		local dpsB = b.BaseDamage / math.max(b.BaseCooldown, 0.1)
+		local dpsA = a.Damage / math.max(a.Cooldown, 0.1)
+		local dpsB = b.Damage / math.max(b.Cooldown, 0.1)
 		return dpsA > dpsB
 	end)
 
@@ -246,6 +247,33 @@ local function handleEquipBest(player: Player)
 	ToastMessage:FireClient(player, string.format("Equipped Best Party (%d/%d)!", #newParty, Constants.MAX_PARTY_SIZE), Color3.fromRGB(92, 246, 118))
 end
 
+-- Plot Upgrade Board handler (Luck Multiplier & Coin Multiplier!)
+local function handleBuyPlotUpgrade(player: Player, kind: any)
+	if kind ~= "Luck" and kind ~= "Coins" then return end
+	local profile = DataManager.Get(player)
+	local curLvl = if kind == "Luck" then (profile.LuckLevel or 1) else (profile.CoinLevel or 1)
+	if curLvl >= Constants.UPGRADE_MAX_LEVEL then
+		ToastMessage:FireClient(player, kind .. " Upgrade is already MAX!", Color3.fromRGB(255, 212, 72))
+		return
+	end
+	local cost = Constants.GetUpgradeCost(kind, curLvl)
+	if profile.Coins < cost then
+		ToastMessage:FireClient(player, string.format("Need %s Coins to upgrade %s!", Constants.FormatNumber(cost), kind), Color3.fromRGB(255, 96, 96))
+		return
+	end
+	profile.Coins -= cost
+	if kind == "Luck" then
+		profile.LuckLevel = curLvl + 1
+	else
+		profile.CoinLevel = curLvl + 1
+	end
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	local col = if kind == "Luck" then Color3.fromRGB(92, 246, 118) else Color3.fromRGB(255, 224, 72)
+	ToastMessage:FireClient(player, string.format("%s upgraded to x%d!", kind, curLvl + 1), col)
+end
+
 -- Central Action Router
 RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any)
 	if action == "RollGacha" then
@@ -254,6 +282,8 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		handleToggleParty(player, arg1)
 	elseif action == "EquipBest" then
 		handleEquipBest(player)
+	elseif action == "BuyPlotUpgrade" then
+		handleBuyPlotUpgrade(player, arg1)
 	elseif action == "TeleportArea" then
 		handleTeleportArea(player, arg1)
 	elseif action == "EnterStage" then

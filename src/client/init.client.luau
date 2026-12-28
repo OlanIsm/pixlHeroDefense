@@ -16,6 +16,7 @@ local UIBuilder = require(script:WaitForChild("UIBuilder"))
 local SprintController = require(script:WaitForChild("SprintController"))
 local WorldAmbience = require(script:WaitForChild("WorldAmbience"))
 local SoundController = require(script:WaitForChild("SoundController"))
+local PlotBoardController = require(script:WaitForChild("PlotBoardController"))
 
 local RequestAction = Remotes.Get("RequestAction")
 local StateSync = Remotes.Get("StateSync")
@@ -234,6 +235,7 @@ StateSync.OnClientEvent:Connect(function(state)
 		ui.SetCameraModeLabel(true)
 	end
 	ui.RenderState(state)
+	PlotBoardController.Render(state.Profile)
 	updateSelectionVisuals()
 end)
 
@@ -256,5 +258,8 @@ end)
 
 SprintController.Start(nil)
 WorldAmbience.Start()
+PlotBoardController.Start(function(kind: string)
+	RequestAction:FireServer("BuyPlotUpgrade", kind)
+end)
 
 print(string.format("[%s Client] Ready (v%s)", Constants.GAME_NAME, Constants.VERSION))

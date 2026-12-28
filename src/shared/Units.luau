@@ -171,11 +171,28 @@ function Units.GetStatsAtLevel(unitId: string, level: number)
 	}
 end
 
-function Units.RollGacha(): UnitDef
-	local roll = math.random() * 100
+function Units.RollGacha(luckMult: number?): UnitDef
+	local luck = math.max(1, luckMult or 1)
+	local totalWeight = 0
+	local weights = {}
+	for i, unit in ipairs(Units.List) do
+		local boost = 1
+		if unit.Rarity == "Rare" then
+			boost = 1 + (luck - 1) * 0.25
+		elseif unit.Rarity == "Epic" then
+			boost = 1 + (luck - 1) * 0.55
+		elseif unit.Rarity == "Legendary" then
+			boost = 1 + (luck - 1) * 0.85
+		end
+		local w = unit.Odds * boost
+		weights[i] = w
+		totalWeight += w
+	end
+
+	local roll = math.random() * totalWeight
 	local cumulative = 0
-	for _, unit in ipairs(Units.List) do
-		cumulative += unit.Odds
+	for i, unit in ipairs(Units.List) do
+		cumulative += weights[i]
 		if roll <= cumulative then
 			return unit
 		end

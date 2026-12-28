@@ -12,6 +12,8 @@ export type PlayerProfile = {
 	Gems: number,
 	Coins: number,
 	Wins: number,
+	LuckLevel: number,
+	CoinLevel: number,
 	OwnedUnits: { [string]: number },
 	Party: { string },
 }
@@ -40,6 +42,8 @@ local function createDefaultProfile(): PlayerProfile
 		Gems = Constants.STARTING_GEMS,
 		Coins = Constants.STARTING_LOBBY_COINS,
 		Wins = 0,
+		LuckLevel = 1,
+		CoinLevel = 1,
 		OwnedUnits = owned,
 		Party = party,
 	}
@@ -55,6 +59,8 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		Gems = if type(raw.Gems) == "number" then math.max(0, math.floor(raw.Gems)) else def.Gems,
 		Coins = if type(raw.Coins) == "number" then math.max(0, math.floor(raw.Coins)) else def.Coins,
 		Wins = if type(raw.Wins) == "number" then math.max(0, math.floor(raw.Wins)) else 0,
+		LuckLevel = if type(raw.LuckLevel) == "number" then math.clamp(math.floor(raw.LuckLevel), 1, Constants.UPGRADE_MAX_LEVEL) else 1,
+		CoinLevel = if type(raw.CoinLevel) == "number" then math.clamp(math.floor(raw.CoinLevel), 1, Constants.UPGRADE_MAX_LEVEL) else 1,
 		OwnedUnits = {},
 		Party = {},
 	}
