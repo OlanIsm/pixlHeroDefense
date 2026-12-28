@@ -1,5 +1,5 @@
 {
-  "name": "PixelHeroesDefense",
+  "name": "RollHeroesDefense",
   "tree": {
     "$className": "DataModel",
     "$ignoreUnknownInstances": true,

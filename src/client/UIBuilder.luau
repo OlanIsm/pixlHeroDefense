@@ -341,11 +341,11 @@ function UIBuilder.Create(callbacks: {
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
 
-	local existing = playerGui:FindFirstChild("PixelHeroesUI")
+	local existing = playerGui:FindFirstChild("RollHeroesUI")
 	if existing then existing:Destroy() end
 
 	local gui = Instance.new("ScreenGui")
-	gui.Name = "PixelHeroesUI"
+	gui.Name = "RollHeroesUI"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling

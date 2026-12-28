@@ -34,7 +34,7 @@ local profiles: { [number]: PlayerProfile } = {}
 local dataStore: GlobalDataStore? = nil
 do
 	local ok, store = pcall(function()
-		return DataStoreService:GetDataStore("PixelHeroesDefense_v2")
+		return DataStoreService:GetDataStore("RollHeroesDefense_v1")
 	end)
 	if ok then
 		dataStore = store

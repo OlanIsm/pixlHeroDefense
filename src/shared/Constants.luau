@@ -1,7 +1,7 @@
 --!strict
 
 local Constants = {
-	GAME_NAME = "Pixel Heroes Defense",
+	GAME_NAME = "Roll Heroes Defense",
 	VERSION = "2.1.0",
 
 	-- Lobby Economy
