@@ -12,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
 local CoinCollectorController = {}
 
@@ -236,6 +237,7 @@ local function ensureShinyFx(anchor: BasePart): (ParticleEmitter, ParticleEmitte
 end
 
 local function playCoinClink(pitch: number, vol: number?)
+	if not SoundController.IsSfxEnabled() then return end
 	pcall(function()
 		local s = Instance.new("Sound")
 		s.SoundId = "rbxasset://sounds/electronicpingshort.wav"

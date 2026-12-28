@@ -25,6 +25,7 @@ local activeRollTokens: { [number]: number } = {}
 local DEFAULT_PAD_WHITE = Color3.fromRGB(244, 248, 255)
 
 local function playTickSound(pitch: number, volume: number?)
+	if not SoundController.IsSfxEnabled() then return end
 	pcall(function()
 		local s = Instance.new("Sound")
 		s.SoundId = "rbxasset://sounds/clickfast.wav"
@@ -37,6 +38,7 @@ local function playTickSound(pitch: number, volume: number?)
 end
 
 local function playLeverClunk()
+	if not SoundController.IsSfxEnabled() then return end
 	pcall(function()
 		local s = Instance.new("Sound")
 		s.SoundId = "rbxasset://sounds/switch.wav"

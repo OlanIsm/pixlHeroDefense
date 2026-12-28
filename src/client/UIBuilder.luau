@@ -1,5 +1,6 @@
 --!strict
 
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -34,6 +35,7 @@ local ICONS = {
 	Upgrade = "rbxassetid://113532507482722",
 	Home = "rbxassetid://100186608972356",
 	Waterfall = "rbxassetid://15402896733",
+	SettingsGear = "rbxthumb://type=Asset&id=7059346386&w=150&h=150", -- Crisp transparent Gear / Cogwheel icon!
 }
 
 local function corner(parent: Instance, radius: number)
@@ -521,6 +523,62 @@ function UIBuilder.Create(callbacks: {
 		Parent = lobbyTopCenter,
 		Order = 2,
 	})
+
+	-- ============================================================
+	-- TOP-RIGHT CORNER: CLASSIC-STUD GEAR SETTINGS BUTTON!
+	-- ============================================================
+	local settingsBtn = Instance.new("TextButton")
+	settingsBtn.Name = "SettingsBtn"
+	settingsBtn.AnchorPoint = Vector2.new(1, 0)
+	settingsBtn.Size = UDim2.fromOffset(58, 58)
+	settingsBtn.Position = UDim2.new(1, -16, 0, 10)
+	settingsBtn.BackgroundColor3 = Color3.fromRGB(20, 24, 36)
+	settingsBtn.Text = ""
+	settingsBtn.AutoButtonColor = true
+	settingsBtn.Parent = gui
+	corner(settingsBtn, 14)
+	borderStroke(settingsBtn, Color3.fromRGB(178, 214, 255), 3.8)
+
+	local settingsInner = Instance.new("Frame")
+	settingsInner.Size = UDim2.new(1, -6, 1, -6)
+	settingsInner.Position = UDim2.new(0, 3, 0, 3)
+	settingsInner.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	settingsInner.Parent = settingsBtn
+	corner(settingsInner, 10)
+	borderStroke(settingsInner, Color3.fromRGB(16, 18, 26), 2.5)
+	addButtonGradient(settingsInner, Color3.fromRGB(118, 142, 180), Color3.fromRGB(58, 74, 108))
+	addStudOverlay(settingsInner, 18, 0.78, 10, Color3.fromRGB(0, 0, 0))
+
+	local gearIcon = Instance.new("ImageLabel")
+	gearIcon.Name = "GearIcon"
+	gearIcon.AnchorPoint = Vector2.new(0.5, 0.5)
+	gearIcon.Position = UDim2.fromScale(0.5, 0.5)
+	gearIcon.Size = UDim2.fromOffset(38, 38)
+	gearIcon.BackgroundTransparency = 1
+	gearIcon.Image = ICONS.SettingsGear
+	gearIcon.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	gearIcon.ScaleType = Enum.ScaleType.Fit
+	gearIcon.ZIndex = 3
+	gearIcon.Parent = settingsInner
+
+	local settingsScale = Instance.new("UIScale")
+	settingsScale.Scale = 1
+	settingsScale.Parent = settingsBtn
+	settingsBtn.MouseEnter:Connect(function()
+		TweenService:Create(settingsScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.09 }):Play()
+		TweenService:Create(gearIcon, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Rotation = 45 }):Play()
+	end)
+	settingsBtn.MouseLeave:Connect(function()
+		TweenService:Create(settingsScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		TweenService:Create(gearIcon, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
+	end)
+	settingsBtn.MouseButton1Down:Connect(function()
+		SoundController.PlayClick()
+		TweenService:Create(settingsScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.92 }):Play()
+	end)
+	settingsBtn.MouseButton1Up:Connect(function()
+		TweenService:Create(settingsScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.05 }):Play()
+	end)
 
 	-- ============================================================
 	-- LEFT PANEL: Unified 2-Column Nav Grid (Units, Index, Quests, Store, Areas)
@@ -1215,9 +1273,268 @@ function UIBuilder.Create(callbacks: {
 	end
 
 	-- ============================================================
+	-- MODAL 6: SETTINGS MODAL (Centered Classic-Stud Audio & Graphics Controls!)
+	-- ============================================================
+	local settingsModal = Instance.new("Frame")
+	settingsModal.Name = "SettingsModal"
+	settingsModal.AnchorPoint = Vector2.new(0.5, 0.5)
+	settingsModal.Size = UDim2.fromOffset(490, 390)
+	settingsModal.Position = UDim2.fromScale(0.5, 0.5)
+	settingsModal.BackgroundColor3 = Color3.fromRGB(40, 52, 76)
+	settingsModal.Visible = false
+	settingsModal.ZIndex = 6
+	settingsModal.Parent = gui
+	corner(settingsModal, 18)
+	borderStroke(settingsModal, Color3.fromRGB(178, 214, 255), 4.5)
+	addStudOverlay(settingsModal, 24, 0.84, 18, Color3.fromRGB(255, 255, 255))
+	ensureModalScale(settingsModal)
+
+	local setTitle = Instance.new("TextLabel")
+	setTitle.Size = UDim2.new(1, -90, 0, 46)
+	setTitle.Position = UDim2.new(0, 22, 0, 10)
+	setTitle.BackgroundTransparency = 1
+	setTitle.Font = Enum.Font.FredokaOne
+	setTitle.Text = "SETTINGS"
+	setTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+	setTitle.TextXAlignment = Enum.TextXAlignment.Left
+	setTitle.TextScaled = true
+	setTitle.ZIndex = 3
+	setTitle.Parent = settingsModal
+	textOutline(setTitle, 2.5)
+
+	local setClose = makeButton({ Name = "Close", Text = "X", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -54, 0, 12), Color = Color3.fromRGB(246, 78, 92), OutlineColor = Color3.fromRGB(18, 22, 32), Parent = settingsModal })
+	setClose.ZIndex = 3
+
+	local setList = Instance.new("Frame")
+	setList.Size = UDim2.new(1, -36, 1, -76)
+	setList.Position = UDim2.new(0, 18, 0, 62)
+	setList.BackgroundTransparency = 1
+	setList.ZIndex = 3
+	setList.Parent = settingsModal
+
+	local setListLayout = Instance.new("UIListLayout")
+	setListLayout.Padding = UDim.new(0, 10)
+	setListLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	setListLayout.Parent = setList
+
+	local function makeSettingCard(order: number, height: number): Frame
+		local card = Instance.new("Frame")
+		card.LayoutOrder = order
+		card.Size = UDim2.new(1, 0, 0, height)
+		card.BackgroundColor3 = Color3.fromRGB(54, 70, 102)
+		card.ZIndex = 3
+		card.Parent = setList
+		corner(card, 12)
+		borderStroke(card, Color3.fromRGB(20, 26, 38), 3)
+		addStudOverlay(card, 18, 0.84, 12, Color3.fromRGB(0, 0, 0))
+		return card
+	end
+
+	-- Row 1: Jazz Music Toggle + Volume Stepper (- / % / +)
+	local musicCard = makeSettingCard(1, 88)
+	local musicLbl = Instance.new("TextLabel")
+	musicLbl.Size = UDim2.new(0.55, 0, 0, 30)
+	musicLbl.Position = UDim2.new(0, 14, 0, 8)
+	musicLbl.BackgroundTransparency = 1
+	musicLbl.Font = Enum.Font.FredokaOne
+	musicLbl.Text = "Jazz Music"
+	musicLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	musicLbl.TextXAlignment = Enum.TextXAlignment.Left
+	musicLbl.TextScaled = true
+	musicLbl.ZIndex = 4
+	musicLbl.Parent = musicCard
+	textOutline(musicLbl, 2)
+
+	local musicToggle = makeButton({
+		Name = "MusicToggle",
+		Text = "ON",
+		Size = UDim2.fromOffset(84, 34),
+		Position = UDim2.new(1, -96, 0, 6),
+		Color = Color3.fromRGB(82, 232, 108),
+		BottomColor = Color3.fromRGB(34, 162, 56),
+		OutlineColor = Color3.fromRGB(16, 22, 32),
+		Parent = musicCard,
+	})
+	musicToggle.ZIndex = 4
+
+	local volDown = makeButton({ Name = "VolDown", Text = "-", Size = UDim2.fromOffset(38, 32), Position = UDim2.new(0, 14, 1, -40), Color = Color3.fromRGB(110, 134, 174), OutlineColor = Color3.fromRGB(16, 22, 32), Parent = musicCard })
+	volDown.ZIndex = 4
+	local volUp = makeButton({ Name = "VolUp", Text = "+", Size = UDim2.fromOffset(38, 32), Position = UDim2.new(1, -52, 1, -40), Color = Color3.fromRGB(110, 134, 174), OutlineColor = Color3.fromRGB(16, 22, 32), Parent = musicCard })
+	volUp.ZIndex = 4
+
+	local volBarBg = Instance.new("Frame")
+	volBarBg.Size = UDim2.new(1, -120, 0, 24)
+	volBarBg.Position = UDim2.new(0, 60, 1, -36)
+	volBarBg.BackgroundColor3 = Color3.fromRGB(22, 28, 42)
+	volBarBg.ClipsDescendants = true
+	volBarBg.ZIndex = 4
+	volBarBg.Parent = musicCard
+	corner(volBarBg, 8)
+	borderStroke(volBarBg, Color3.fromRGB(14, 18, 28), 2)
+
+	local volBarFill = Instance.new("Frame")
+	volBarFill.Size = UDim2.fromScale(SoundController.GetMusicVolume(), 1)
+	volBarFill.BackgroundColor3 = Color3.fromRGB(92, 214, 255)
+	volBarFill.BorderSizePixel = 0
+	volBarFill.ZIndex = 4
+	volBarFill.Parent = volBarBg
+	corner(volBarFill, 8)
+
+	local volPctLbl = Instance.new("TextLabel")
+	volPctLbl.Size = UDim2.fromScale(1, 1)
+	volPctLbl.BackgroundTransparency = 1
+	volPctLbl.Font = Enum.Font.FredokaOne
+	volPctLbl.Text = string.format("%d%%", math.floor(SoundController.GetMusicVolume() * 100 + 0.5))
+	volPctLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	volPctLbl.TextScaled = true
+	volPctLbl.ZIndex = 5
+	volPctLbl.Parent = volBarBg
+	textOutline(volPctLbl, 1.8)
+
+	local function refreshMusicControls()
+		local on = SoundController.IsMusicEnabled()
+		local v = SoundController.GetMusicVolume()
+		musicToggle.Text = if on then "ON" else "OFF"
+		addButtonGradient(musicToggle,
+			if on then Color3.fromRGB(82, 232, 108) else Color3.fromRGB(246, 78, 92),
+			if on then Color3.fromRGB(34, 162, 56) else Color3.fromRGB(174, 34, 48))
+		volBarFill.Size = UDim2.fromScale(if on then v else 0, 1)
+		volPctLbl.Text = if on then string.format("%d%%", math.floor(v * 100 + 0.5)) else "MUTED"
+	end
+
+	musicToggle.MouseButton1Click:Connect(function()
+		SoundController.SetMusicEnabled(not SoundController.IsMusicEnabled())
+		refreshMusicControls()
+	end)
+	volDown.MouseButton1Click:Connect(function()
+		SoundController.SetMusicVolume(SoundController.GetMusicVolume() - 0.1)
+		refreshMusicControls()
+	end)
+	volUp.MouseButton1Click:Connect(function()
+		SoundController.SetMusicVolume(SoundController.GetMusicVolume() + 0.1)
+		refreshMusicControls()
+	end)
+
+	-- Row 2: Now Playing + Skip Jazz Track button
+	local trackCard = makeSettingCard(2, 64)
+	local trackHeader = Instance.new("TextLabel")
+	trackHeader.Size = UDim2.new(1, -126, 0, 20)
+	trackHeader.Position = UDim2.new(0, 14, 0, 6)
+	trackHeader.BackgroundTransparency = 1
+	trackHeader.Font = Enum.Font.GothamBold
+	trackHeader.Text = "NOW PLAYING"
+	trackHeader.TextColor3 = Color3.fromRGB(176, 208, 255)
+	trackHeader.TextXAlignment = Enum.TextXAlignment.Left
+	trackHeader.TextScaled = true
+	trackHeader.ZIndex = 4
+	trackHeader.Parent = trackCard
+
+	local trackNameLbl = Instance.new("TextLabel")
+	trackNameLbl.Size = UDim2.new(1, -126, 0, 28)
+	trackNameLbl.Position = UDim2.new(0, 14, 0, 28)
+	trackNameLbl.BackgroundTransparency = 1
+	trackNameLbl.Font = Enum.Font.FredokaOne
+	trackNameLbl.Text = SoundController.GetCurrentTrackName()
+	trackNameLbl.TextColor3 = Color3.fromRGB(255, 240, 152)
+	trackNameLbl.TextXAlignment = Enum.TextXAlignment.Left
+	trackNameLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	trackNameLbl.TextScaled = true
+	trackNameLbl.ZIndex = 4
+	trackNameLbl.Parent = trackCard
+	textOutline(trackNameLbl, 1.8)
+
+	local skipBtn = makeButton({
+		Name = "SkipTrack",
+		Text = "Next >>",
+		Size = UDim2.fromOffset(96, 40),
+		Position = UDim2.new(1, -108, 0.5, -20),
+		Color = Color3.fromRGB(66, 204, 255),
+		BottomColor = Color3.fromRGB(30, 122, 224),
+		OutlineColor = Color3.fromRGB(16, 22, 32),
+		Parent = trackCard,
+	})
+	skipBtn.ZIndex = 4
+	skipBtn.MouseButton1Click:Connect(function()
+		SoundController.SkipTrack()
+	end)
+	SoundController.OnTrackChanged(function(name: string)
+		trackNameLbl.Text = name
+	end)
+
+	-- Row 3: Sound Effects (SFX) Toggle
+	local sfxCard = makeSettingCard(3, 58)
+	local sfxLbl = Instance.new("TextLabel")
+	sfxLbl.Size = UDim2.new(0.62, 0, 0, 32)
+	sfxLbl.Position = UDim2.new(0, 14, 0.5, -16)
+	sfxLbl.BackgroundTransparency = 1
+	sfxLbl.Font = Enum.Font.FredokaOne
+	sfxLbl.Text = "Sound Effects (SFX)"
+	sfxLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	sfxLbl.TextXAlignment = Enum.TextXAlignment.Left
+	sfxLbl.TextScaled = true
+	sfxLbl.ZIndex = 4
+	sfxLbl.Parent = sfxCard
+	textOutline(sfxLbl, 2)
+
+	local sfxToggle = makeButton({
+		Name = "SfxToggle",
+		Text = "ON",
+		Size = UDim2.fromOffset(84, 36),
+		Position = UDim2.new(1, -96, 0.5, -18),
+		Color = Color3.fromRGB(82, 232, 108),
+		BottomColor = Color3.fromRGB(34, 162, 56),
+		OutlineColor = Color3.fromRGB(16, 22, 32),
+		Parent = sfxCard,
+	})
+	sfxToggle.ZIndex = 4
+	sfxToggle.MouseButton1Click:Connect(function()
+		local nextOn = not SoundController.IsSfxEnabled()
+		SoundController.SetSfxEnabled(nextOn)
+		sfxToggle.Text = if nextOn then "ON" else "OFF"
+		addButtonGradient(sfxToggle,
+			if nextOn then Color3.fromRGB(82, 232, 108) else Color3.fromRGB(246, 78, 92),
+			if nextOn then Color3.fromRGB(34, 162, 56) else Color3.fromRGB(174, 34, 48))
+	end)
+
+	-- Row 4: Shadows Toggle (Performance option)
+	local shadCard = makeSettingCard(4, 58)
+	local shadLbl = Instance.new("TextLabel")
+	shadLbl.Size = UDim2.new(0.62, 0, 0, 32)
+	shadLbl.Position = UDim2.new(0, 14, 0.5, -16)
+	shadLbl.BackgroundTransparency = 1
+	shadLbl.Font = Enum.Font.FredokaOne
+	shadLbl.Text = "Shadows"
+	shadLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	shadLbl.TextXAlignment = Enum.TextXAlignment.Left
+	shadLbl.TextScaled = true
+	shadLbl.ZIndex = 4
+	shadLbl.Parent = shadCard
+	textOutline(shadLbl, 2)
+
+	local shadToggle = makeButton({
+		Name = "ShadowToggle",
+		Text = if Lighting.GlobalShadows then "ON" else "OFF",
+		Size = UDim2.fromOffset(84, 36),
+		Position = UDim2.new(1, -96, 0.5, -18),
+		Color = if Lighting.GlobalShadows then Color3.fromRGB(82, 232, 108) else Color3.fromRGB(246, 78, 92),
+		BottomColor = if Lighting.GlobalShadows then Color3.fromRGB(34, 162, 56) else Color3.fromRGB(174, 34, 48),
+		OutlineColor = Color3.fromRGB(16, 22, 32),
+		Parent = shadCard,
+	})
+	shadToggle.ZIndex = 4
+	shadToggle.MouseButton1Click:Connect(function()
+		Lighting.GlobalShadows = not Lighting.GlobalShadows
+		local on = Lighting.GlobalShadows
+		shadToggle.Text = if on then "ON" else "OFF"
+		addButtonGradient(shadToggle,
+			if on then Color3.fromRGB(82, 232, 108) else Color3.fromRGB(246, 78, 92),
+			if on then Color3.fromRGB(34, 162, 56) else Color3.fromRGB(174, 34, 48))
+	end)
+
+	-- ============================================================
 	-- CENTER-POP SPRING MODAL ANIMATOR (Every modal pops from dead center!)
 	-- ============================================================
-	local allModals = { indexModal, questsModal, partyModal, areasModal, storeModal }
+	local allModals = { indexModal, questsModal, partyModal, areasModal, storeModal, settingsModal }
 	local currentModal: Frame? = nil
 
 	local function updateBackdrop(show: boolean)
@@ -1384,12 +1701,22 @@ function UIBuilder.Create(callbacks: {
 	areasNavBtn.MouseButton1Click:Connect(function()
 		if currentModal == areasModal then closeAllModals() else openModalAnimated(areasModal) end
 	end)
+	settingsBtn.MouseButton1Click:Connect(function()
+		if currentModal == settingsModal then
+			closeAllModals()
+		else
+			trackNameLbl.Text = SoundController.GetCurrentTrackName()
+			refreshMusicControls()
+			openModalAnimated(settingsModal)
+		end
+	end)
 
 	idxClose.MouseButton1Click:Connect(closeAllModals)
 	qClose.MouseButton1Click:Connect(closeAllModals)
 	pClose.MouseButton1Click:Connect(closeAllModals)
 	aClose.MouseButton1Click:Connect(closeAllModals)
 	sClose.MouseButton1Click:Connect(closeAllModals)
+	setClose.MouseButton1Click:Connect(closeAllModals)
 
 	local api = {}
 

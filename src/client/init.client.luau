@@ -72,6 +72,7 @@ end)
 
 SprintController.Start(nil)
 WorldAmbience.Start()
+SoundController.StartBGM()
 PlotBoardController.Start(function(kind: string)
 	RequestAction:FireServer("BuyPlotUpgrade", kind)
 end)

@@ -2,6 +2,7 @@
 
 local Debris = game:GetService("Debris")
 local SoundService = game:GetService("SoundService")
+local TweenService = game:GetService("TweenService")
 
 local SoundController = {}
 
@@ -14,9 +15,207 @@ local SOUNDS = {
 	Upgrade = "rbxasset://sounds/electronicpingshort.wav",
 }
 
+-- Fallback list of the 5 inserted Jazz background tracks (auto-discovers any tracks in SoundService.BGMPlaylist first!)
+local DEFAULT_JAZZ_TRACKS: { { Name: string, SoundId: string } } = {
+	{ Name = "Peaceful Jazz Instrumental", SoundId = "rbxassetid://140451602298798" },
+	{ Name = "Relaxing Elevator Jazz", SoundId = "rbxassetid://115115619185822" },
+	{ Name = "Smooth Jazz Piano & Trumpet", SoundId = "rbxassetid://101443293051695" },
+	{ Name = "Soft Jazz of the Espresso Machine", SoundId = "rbxassetid://138532500892337" },
+	{ Name = "Easy Listening Positive Jazz", SoundId = "rbxassetid://79463407625396" },
+}
+
+local MAX_BGM_VOLUME = 0.56 -- Comfortable ceiling so Jazz stays cozy & never drowns SFX
+
+local sfxEnabled = true
+local musicEnabled = true
+local musicVolumeNorm = 0.50 -- 0..1 slider (0.50 -> ~0.28 actual Sound.Volume)
 local lastShootSound = 0
 
+local playlist: { Sound } = {}
+local trackIdx = 0
+local activeSound: Sound? = nil
+local bgmToken = 0
+local bgmStarted = false
+local trackChangedListeners: { (string) -> () } = {}
+
+local function notifyTrackChanged(name: string)
+	for _, cb in ipairs(trackChangedListeners) do
+		task.spawn(cb, name)
+	end
+end
+
+local function targetBgmVolume(): number
+	if not musicEnabled then return 0 end
+	return math.clamp(musicVolumeNorm, 0, 1) * MAX_BGM_VOLUME
+end
+
+local function shuffleList(list: { Sound })
+	for i = #list, 2, -1 do
+		local j = math.random(1, i)
+		list[i], list[j] = list[j], list[i]
+	end
+end
+
+local function gatherPlaylist()
+	table.clear(playlist)
+	local folder = SoundService:FindFirstChild("BGMPlaylist")
+	if folder then
+		for _, ch in ipairs(folder:GetChildren()) do
+			if ch:IsA("Sound") and ch.SoundId ~= "" then
+				ch.Looped = false
+				ch:Stop()
+				ch.Volume = 0
+				table.insert(playlist, ch)
+			end
+		end
+	end
+
+	-- Fallback if SoundService.BGMPlaylist wasn't saved yet
+	if #playlist == 0 then
+		local fbFolder = Instance.new("Folder")
+		fbFolder.Name = "ClientBGMPlaylist"
+		fbFolder.Parent = SoundService
+		for _, item in ipairs(DEFAULT_JAZZ_TRACKS) do
+			local s = Instance.new("Sound")
+			s.Name = item.Name
+			s.SoundId = item.SoundId
+			s.Looped = false
+			s.Volume = 0
+			s.Parent = fbFolder
+			table.insert(playlist, s)
+		end
+	end
+
+	shuffleList(playlist)
+end
+
+local function playNextTrack()
+	if #playlist == 0 then return end
+	bgmToken += 1
+	local myToken = bgmToken
+
+	if activeSound and activeSound.IsPlaying then
+		local prev = activeSound
+		TweenService:Create(prev, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Volume = 0,
+		}):Play()
+		task.delay(0.48, function()
+			if prev ~= activeSound then
+				prev:Stop()
+			end
+		end)
+	end
+
+	trackIdx += 1
+	if trackIdx > #playlist then
+		shuffleList(playlist)
+		trackIdx = 1
+	end
+
+	local nextSound = playlist[trackIdx]
+	activeSound = nextSound
+	notifyTrackChanged(nextSound.Name)
+
+	nextSound.TimePosition = 0
+	nextSound.Volume = 0
+	nextSound:Play()
+
+	if musicEnabled then
+		TweenService:Create(nextSound, TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Volume = targetBgmVolume(),
+		}):Play()
+	end
+
+	local endedConn: RBXScriptConnection? = nil
+	endedConn = nextSound.Ended:Connect(function()
+		if endedConn then
+			endedConn:Disconnect()
+			endedConn = nil
+		end
+		if bgmToken == myToken then
+			task.delay(0.4, function()
+				if bgmToken == myToken then
+					playNextTrack()
+				end
+			end)
+		end
+	end)
+
+	-- Watchdog: if a track fails to load or finishes silently, gracefully move on
+	task.delay(6.0, function()
+		if bgmToken == myToken and activeSound == nextSound then
+			if not nextSound.IsLoaded and not nextSound.IsPlaying then
+				if endedConn then endedConn:Disconnect() end
+				playNextTrack()
+			end
+		end
+	end)
+end
+
+function SoundController.StartBGM()
+	if bgmStarted then return end
+	bgmStarted = true
+	gatherPlaylist()
+	if #playlist > 0 then
+		task.defer(playNextTrack)
+	end
+end
+
+function SoundController.SkipTrack()
+	if not bgmStarted then
+		SoundController.StartBGM()
+		return
+	end
+	playNextTrack()
+end
+
+function SoundController.SetMusicEnabled(enabled: boolean)
+	musicEnabled = enabled
+	if activeSound then
+		TweenService:Create(activeSound, TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Volume = targetBgmVolume(),
+		}):Play()
+	end
+end
+
+function SoundController.IsMusicEnabled(): boolean
+	return musicEnabled
+end
+
+function SoundController.SetMusicVolume(norm01: number)
+	musicVolumeNorm = math.clamp(norm01, 0, 1)
+	if musicVolumeNorm > 0 and not musicEnabled then
+		musicEnabled = true
+	end
+	if activeSound then
+		TweenService:Create(activeSound, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Volume = targetBgmVolume(),
+		}):Play()
+	end
+end
+
+function SoundController.GetMusicVolume(): number
+	return musicVolumeNorm
+end
+
+function SoundController.SetSfxEnabled(enabled: boolean)
+	sfxEnabled = enabled
+end
+
+function SoundController.IsSfxEnabled(): boolean
+	return sfxEnabled
+end
+
+function SoundController.GetCurrentTrackName(): string
+	return if activeSound then activeSound.Name else "Jazz Playlist"
+end
+
+function SoundController.OnTrackChanged(cb: (string) -> ())
+	table.insert(trackChangedListeners, cb)
+end
+
 local function playOneShot(soundId: string, volume: number, pitch: number?)
+	if not sfxEnabled then return end
 	pcall(function()
 		local s = Instance.new("Sound")
 		s.SoundId = soundId
@@ -37,7 +236,7 @@ function SoundController.PlayModalOpen()
 end
 
 function SoundController.PlayGachaReveal(rarity: string)
-	if rarity == "Legendary" then
+	if rarity == "Legendary" or rarity == "Mythic" or rarity == "Secret" then
 		playOneShot(SOUNDS.Chime, 0.36, 1.15)
 	elseif rarity == "Epic" then
 		playOneShot(SOUNDS.ModalPop, 0.34, 1.55)
