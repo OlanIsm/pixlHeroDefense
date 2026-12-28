@@ -146,7 +146,22 @@ local function getCollector(plotId: number): Model?
 	return if pf then pf:FindFirstChild("CoinCollector") :: Model? else nil
 end
 
-local function makeCoinStudPart(size: Vector3, cf: CFrame, toneIdx: number): Part
+local function makeCoinStudPart(size: Vector3, cf: CFrame, toneIdx: number): BasePart
+	local tmpl = ReplicatedStorage:FindFirstChild("CoinTemplate")
+	if tmpl and tmpl:IsA("BasePart") then
+		local c = tmpl:Clone()
+		c.Anchored = true
+		c.CanCollide = false
+		c.CanQuery = false
+		c.CanTouch = false
+		c.CastShadow = true
+		-- Keep coin thickness flush (~0.48) so stacked coin towers rest cleanly with zero floating gap!
+		local diam = math.clamp(size.X * 1.25, 1.85, 2.85)
+		c.Size = Vector3.new(diam, 0.50, diam * (tmpl.Size.Z / math.max(tmpl.Size.X, 0.01)))
+		c.CFrame = cf
+		return c
+	end
+
 	local p = Instance.new("Part")
 	p.Anchored = true
 	p.CanCollide = false
