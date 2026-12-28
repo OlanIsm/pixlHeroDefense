@@ -41,6 +41,16 @@ type DriftCloudEntry = {
 	Phase: number,
 }
 
+type WindEntry = {
+	Part: BasePart,
+	BaseCF: CFrame,
+	BasePos: Vector3,
+	HalfH: number,
+	Amp: number,
+	Phase: number,
+	IsVine: boolean,
+}
+
 local lobbyRef: Instance? = nil
 local chestAnimRunning = false
 
@@ -105,9 +115,10 @@ function WorldAmbience.Start()
 	local pulseParts: { PulseEntry } = {}
 	local scrollTexes: { ScrollTexEntry } = {}
 	local driftClouds: { DriftCloudEntry } = {}
+	local windItems: { WindEntry } = {}
 	local seen: { [Instance]: boolean } = {}
 
-	-- Register SeaOfClouds scrolling parallax textures & drifting 3D voxel clouds
+	-- Register SeaOfClouds scrolling parallax textures, drifting 3D voxel clouds & wind-swaying tree leaves/vines
 	local function registerWorldEnv(inst: Instance)
 		if seen[inst] then return end
 		if inst:IsA("Texture") then
@@ -119,6 +130,26 @@ function WorldAmbience.Start()
 					Tex = inst,
 					ScrollU = if type(su) == "number" then su else 0,
 					ScrollV = if type(sv) == "number" then sv else 0,
+				})
+			end
+		elseif inst:IsA("BasePart") then
+			local isLeaf = inst:GetAttribute("WindLeaf") == true
+			local isVine = inst:GetAttribute("WindVine") == true
+			if isLeaf or isVine then
+				seen[inst] = true
+				local ampAttr = inst:GetAttribute("WindAmp")
+				local amp = if type(ampAttr) == "number" then ampAttr else 1.0
+				local pos = inst.Position
+				-- Spatial hash phase so neighboring leaves move cohesively with organic offset
+				local phase = (pos.X * 0.13 + pos.Y * 0.09 + pos.Z * 0.17) % (math.pi * 2)
+				table.insert(windItems, {
+					Part = inst,
+					BaseCF = inst.CFrame,
+					BasePos = pos,
+					HalfH = inst.Size.Y * 0.5,
+					Amp = amp,
+					Phase = phase,
+					IsVine = isVine,
 				})
 			end
 		elseif inst:IsA("Model") and inst:GetAttribute("DriftCloud") then
@@ -206,8 +237,54 @@ function WorldAmbience.Start()
 	local localPlayer = Players.LocalPlayer
 
 	local startTime = os.clock()
+	local moveParts: { BasePart } = {}
+	local moveCFrames: { CFrame } = {}
 	RunService.RenderStepped:Connect(function(dt: number)
 		local t = os.clock() - startTime
+
+		-- Rolling breeze animation for ALL WindLeaf & WindVine tree foliage across the world!
+		local cam = Workspace.CurrentCamera
+		if cam and #windItems > 0 then
+			local camPos = cam.CFrame.Position
+			table.clear(moveParts)
+			table.clear(moveCFrames)
+			local n = 0
+			for _, w in ipairs(windItems) do
+				local part = w.Part
+				if part.Parent then
+					local bp = w.BasePos
+					local dxCam = bp.X - camPos.X
+					local dyCam = bp.Y - camPos.Y
+					local dzCam = bp.Z - camPos.Z
+					if (dxCam * dxCam + dyCam * dyCam + dzCam * dzCam) <= 230400 then -- 480 studs radius
+						local gust = 0.72 + 0.36 * math.sin(t * 0.45 + bp.X * 0.012)
+						local wave = math.sin(t * 1.75 + bp.X * 0.042 + bp.Z * 0.036 + w.Phase * 0.35)
+						local flutter = math.sin(t * 3.3 + w.Phase) * 0.28
+						n += 1
+						moveParts[n] = part
+						if w.IsVine then
+							-- Pendulum sway pivoted cleanly from the vine's top attachment point
+							local topPivot = w.BaseCF * CFrame.new(0, w.HalfH, 0)
+							local rz = math.rad((wave * 4.8 + flutter * 1.8) * w.Amp * gust)
+							local rx = math.rad((wave * 2.2 - flutter * 1.4) * w.Amp * gust)
+							moveCFrames[n] = topPivot * CFrame.Angles(rx, 0, rz) * CFrame.new(0, -w.HalfH, 0)
+						else
+							-- Natural tree canopy breeze rustle & sway
+							local amp = w.Amp * gust
+							local ox = (wave + flutter) * 0.34 * amp
+							local oz = (wave * 0.58 - flutter * 0.45) * 0.26 * amp
+							local oy = math.sin(t * 2.1 + w.Phase) * 0.09 * amp
+							local rx = math.rad((wave * 1.4 + flutter) * amp)
+							local rz = math.rad((-wave * 1.8 + flutter * 0.75) * amp)
+							moveCFrames[n] = w.BaseCF * CFrame.new(ox, oy, oz) * CFrame.Angles(rx, 0, rz)
+						end
+					end
+				end
+			end
+			if n > 0 then
+				Workspace:BulkMoveTo(moveParts, moveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+			end
+		end
 
 		-- Smoothly fade any SacredLeaf blocking the player's camera view!
 		camFadeAccum += dt
