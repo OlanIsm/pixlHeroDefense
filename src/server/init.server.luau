@@ -83,14 +83,30 @@ local function updatePlotSign(plotId: number, title: string)
 	end
 end
 
+local function getPlotFacingCFrame(plotId: number): CFrame?
+	local pf = getPlotFolder(plotId)
+	local sp = if pf then pf:FindFirstChild("PlotSpawn") else nil
+	if not sp or not sp:IsA("BasePart") then return nil end
+	local roadEW = pf:FindFirstChild("PlazaRoadEW", true)
+	local spawnPos = sp.Position + Vector3.new(0, 3.8, 0)
+	if roadEW and roadEW:IsA("BasePart") then
+		local lookTarget = Vector3.new(roadEW.Position.X, spawnPos.Y, roadEW.Position.Z)
+		if (lookTarget - spawnPos).Magnitude > 0.5 then
+			return CFrame.lookAt(spawnPos, lookTarget)
+		end
+	end
+	return sp.CFrame + Vector3.new(0, 3.8, 0)
+end
+
 local function teleportToAssignedPlot(player: Player, plotId: number)
 	local pf = getPlotFolder(plotId)
 	local sp = if pf then pf:FindFirstChild("PlotSpawn") else nil
 	if sp and sp:IsA("SpawnLocation") then
 		player.RespawnLocation = sp
 	end
-	if sp and sp:IsA("BasePart") and player.Character then
-		player.Character:PivotTo(sp.CFrame + Vector3.new(0, 3.8, 0))
+	local cf = getPlotFacingCFrame(plotId)
+	if cf and player.Character then
+		player.Character:PivotTo(cf)
 	end
 end
 
@@ -145,10 +161,9 @@ local function handleTeleportArea(player: Player, areaId: string)
 
 	if areaId == "MyPlot" then
 		local pid = assignPlot(player) or 1
-		local pf = getPlotFolder(pid)
-		local sp = if pf then pf:FindFirstChild("PlotSpawn") else nil
-		if sp and sp:IsA("BasePart") and player.Character then
-			player.Character:PivotTo(sp.CFrame + Vector3.new(0, 4, 0))
+		local cf = getPlotFacingCFrame(pid)
+		if cf and player.Character then
+			player.Character:PivotTo(cf)
 			ToastMessage:FireClient(player, "Teleported to Your Plot (Plot " .. pid .. ")!", Color3.fromRGB(118, 232, 255))
 		end
 		return

@@ -21,6 +21,7 @@ local ICONS = {
 	Store = "rbxassetid://132000942692847",   -- Glossy Shop Basket
 	Areas = "rbxassetid://128940707580259",   -- Glossy Teleport Portal
 	Index = "rbxassetid://127110909372919",   -- Glossy Index Book (Simulator Icon Pack!)
+	Quests = "rbxassetid://17368118782",      -- Glossy Quest Scroll / Note Icon (Simulator Icon Pack!)
 	BossHeart = "rbxassetid://109869490475403", -- Custom Boss Heart currency icon
 	PurpleGem = "rbxassetid://15402880202",   -- Transparent outlined purple gem
 	Coins = "rbxassetid://132123388448433",   -- Transparent outlined gold coins
@@ -213,15 +214,15 @@ local function makeGridTile(props: {
 end
 
 local function makeCleanStatRow(parent: Instance, name: string, iconImage: string, textColor: Color3, initialText: string, order: number, iconSize: number?): TextLabel
-	local sz = iconSize or 50
+	local sz = iconSize or 62
 	local row = Instance.new("Frame")
 	row.Name = name
 	row.LayoutOrder = order
-	row.Size = UDim2.fromOffset(205, sz + 4)
+	row.Size = UDim2.fromOffset(260, sz + 4)
 	row.BackgroundTransparency = 1
 	row.Parent = parent
 
-	for _, off in ipairs({ Vector2.new(-2, 0), Vector2.new(2, 0), Vector2.new(0, -2), Vector2.new(0, 2) }) do
+	for _, off in ipairs({ Vector2.new(-2.5, 0), Vector2.new(2.5, 0), Vector2.new(0, -2.5), Vector2.new(0, 2.5) }) do
 		local outlineIco = Instance.new("ImageLabel")
 		outlineIco.Size = UDim2.fromOffset(sz, sz)
 		outlineIco.Position = UDim2.new(0, off.X, 0.5, -sz / 2 + off.Y)
@@ -245,8 +246,8 @@ local function makeCleanStatRow(parent: Instance, name: string, iconImage: strin
 
 	local lbl = Instance.new("TextLabel")
 	lbl.Name = "Value"
-	lbl.Size = UDim2.new(1, -(sz + 10), 0, 38)
-	lbl.Position = UDim2.new(0, sz + 10, 0.5, -19)
+	lbl.Size = UDim2.new(1, -(sz + 12), 0, 48)
+	lbl.Position = UDim2.new(0, sz + 12, 0.5, -24)
 	lbl.BackgroundTransparency = 1
 	lbl.Font = Enum.Font.FredokaOne
 	lbl.Text = initialText
@@ -255,7 +256,7 @@ local function makeCleanStatRow(parent: Instance, name: string, iconImage: strin
 	lbl.TextScaled = true
 	lbl.ZIndex = 2
 	lbl.Parent = row
-	textOutline(lbl, 3.2)
+	textOutline(lbl, 3.8)
 
 	return lbl
 end
@@ -405,19 +406,19 @@ function UIBuilder.Create(callbacks: {
 	})
 
 	-- ============================================================
-	-- LEFT PANEL: Clean Units / Store / Areas Grid (Play & Summon REMOVED!) + Gems & Coins
+	-- LEFT PANEL: Unified 2-Column Nav Grid (Units, Index, Quests, Store, Areas)
 	-- ============================================================
 	local lobbyLeft = Instance.new("Frame")
 	lobbyLeft.Name = "LobbyLeft"
 	lobbyLeft.AnchorPoint = Vector2.new(0, 0.5)
-	lobbyLeft.Size = UDim2.fromOffset(210, 384)
-	lobbyLeft.Position = UDim2.new(0, 16, 0.5, 0)
+	lobbyLeft.Size = UDim2.fromOffset(176, 270)
+	lobbyLeft.Position = UDim2.new(0, 16, 0.44, 0)
 	lobbyLeft.BackgroundTransparency = 1
 	lobbyLeft.Parent = gui
 
 	local navGrid = Instance.new("Frame")
 	navGrid.Name = "NavGrid"
-	navGrid.Size = UDim2.fromOffset(172, 176)
+	navGrid.Size = UDim2.fromScale(1, 1)
 	navGrid.BackgroundTransparency = 1
 	navGrid.Parent = lobbyLeft
 
@@ -430,40 +431,31 @@ function UIBuilder.Create(callbacks: {
 	navGridLayout.Parent = navGrid
 
 	local unitsNavBtn = makeGridTile({ Name = "UnitsTile", Label = "Units", IconImage = ICONS.Units, OutlineColor = Color3.fromRGB(82, 206, 255), TopColor = Color3.fromRGB(68, 174, 248), BottomColor = Color3.fromRGB(30, 96, 198), Order = 1, Parent = navGrid })
-	local storeNavBtn = makeGridTile({ Name = "StoreTile", Label = "Store", IconImage = ICONS.Store, OutlineColor = Color3.fromRGB(255, 102, 168), TopColor = Color3.fromRGB(246, 84, 148), BottomColor = Color3.fromRGB(176, 36, 94), Order = 2, Parent = navGrid })
-	local areasNavBtn = makeGridTile({ Name = "AreasTile", Label = "Areas", IconImage = ICONS.Areas, OutlineColor = Color3.fromRGB(255, 198, 66), TopColor = Color3.fromRGB(248, 174, 52), BottomColor = Color3.fromRGB(194, 102, 28), Order = 3, Parent = navGrid })
+	local indexNavBtn = makeGridTile({ Name = "IndexTile", Label = "Index", IconImage = ICONS.Index, OutlineColor = Color3.fromRGB(204, 116, 255), TopColor = Color3.fromRGB(174, 82, 246), BottomColor = Color3.fromRGB(102, 34, 184), Order = 2, Parent = navGrid })
+	local questsNavBtn = makeGridTile({ Name = "QuestsTile", Label = "Quests", IconImage = ICONS.Quests, OutlineColor = Color3.fromRGB(104, 242, 134), TopColor = Color3.fromRGB(72, 208, 102), BottomColor = Color3.fromRGB(32, 138, 58), Order = 3, Parent = navGrid })
+	local storeNavBtn = makeGridTile({ Name = "StoreTile", Label = "Store", IconImage = ICONS.Store, OutlineColor = Color3.fromRGB(255, 102, 168), TopColor = Color3.fromRGB(246, 84, 148), BottomColor = Color3.fromRGB(176, 36, 94), Order = 4, Parent = navGrid })
+	local areasNavBtn = makeGridTile({ Name = "AreasTile", Label = "Areas", IconImage = ICONS.Areas, OutlineColor = Color3.fromRGB(255, 198, 66), TopColor = Color3.fromRGB(248, 174, 52), BottomColor = Color3.fromRGB(194, 102, 28), Order = 5, Parent = navGrid })
 
+	-- ============================================================
+	-- BOTTOM-LEFT CORNER: BIG BORDERLESS CURRENCY STACK (BossHearts, Gems, Coins)
+	-- ============================================================
 	local statsStack = Instance.new("Frame")
 	statsStack.Name = "StatsStack"
-	statsStack.Size = UDim2.fromOffset(205, 178)
-	statsStack.Position = UDim2.new(0, 0, 0, 198)
+	statsStack.AnchorPoint = Vector2.new(0, 1)
+	statsStack.Size = UDim2.fromOffset(265, 224)
+	statsStack.Position = UDim2.new(0, 18, 1, -14)
 	statsStack.BackgroundTransparency = 1
-	statsStack.Parent = lobbyLeft
+	statsStack.Parent = gui
 
 	local statsLayout = Instance.new("UIListLayout")
 	statsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	statsLayout.VerticalAlignment = Enum.VerticalAlignment.Bottom
 	statsLayout.Padding = UDim.new(0, 8)
 	statsLayout.Parent = statsStack
 
-	local bossHeartsRow = makeCleanStatRow(statsStack, "BossHeartsStat", ICONS.BossHeart, Color3.fromRGB(255, 92, 112), "0", 1, 50)
-	local gemsRow = makeCleanStatRow(statsStack, "PurpleGemsStat", ICONS.PurpleGem, Color3.fromRGB(218, 138, 255), "300", 2, 50)
-	local lobbyCoinsRow = makeCleanStatRow(statsStack, "LobbyCoinsStat", ICONS.Coins, Color3.fromRGB(255, 224, 72), "500", 3, 50)
-
-	-- ============================================================
-	-- RIGHT PANEL: PURPLE BOOK "INDEX" BUTTON!
-	-- ============================================================
-	local indexNavBtn = makeGridTile({
-		Name = "IndexTile",
-		Label = "Index",
-		IconImage = ICONS.Index,
-		OutlineColor = Color3.fromRGB(204, 116, 255),
-		TopColor = Color3.fromRGB(174, 82, 246),
-		BottomColor = Color3.fromRGB(102, 34, 184),
-		Size = UDim2.fromOffset(86, 88),
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -18, 0.5, 0),
-		Parent = gui,
-	})
+	local bossHeartsRow = makeCleanStatRow(statsStack, "BossHeartsStat", ICONS.BossHeart, Color3.fromRGB(255, 92, 112), "0", 1, 64)
+	local gemsRow = makeCleanStatRow(statsStack, "PurpleGemsStat", ICONS.PurpleGem, Color3.fromRGB(218, 138, 255), "300", 2, 64)
+	local lobbyCoinsRow = makeCleanStatRow(statsStack, "LobbyCoinsStat", ICONS.Coins, Color3.fromRGB(255, 224, 72), "500", 3, 64)
 
 	-- ============================================================
 	-- BOTTOM 6-SLOT PARTY NAVBAR (Starts completely empty until player buys heroes!)
@@ -992,9 +984,131 @@ function UIBuilder.Create(callbacks: {
 	addStudOverlay(toastLbl, 18, 0.85, 12, Color3.fromRGB(255, 255, 255))
 
 	-- ============================================================
+	-- MODAL 5: QUESTS MODAL (Centered!)
+	-- ============================================================
+	local questsModal = Instance.new("Frame")
+	questsModal.Name = "QuestsModal"
+	questsModal.AnchorPoint = Vector2.new(0.5, 0.5)
+	questsModal.Size = UDim2.fromOffset(540, 410)
+	questsModal.Position = UDim2.fromScale(0.5, 0.5)
+	questsModal.BackgroundColor3 = Color3.fromRGB(36, 74, 48)
+	questsModal.Visible = false
+	questsModal.ZIndex = 6
+	questsModal.Parent = gui
+	corner(questsModal, 18)
+	borderStroke(questsModal, Color3.fromRGB(104, 242, 134), 4.5)
+	addStudOverlay(questsModal, 24, 0.82, 18, Color3.fromRGB(255, 255, 255))
+	ensureModalScale(questsModal)
+
+	local qTitle = Instance.new("TextLabel")
+	qTitle.Size = UDim2.new(1, -70, 0, 40)
+	qTitle.Position = UDim2.new(0, 18, 0, 10)
+	qTitle.BackgroundTransparency = 1
+	qTitle.Font = Enum.Font.FredokaOne
+	qTitle.Text = "DAILY QUESTS"
+	qTitle.TextColor3 = Color3.fromRGB(142, 255, 162)
+	qTitle.TextXAlignment = Enum.TextXAlignment.Left
+	qTitle.TextScaled = true
+	qTitle.ZIndex = 3
+	qTitle.Parent = questsModal
+	textOutline(qTitle, 2.5)
+
+	local qClose = makeButton({ Name = "CloseQuests", Text = "X", Size = UDim2.fromOffset(38, 38), Position = UDim2.new(1, -48, 0, 12), Color = Color3.fromRGB(224, 72, 78), Parent = questsModal })
+	qClose.ZIndex = 4
+
+	local questsList = Instance.new("Frame")
+	questsList.Size = UDim2.new(1, -32, 1, -72)
+	questsList.Position = UDim2.new(0, 16, 0, 58)
+	questsList.BackgroundTransparency = 1
+	questsList.ZIndex = 2
+	questsList.Parent = questsModal
+
+	local qLayout = Instance.new("UIListLayout")
+	qLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	qLayout.Padding = UDim.new(0, 10)
+	qLayout.Parent = questsList
+
+	local questDefs = {
+		{ Id = "q_hero", Title = "Recruit Your First Hero", Reward = "+100 Gems", Goal = 1, GetVal = function(p: any) local c = 0 for _ in pairs(p.OwnedUnits or {}) do c += 1 end return c end },
+		{ Id = "q_slots", Title = "Upgrade Roll Slots to Lv.2", Reward = "+250 Coins", Goal = 2, GetVal = function(p: any) return p.RollSlotsLevel or 1 end },
+		{ Id = "q_luck", Title = "Upgrade Luck Boost to x3", Reward = "+150 Gems", Goal = 3, GetVal = function(p: any) return p.LuckLevel or 1 end },
+		{ Id = "q_index", Title = "Discover 5 Heroes in Index", Reward = "+300 Gems", Goal = 5, GetVal = function(p: any) local c = 0 for _ in pairs(p.DiscoveredUnits or {}) do c += 1 end return c end },
+	}
+	local questRowRefs: { { ProgLbl: TextLabel, BarFill: Frame, GetVal: (any) -> number, Goal: number } } = {}
+	for idx, qd in ipairs(questDefs) do
+		local qCard = Instance.new("Frame")
+		qCard.LayoutOrder = idx
+		qCard.Size = UDim2.new(1, 0, 0, 72)
+		qCard.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		qCard.ClipsDescendants = true
+		qCard.Parent = questsList
+		corner(qCard, 12)
+		borderStroke(qCard, Color3.fromRGB(18, 28, 22), 3.2)
+		addButtonGradient(qCard, Color3.fromRGB(68, 178, 92), Color3.fromRGB(36, 114, 56))
+		addStudOverlay(qCard, 18, 0.80, 12, Color3.fromRGB(0, 0, 0))
+
+		local qt = Instance.new("TextLabel")
+		qt.Size = UDim2.new(0.68, 0, 0, 26)
+		qt.Position = UDim2.new(0, 14, 0, 8)
+		qt.BackgroundTransparency = 1
+		qt.Font = Enum.Font.FredokaOne
+		qt.Text = qd.Title
+		qt.TextColor3 = Color3.fromRGB(255, 255, 255)
+		qt.TextXAlignment = Enum.TextXAlignment.Left
+		qt.TextScaled = true
+		qt.ZIndex = 3
+		qt.Parent = qCard
+		textOutline(qt, 2.0)
+
+		local rew = Instance.new("TextLabel")
+		rew.Size = UDim2.new(0.28, -12, 0, 26)
+		rew.Position = UDim2.new(0.72, 0, 0, 8)
+		rew.BackgroundTransparency = 1
+		rew.Font = Enum.Font.FredokaOne
+		rew.Text = qd.Reward
+		rew.TextColor3 = Color3.fromRGB(255, 232, 92)
+		rew.TextXAlignment = Enum.TextXAlignment.Right
+		rew.TextScaled = true
+		rew.ZIndex = 3
+		rew.Parent = qCard
+		textOutline(rew, 2.0)
+
+		local barBg = Instance.new("Frame")
+		barBg.Size = UDim2.new(1, -28, 0, 22)
+		barBg.Position = UDim2.new(0, 14, 1, -30)
+		barBg.BackgroundColor3 = Color3.fromRGB(18, 28, 22)
+		barBg.ClipsDescendants = true
+		barBg.ZIndex = 3
+		barBg.Parent = qCard
+		corner(barBg, 7)
+		borderStroke(barBg, Color3.fromRGB(14, 20, 16), 2)
+
+		local barFill = Instance.new("Frame")
+		barFill.Size = UDim2.fromScale(0, 1)
+		barFill.BackgroundColor3 = Color3.fromRGB(118, 255, 134)
+		barFill.BorderSizePixel = 0
+		barFill.ZIndex = 3
+		barFill.Parent = barBg
+		corner(barFill, 7)
+
+		local progLbl = Instance.new("TextLabel")
+		progLbl.Size = UDim2.fromScale(1, 1)
+		progLbl.BackgroundTransparency = 1
+		progLbl.Font = Enum.Font.FredokaOne
+		progLbl.Text = string.format("0 / %d", qd.Goal)
+		progLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		progLbl.TextScaled = true
+		progLbl.ZIndex = 4
+		progLbl.Parent = barBg
+		textOutline(progLbl, 1.8)
+
+		table.insert(questRowRefs, { ProgLbl = progLbl, BarFill = barFill, GetVal = qd.GetVal, Goal = qd.Goal })
+	end
+
+	-- ============================================================
 	-- CENTER-POP SPRING MODAL ANIMATOR (Every modal pops from dead center!)
 	-- ============================================================
-	local allModals = { indexModal, partyModal, areasModal, storeModal }
+	local allModals = { indexModal, questsModal, partyModal, areasModal, storeModal }
 	local currentModal: Frame? = nil
 
 	local function updateBackdrop(show: boolean)
@@ -1149,6 +1263,9 @@ function UIBuilder.Create(callbacks: {
 	indexNavBtn.MouseButton1Click:Connect(function()
 		if currentModal == indexModal then closeAllModals() else openModalAnimated(indexModal) end
 	end)
+	questsNavBtn.MouseButton1Click:Connect(function()
+		if currentModal == questsModal then closeAllModals() else openModalAnimated(questsModal) end
+	end)
 	unitsNavBtn.MouseButton1Click:Connect(function()
 		if currentModal == partyModal then closeAllModals() else openModalAnimated(partyModal) end
 	end)
@@ -1160,6 +1277,7 @@ function UIBuilder.Create(callbacks: {
 	end)
 
 	idxClose.MouseButton1Click:Connect(closeAllModals)
+	qClose.MouseButton1Click:Connect(closeAllModals)
 	pClose.MouseButton1Click:Connect(closeAllModals)
 	aClose.MouseButton1Click:Connect(closeAllModals)
 	sClose.MouseButton1Click:Connect(closeAllModals)
@@ -1248,6 +1366,13 @@ function UIBuilder.Create(callbacks: {
 			end
 		end
 		idxCountLbl.Text = string.format("Discovered: %d / %d", discoveredCount, #Units.List)
+
+		-- Update Quests Modal live progress bars!
+		for _, qr in ipairs(questRowRefs) do
+			local cur = math.min(qr.Goal, qr.GetVal(profile))
+			qr.BarFill.Size = UDim2.fromScale(math.clamp(cur / math.max(1, qr.Goal), 0, 1), 1)
+			qr.ProgLbl.Text = if cur >= qr.Goal then "COMPLETED!" else string.format("%d / %d", cur, qr.Goal)
+		end
 
 		-- Rebuild 6-slot bottom party navbar whenever party or unit levels change!
 		local keyParts = {}
