@@ -25,17 +25,36 @@ local player = Players.LocalPlayer
 local camera = Workspace.CurrentCamera
 local World = Workspace:WaitForChild("World")
 local LobbyIsland = World:WaitForChild("LobbyIsland")
-local Stage1 = World:WaitForChild("Stage1")
-local PadsFolder = Stage1:WaitForChild("TowerPads")
-local TowersFolder = Stage1:WaitForChild("Towers")
-local StageCameraPart = Stage1:WaitForChild("StageCameraPart") :: BasePart
+
+local FALLBACK_STAGE_CAM = CFrame.lookAt(Vector3.new(2500, 114, 2554), Vector3.new(2500, 40, 2502))
+
+local function getStage1(): Folder?
+	return World:FindFirstChild("Stage1") :: Folder?
+end
+
+local function getPadsFolder(): Folder?
+	local s = getStage1()
+	return if s then s:FindFirstChild("TowerPads") :: Folder? else nil
+end
+
+local function getTowersFolder(): Folder?
+	local s = getStage1()
+	return if s then s:FindFirstChild("Towers") :: Folder? else nil
+end
+
+local gachaZone = LobbyIsland:FindFirstChild("GachaZone", true) :: BasePart?
+local playZone = LobbyIsland:FindFirstChild("PlayZone", true) :: BasePart?
 
 local latestState: any = nil
 local useTDCamera = true
 local selectedPadId: number? = nil
+local wasInGachaZone = false
+local lastPlayZoneTrigger = 0
 
 local function getPadModelById(padId: number): Model?
-	for _, m in ipairs(PadsFolder:GetChildren()) do
+	local pf = getPadsFolder()
+	if not pf then return nil end
+	for _, m in ipairs(pf:GetChildren()) do
 		if m:IsA("Model") and m:GetAttribute("PadId") == padId then
 			return m
 		end
@@ -72,7 +91,6 @@ ui = UIBuilder.Create({
 	end,
 	OnSummonQuick = function()
 		if not latestState or not latestState.InStage then return end
-		-- Find first empty pad (1..12)
 		for padId = 1, 12 do
 			if not latestState.Match.Towers[tostring(padId)] then
 				RequestAction:FireServer("SummonOnPad", padId)
@@ -88,38 +106,26 @@ ui = UIBuilder.Create({
 	end,
 })
 
--- Connect Lobby ProximityPrompts to open Gacha / Party UI
-local gachaPrompt = LobbyIsland:FindFirstChild("GachaPrompt", true)
-if gachaPrompt and gachaPrompt:IsA("ProximityPrompt") then
-	gachaPrompt.Triggered:Connect(function()
-		ui.OpenGacha()
-	end)
-end
-local partyPrompt = LobbyIsland:FindFirstChild("PartyPrompt", true)
-if partyPrompt and partyPrompt:IsA("ProximityPrompt") then
-	partyPrompt.Triggered:Connect(function()
-		ui.OpenParty()
-	end)
-end
-
--- Raycast helper for clicking pads & towers in Stage 1
 local function raycastPadOrTower(screenPos: Vector2): number?
 	if not camera then return nil end
+	local pf = getPadsFolder()
+	local tf = getTowersFolder()
+	local filterList = {}
+	if pf then table.insert(filterList, pf) end
+	if tf then table.insert(filterList, tf) end
+	if #filterList == 0 then return nil end
+
 	local ray = camera:ViewportPointToRay(screenPos.X, screenPos.Y)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
-	params.FilterDescendantsInstances = { PadsFolder, TowersFolder }
+	params.FilterDescendantsInstances = filterList
 	local hit = Workspace:Raycast(ray.Origin, ray.Direction * 400, params)
-	if not hit or not hit.Instance then
-		return nil
-	end
+	if not hit or not hit.Instance then return nil end
 
 	local cur: Instance? = hit.Instance
 	while cur and cur ~= Workspace do
 		local padId = cur:GetAttribute("PadId")
-		if type(padId) == "number" then
-			return padId
-		end
+		if type(padId) == "number" then return padId end
 		cur = cur.Parent
 	end
 	return nil
@@ -139,7 +145,6 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 				ui.ShowInspector(existingTower)
 				updateSelectionVisuals()
 			else
-				-- Empty pad: summon a random hero from Party!
 				selectedPadId = nil
 				ui.ShowInspector(nil)
 				FxController.HideRange()
@@ -153,13 +158,15 @@ UserInputService.InputBegan:Connect(function(input, gameProcessed)
 	end
 end)
 
--- Camera & hover pad highlight loop
+-- Camera, Hover Pad Highlight, and Lobby Stand-In Circle Auto-Triggers!
 RunService.RenderStepped:Connect(function()
 	if not camera then return end
 	if latestState and latestState.InStage then
 		if useTDCamera then
 			camera.CameraType = Enum.CameraType.Scriptable
-			camera.CFrame = StageCameraPart.CFrame
+			local s = getStage1()
+			local camPart = if s then s:FindFirstChild("StageCameraPart") else nil
+			camera.CFrame = if camPart and camPart:IsA("BasePart") then camPart.CFrame else FALLBACK_STAGE_CAM
 		elseif camera.CameraType ~= Enum.CameraType.Custom then
 			camera.CameraType = Enum.CameraType.Custom
 		end
@@ -177,10 +184,42 @@ RunService.RenderStepped:Connect(function()
 		if camera.CameraType ~= Enum.CameraType.Custom then
 			camera.CameraType = Enum.CameraType.Custom
 		end
+
+		-- Lobby Stand-In Circle Checks (lazy lookup for StreamingEnabled safety!)
+		if not gachaZone or not gachaZone.Parent then
+			gachaZone = LobbyIsland:FindFirstChild("GachaZone", true) :: BasePart?
+		end
+		if not playZone or not playZone.Parent then
+			playZone = LobbyIsland:FindFirstChild("PlayZone", true) :: BasePart?
+		end
+
+		local char = player.Character
+		local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
+		if hrp and hrp:IsA("BasePart") then
+			if gachaZone then
+				local rad = (gachaZone:GetAttribute("ZoneRadius") :: number?) or 8.5
+				local flatDist = (Vector3.new(hrp.Position.X, 0, hrp.Position.Z) - Vector3.new(gachaZone.Position.X, 0, gachaZone.Position.Z)).Magnitude
+				local inside = flatDist <= rad
+				if inside and not wasInGachaZone then
+					ui.OpenGacha()
+				elseif not inside and wasInGachaZone then
+					ui.CloseGacha()
+				end
+				wasInGachaZone = inside
+			end
+
+			if playZone then
+				local rad = (playZone:GetAttribute("ZoneRadius") :: number?) or 7.8
+				local flatDist = (Vector3.new(hrp.Position.X, 0, hrp.Position.Z) - Vector3.new(playZone.Position.X, 0, playZone.Position.Z)).Magnitude
+				if flatDist <= rad and (os.clock() - lastPlayZoneTrigger) > 2.5 then
+					lastPlayZoneTrigger = os.clock()
+					RequestAction:FireServer("EnterStage")
+				end
+			end
+		end
 	end
 end)
 
--- Remote listeners
 StateSync.OnClientEvent:Connect(function(state)
 	local wasInStage = latestState and latestState.InStage
 	latestState = state
