@@ -21,6 +21,7 @@ local ICONS = {
 	Store = "rbxassetid://132000942692847",   -- Glossy Shop Basket
 	Areas = "rbxassetid://128940707580259",   -- Glossy Teleport Portal
 	Index = "rbxassetid://127110909372919",   -- Glossy Index Book (Simulator Icon Pack!)
+	BossHeart = "rbxassetid://109869490475403", -- Custom Boss Heart currency icon
 	PurpleGem = "rbxassetid://15402880202",   -- Transparent outlined purple gem
 	Coins = "rbxassetid://132123388448433",   -- Transparent outlined gold coins
 	SmallGem = "rbxassetid://15402880202",
@@ -409,7 +410,7 @@ function UIBuilder.Create(callbacks: {
 	local lobbyLeft = Instance.new("Frame")
 	lobbyLeft.Name = "LobbyLeft"
 	lobbyLeft.AnchorPoint = Vector2.new(0, 0.5)
-	lobbyLeft.Size = UDim2.fromOffset(210, 326)
+	lobbyLeft.Size = UDim2.fromOffset(210, 384)
 	lobbyLeft.Position = UDim2.new(0, 16, 0.5, 0)
 	lobbyLeft.BackgroundTransparency = 1
 	lobbyLeft.Parent = gui
@@ -434,8 +435,8 @@ function UIBuilder.Create(callbacks: {
 
 	local statsStack = Instance.new("Frame")
 	statsStack.Name = "StatsStack"
-	statsStack.Size = UDim2.fromOffset(205, 118)
-	statsStack.Position = UDim2.new(0, 0, 0, 200)
+	statsStack.Size = UDim2.fromOffset(205, 178)
+	statsStack.Position = UDim2.new(0, 0, 0, 198)
 	statsStack.BackgroundTransparency = 1
 	statsStack.Parent = lobbyLeft
 
@@ -444,8 +445,9 @@ function UIBuilder.Create(callbacks: {
 	statsLayout.Padding = UDim.new(0, 8)
 	statsLayout.Parent = statsStack
 
-	local gemsRow = makeCleanStatRow(statsStack, "PurpleGemsStat", ICONS.PurpleGem, Color3.fromRGB(218, 138, 255), "300", 1, 50)
-	local lobbyCoinsRow = makeCleanStatRow(statsStack, "LobbyCoinsStat", ICONS.Coins, Color3.fromRGB(255, 224, 72), "500", 2, 50)
+	local bossHeartsRow = makeCleanStatRow(statsStack, "BossHeartsStat", ICONS.BossHeart, Color3.fromRGB(255, 92, 112), "0", 1, 50)
+	local gemsRow = makeCleanStatRow(statsStack, "PurpleGemsStat", ICONS.PurpleGem, Color3.fromRGB(218, 138, 255), "300", 2, 50)
+	local lobbyCoinsRow = makeCleanStatRow(statsStack, "LobbyCoinsStat", ICONS.Coins, Color3.fromRGB(255, 224, 72), "500", 3, 50)
 
 	-- ============================================================
 	-- RIGHT PANEL: PURPLE BOOK "INDEX" BUTTON!
@@ -1191,6 +1193,7 @@ function UIBuilder.Create(callbacks: {
 		local profile = state.Profile
 		if not profile then return end
 
+		bossHeartsRow.Text = Constants.FormatNumber(profile.BossHearts or 0)
 		gemsRow.Text = Constants.FormatNumber(profile.Gems or 0)
 		lobbyCoinsRow.Text = Constants.FormatNumber(profile.Coins or 0)
 

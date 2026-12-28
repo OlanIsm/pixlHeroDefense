@@ -64,8 +64,9 @@ local ROLL_SLOT_COSTS = {
 	25000,  -- 5 -> 6 slots (MAX)
 }
 
+-- Game Speed costs Purple Gems!
 local SPEED_COSTS = {
-	150, 400, 1000, 2500, 6500, 16000, 40000, 100000,
+	50, 120, 250, 500, 900, 1500, 2500, 4000,
 }
 
 -- Boss Level costs Boss Hearts (dropped by defeating Bosses!)
@@ -77,9 +78,11 @@ function Constants.GetMaxUpgradeLevel(kind: string): number
 	return Constants.UPGRADE_MAX_BY_KIND[kind] or Constants.UPGRADE_MAX_LEVEL
 end
 
-function Constants.GetUpgradeCurrency(kind: string): "Coins" | "BossHearts"
+function Constants.GetUpgradeCurrency(kind: string): "Coins" | "BossHearts" | "Gems"
 	if kind == "BossLevel" then
 		return "BossHearts"
+	elseif kind == "GameSpeed" then
+		return "Gems"
 	end
 	return "Coins"
 end

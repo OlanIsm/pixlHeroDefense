@@ -295,6 +295,12 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 			return
 		end
 		profile.BossHearts = hearts - cost
+	elseif currency == "Gems" then
+		if profile.Gems < cost then
+			ToastMessage:FireClient(player, string.format("Need %s Gems to upgrade %s!", Constants.FormatNumber(cost), meta.Label), Color3.fromRGB(255, 96, 96))
+			return
+		end
+		profile.Gems -= cost
 	else
 		if profile.Coins < cost then
 			ToastMessage:FireClient(player, string.format("Need %s Coins to upgrade %s!", Constants.FormatNumber(cost), meta.Label), Color3.fromRGB(255, 96, 96))

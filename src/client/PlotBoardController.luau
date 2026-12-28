@@ -19,6 +19,7 @@ local SPEED_ARROW_ICON = "rbxassetid://15403015683"                   -- Glossy 
 local PLAYER_SLOT_ICON = "rbxassetid://92109681457452"                -- Standing Character Icon
 local BOSS_LEVEL_ICON  = "rbxassetid://98045667920759"                -- Custom bossLevel.png
 local BOSS_HEART_ICON  = "rbxassetid://109869490475403"               -- Custom bossHeart.png
+local PURPLE_GEM_ICON  = "rbxassetid://15402880202"                   -- Outlined Purple Gem icon
 
 type RowRef = {
 	Kind: string,
@@ -181,7 +182,7 @@ type RowSpec = {
 	BtnShadowColor: Color3,
 	BtnBorder: Color3,
 	Kind: string,
-	Currency: ("Coins" | "BossHearts")?,
+	Currency: ("Coins" | "BossHearts" | "Gems")?,
 }
 
 local function buildRow(parent: Instance, props: RowSpec): RowRef
@@ -316,6 +317,8 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 
 	if props.Currency == "BossHearts" then
 		addOutlinedIcon(content, BOSS_HEART_ICON, UDim2.fromScale(0.32, 0.90), UDim2.fromScale(0.66, 0.05), 7)
+	elseif props.Currency == "Gems" then
+		addOutlinedIcon(content, PURPLE_GEM_ICON, UDim2.fromScale(0.32, 0.88), UDim2.fromScale(0.66, 0.06), 7)
 	else
 		addSingleCoinBadge(content, UDim2.fromScale(0.30, 0.84), UDim2.fromScale(0.69, 0.08), 7)
 	end
@@ -387,6 +390,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 				BtnShadowColor = Color3.fromRGB(132, 54, 28),
 				BtnBorder = Color3.fromRGB(92, 36, 18),
 				Kind = "GameSpeed",
+				Currency = "Gems",
 			},
 		},
 	},
@@ -583,10 +587,11 @@ function PlotBoardController.Render(profile: any)
 	if not profile then return end
 
 	local coins = profile.Coins or 0
+	local gems = profile.Gems or 0
 	local hearts = profile.BossHearts or 0
 	-- Red Board
 	updateRowUI("BossLevel", profile.BossLevel or 1, hearts, function(n) return "Lv." .. tostring(n) end)
-	updateRowUI("GameSpeed", profile.GameSpeedLevel or 1, coins, function(n) return string.format("%.2gx", 1 + (n - 1) * 0.25) end)
+	updateRowUI("GameSpeed", profile.GameSpeedLevel or 1, gems, function(n) return string.format("%.2gx", 1 + (n - 1) * 0.25) end)
 	-- Green Board
 	updateRowUI("Luck", profile.LuckLevel or 1, coins, function(n) return "x" .. tostring(n) end)
 	updateRowUI("RollSlots", profile.RollSlotsLevel or 1, coins, function(n) return tostring(n) end)
