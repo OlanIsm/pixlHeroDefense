@@ -139,6 +139,23 @@ local function makeGridTile(props: {
 	lbl.Parent = inner
 	textOutline(lbl, 2.4)
 
+	-- Smooth Hover & Click Spring Polish!
+	local sc = Instance.new("UIScale")
+	sc.Scale = 1
+	sc.Parent = btn
+	btn.MouseEnter:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.07 }):Play()
+	end)
+	btn.MouseLeave:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+	end)
+	btn.MouseButton1Down:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
+	end)
+	btn.MouseButton1Up:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.05 }):Play()
+	end)
+
 	return btn
 end
 
@@ -201,6 +218,23 @@ local function makeButton(props: {
 	corner(btn, 10)
 	borderStroke(btn, props.OutlineColor or Color3.fromRGB(18, 22, 34), 3.5)
 	textOutline(btn, 2.2)
+	-- Smooth Hover & Click Spring Polish!
+	local sc = Instance.new("UIScale")
+	sc.Scale = 1
+	sc.Parent = btn
+	btn.MouseEnter:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.07 }):Play()
+	end)
+	btn.MouseLeave:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+	end)
+	btn.MouseButton1Down:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
+	end)
+	btn.MouseButton1Up:Connect(function()
+		TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.05 }):Play()
+	end)
+
 	return btn
 end
 
@@ -214,6 +248,7 @@ local CARD_GRADIENTS: { [string]: { Color3 } } = {
 function UIBuilder.Create(callbacks: {
 	OnAction: (action: string, arg: any?) -> (),
 	OnToggleCamera: () -> (),
+	OnToggleSprint: () -> (),
 	OnSummonQuick: () -> (),
 	OnCloseInspector: () -> (),
 })
@@ -369,6 +404,20 @@ function UIBuilder.Create(callbacks: {
 
 	local gemsRow = makeCleanStatRow(statsStack, "PurpleGemsStat", ICONS.PurpleGem, Color3.fromRGB(214, 138, 255), "300", 1)
 	local winsRow = makeCleanStatRow(statsStack, "WinsStat", ICONS.Trophy, Color3.fromRGB(255, 224, 86), "0 Wins", 2)
+
+	-- Bottom-Right Glossy Sprint Button (Hold Shift or Click to Run fast!)
+	local sprintBtn = makeButton({
+		Name = "SprintBtn",
+		Text = "RUN [Shift]",
+		Size = UDim2.fromOffset(146, 48),
+		Position = UDim2.new(1, -164, 1, -66),
+		Color = Color3.fromRGB(58, 168, 246),
+		OutlineColor = Color3.fromRGB(142, 224, 255),
+		Parent = gui,
+	})
+	sprintBtn.MouseButton1Click:Connect(function()
+		callbacks.OnToggleSprint()
+	end)
 
 	-- ============================================================
 	-- STAGE CONTROLS (Top-Right & Bottom Party/Summon Dock)
@@ -1057,6 +1106,11 @@ function UIBuilder.Create(callbacks: {
 		camBtn.Text = if isTD then "CAM: TD" else "CAM: FREE"
 	end
 
+	function api.SetSprintActive(active: boolean)
+		sprintBtn.Text = if active then "RUNNING! [Shift]" else "RUN [Shift]"
+		sprintBtn.BackgroundColor3 = if active then Color3.fromRGB(76, 214, 98) else Color3.fromRGB(58, 168, 246)
+	end
+
 	function api.ShowInspector(towerData: { PadId: number, UnitId: string, Level: number, TotalSpent: number }?)
 		if not towerData then
 			selectedPadForInspector = nil
@@ -1096,6 +1150,7 @@ function UIBuilder.Create(callbacks: {
 
 		topBar.Visible = inStage
 		lobbyLeft.Visible = not inStage
+		sprintBtn.Visible = not inStage
 		stageRight.Visible = inStage
 		stageBottom.Visible = inStage
 		if not inStage then

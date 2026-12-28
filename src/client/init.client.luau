@@ -13,6 +13,8 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local FxController = require(script:WaitForChild("FxController"))
 local UIBuilder = require(script:WaitForChild("UIBuilder"))
+local SprintController = require(script:WaitForChild("SprintController"))
+local WorldAmbience = require(script:WaitForChild("WorldAmbience"))
 
 local RequestAction = Remotes.Get("RequestAction")
 local StateSync = Remotes.Get("StateSync")
@@ -88,6 +90,9 @@ ui = UIBuilder.Create({
 		if not useTDCamera and camera then
 			camera.CameraType = Enum.CameraType.Custom
 		end
+	end,
+	OnToggleSprint = function()
+		SprintController.Toggle()
 	end,
 	OnSummonQuick = function()
 		if not latestState or not latestState.InStage then return end
@@ -246,5 +251,10 @@ end)
 DamagePopup.OnClientEvent:Connect(function(worldPos, dmg)
 	FxController.SpawnDamagePopup(worldPos, dmg)
 end)
+
+SprintController.Start(function(active)
+	ui.SetSprintActive(active)
+end)
+WorldAmbience.Start()
 
 print(string.format("[%s Client] Ready (v%s)", Constants.GAME_NAME, Constants.VERSION))
