@@ -91,9 +91,6 @@ ui = UIBuilder.Create({
 			camera.CameraType = Enum.CameraType.Custom
 		end
 	end,
-	OnToggleSprint = function()
-		SprintController.Toggle()
-	end,
 	OnSummonQuick = function()
 		if not latestState or not latestState.InStage then return end
 		for padId = 1, 12 do
@@ -252,9 +249,7 @@ DamagePopup.OnClientEvent:Connect(function(worldPos, dmg)
 	FxController.SpawnDamagePopup(worldPos, dmg)
 end)
 
-SprintController.Start(function(active)
-	ui.SetSprintActive(active)
-end)
+SprintController.Start(nil)
 WorldAmbience.Start()
 
 print(string.format("[%s Client] Ready (v%s)", Constants.GAME_NAME, Constants.VERSION))

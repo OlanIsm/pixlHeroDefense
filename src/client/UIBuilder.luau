@@ -18,8 +18,8 @@ local ICONS = {
 	Summon = "rbxassetid://15402896733",     -- Glossy Gem Treasure Chest
 	Store = "rbxassetid://132000942692847",  -- Glossy Shop Basket
 	Areas = "rbxassetid://128940707580259",  -- Glossy Teleport Portal
-	PurpleGem = "rbxthumb://type=Asset&id=14193944584&w=150&h=150",
-	Coins = "rbxassetid://132123388448433",
+	PurpleGem = "rbxassetid://15402880202",  -- Transparent outlined purple gem (SimulatorIconPack)
+	Coins = "rbxassetid://132123388448433",  -- Transparent outlined gold coins (Berry Basic UI)
 	Trophy = "rbxassetid://122400187905753",
 	SmallGem = "rbxassetid://15402880202",
 	GemPile = "rbxassetid://15402885986",
@@ -159,36 +159,52 @@ local function makeGridTile(props: {
 	return btn
 end
 
--- Borderless Clean Currency Indicator Row (Icon + Bold Outlined Number, NO box behind!)
-local function makeCleanStatRow(parent: Instance, name: string, iconImage: string, textColor: Color3, initialText: string, order: number): TextLabel
+-- Borderless Clean Currency Indicator Row (Big Transparent Outlined Icon + Bold Outlined Number!)
+local function makeCleanStatRow(parent: Instance, name: string, iconImage: string, textColor: Color3, initialText: string, order: number, iconSize: number?): TextLabel
+	local sz = iconSize or 48
 	local row = Instance.new("Frame")
 	row.Name = name
 	row.LayoutOrder = order
-	row.Size = UDim2.fromOffset(174, 38)
+	row.Size = UDim2.fromOffset(200, sz + 4)
 	row.BackgroundTransparency = 1
 	row.Parent = parent
 
+	-- Soft dark outline silhouette behind the transparent icon so the gem/coin pops cleanly!
+	for _, off in ipairs({ Vector2.new(-2, 0), Vector2.new(2, 0), Vector2.new(0, -2), Vector2.new(0, 2) }) do
+		local outlineIco = Instance.new("ImageLabel")
+		outlineIco.Size = UDim2.fromOffset(sz, sz)
+		outlineIco.Position = UDim2.new(0, off.X, 0.5, -sz / 2 + off.Y)
+		outlineIco.BackgroundTransparency = 1
+		outlineIco.Image = iconImage
+		outlineIco.ImageColor3 = Color3.fromRGB(16, 16, 24)
+		outlineIco.ScaleType = Enum.ScaleType.Fit
+		outlineIco.ZIndex = 1
+		outlineIco.Parent = row
+	end
+
 	local ico = Instance.new("ImageLabel")
 	ico.Name = "Icon"
-	ico.Size = UDim2.fromOffset(34, 34)
-	ico.Position = UDim2.new(0, 0, 0.5, -17)
+	ico.Size = UDim2.fromOffset(sz, sz)
+	ico.Position = UDim2.new(0, 0, 0.5, -sz / 2)
 	ico.BackgroundTransparency = 1
 	ico.Image = iconImage
 	ico.ScaleType = Enum.ScaleType.Fit
+	ico.ZIndex = 2
 	ico.Parent = row
 
 	local lbl = Instance.new("TextLabel")
 	lbl.Name = "Value"
-	lbl.Size = UDim2.new(1, -42, 1, 0)
-	lbl.Position = UDim2.new(0, 42, 0, 0)
+	lbl.Size = UDim2.new(1, -(sz + 10), 0, 38)
+	lbl.Position = UDim2.new(0, sz + 10, 0.5, -19)
 	lbl.BackgroundTransparency = 1
 	lbl.Font = Enum.Font.FredokaOne
 	lbl.Text = initialText
 	lbl.TextColor3 = textColor
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
 	lbl.TextScaled = true
+	lbl.ZIndex = 2
 	lbl.Parent = row
-	textOutline(lbl, 3)
+	textOutline(lbl, 3.2)
 
 	return lbl
 end
@@ -248,7 +264,6 @@ local CARD_GRADIENTS: { [string]: { Color3 } } = {
 function UIBuilder.Create(callbacks: {
 	OnAction: (action: string, arg: any?) -> (),
 	OnToggleCamera: () -> (),
-	OnToggleSprint: () -> (),
 	OnSummonQuick: () -> (),
 	OnCloseInspector: () -> (),
 })
@@ -318,8 +333,8 @@ function UIBuilder.Create(callbacks: {
 	-- ============================================================
 	local lobbyLeft = Instance.new("Frame")
 	lobbyLeft.Name = "LobbyLeft"
-	lobbyLeft.Size = UDim2.fromOffset(180, 380)
-	lobbyLeft.Position = UDim2.new(0, 16, 0.5, -185)
+	lobbyLeft.Size = UDim2.fromOffset(210, 420)
+	lobbyLeft.Position = UDim2.new(0, 16, 0.5, -210)
 	lobbyLeft.BackgroundTransparency = 1
 	lobbyLeft.Parent = gui
 
@@ -389,35 +404,48 @@ function UIBuilder.Create(callbacks: {
 		Parent = navGrid,
 	})
 
-	-- Borderless Currency Indicators underneath the 2x3 Grid (NO box behind!)
+	-- Borderless Currency Indicators underneath the 2x3 Grid (Generous spacing, bigger outlined icons!)
 	local statsStack = Instance.new("Frame")
 	statsStack.Name = "StatsStack"
-	statsStack.Size = UDim2.fromOffset(180, 90)
-	statsStack.Position = UDim2.new(0, 0, 0, 278)
+	statsStack.Size = UDim2.fromOffset(205, 118)
+	statsStack.Position = UDim2.new(0, 0, 0, 294) -- Generous 28px gap below the 2x3 buttons!
 	statsStack.BackgroundTransparency = 1
 	statsStack.Parent = lobbyLeft
 
 	local statsLayout = Instance.new("UIListLayout")
 	statsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	statsLayout.Padding = UDim.new(0, 4)
+	statsLayout.Padding = UDim.new(0, 8)
 	statsLayout.Parent = statsStack
 
-	local gemsRow = makeCleanStatRow(statsStack, "PurpleGemsStat", ICONS.PurpleGem, Color3.fromRGB(214, 138, 255), "300", 1)
-	local winsRow = makeCleanStatRow(statsStack, "WinsStat", ICONS.Trophy, Color3.fromRGB(255, 224, 86), "0 Wins", 2)
+	local gemsRow = makeCleanStatRow(statsStack, "PurpleGemsStat", ICONS.PurpleGem, Color3.fromRGB(218, 138, 255), "300", 1, 50)
+	local lobbyCoinsRow = makeCleanStatRow(statsStack, "LobbyCoinsStat", ICONS.Coins, Color3.fromRGB(255, 224, 72), "500", 2, 50)
 
-	-- Bottom-Right Glossy Sprint Button (Hold Shift or Click to Run fast!)
-	local sprintBtn = makeButton({
-		Name = "SprintBtn",
-		Text = "RUN [Shift]",
-		Size = UDim2.fromOffset(146, 48),
-		Position = UDim2.new(1, -164, 1, -66),
-		Color = Color3.fromRGB(58, 168, 246),
-		OutlineColor = Color3.fromRGB(142, 224, 255),
-		Parent = gui,
-	})
-	sprintBtn.MouseButton1Click:Connect(function()
-		callbacks.OnToggleSprint()
-	end)
+	-- ============================================================
+	-- LOBBY BOTTOM 6-SLOT PARTY NAVBAR (Shows full equipped Party!)
+	-- ============================================================
+	local lobbyPartyBar = Instance.new("Frame")
+	lobbyPartyBar.Name = "LobbyPartyBar"
+	lobbyPartyBar.Size = UDim2.fromOffset(520, 96)
+	lobbyPartyBar.Position = UDim2.new(0.5, -260, 1, -108)
+	lobbyPartyBar.BackgroundColor3 = Color3.fromRGB(22, 28, 42)
+	lobbyPartyBar.BackgroundTransparency = 0.14
+	lobbyPartyBar.Parent = gui
+	corner(lobbyPartyBar, 16)
+	borderStroke(lobbyPartyBar, Color3.fromRGB(82, 198, 255), 3.5)
+
+	local lobbyPartySlots = Instance.new("Frame")
+	lobbyPartySlots.Name = "Slots"
+	lobbyPartySlots.Size = UDim2.new(1, -20, 1, -14)
+	lobbyPartySlots.Position = UDim2.new(0, 10, 0, 7)
+	lobbyPartySlots.BackgroundTransparency = 1
+	lobbyPartySlots.Parent = lobbyPartyBar
+
+	local lpsLayout = Instance.new("UIListLayout")
+	lpsLayout.FillDirection = Enum.FillDirection.Horizontal
+	lpsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	lpsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	lpsLayout.Padding = UDim.new(0, 8)
+	lpsLayout.Parent = lobbyPartySlots
 
 	-- ============================================================
 	-- STAGE CONTROLS (Top-Right & Bottom Party/Summon Dock)
@@ -443,8 +471,8 @@ function UIBuilder.Create(callbacks: {
 
 	local stageBottom = Instance.new("Frame")
 	stageBottom.Name = "StageBottom"
-	stageBottom.Size = UDim2.fromOffset(640, 108)
-	stageBottom.Position = UDim2.new(0.5, -320, 1, -120)
+	stageBottom.Size = UDim2.fromOffset(724, 108)
+	stageBottom.Position = UDim2.new(0.5, -362, 1, -120)
 	stageBottom.BackgroundColor3 = Color3.fromRGB(26, 32, 46)
 	stageBottom.BackgroundTransparency = 0.08
 	stageBottom.Visible = false
@@ -454,7 +482,7 @@ function UIBuilder.Create(callbacks: {
 
 	local partySlotsFrame = Instance.new("Frame")
 	partySlotsFrame.Name = "PartySlots"
-	partySlotsFrame.Size = UDim2.new(0, 412, 1, -16)
+	partySlotsFrame.Size = UDim2.new(0, 496, 1, -16)
 	partySlotsFrame.Position = UDim2.new(0, 12, 0, 8)
 	partySlotsFrame.BackgroundTransparency = 1
 	partySlotsFrame.Parent = stageBottom
@@ -645,7 +673,7 @@ function UIBuilder.Create(callbacks: {
 	pTitle.Position = UDim2.new(0, 18, 0, 10)
 	pTitle.BackgroundTransparency = 1
 	pTitle.Font = Enum.Font.FredokaOne
-	pTitle.Text = "MY UNITS & PARTY (Max 5)"
+	pTitle.Text = "MY UNITS & PARTY (Max 6)"
 	pTitle.TextColor3 = Color3.fromRGB(146, 224, 255)
 	pTitle.TextXAlignment = Enum.TextXAlignment.Left
 	pTitle.TextScaled = true
@@ -1106,11 +1134,6 @@ function UIBuilder.Create(callbacks: {
 		camBtn.Text = if isTD then "CAM: TD" else "CAM: FREE"
 	end
 
-	function api.SetSprintActive(active: boolean)
-		sprintBtn.Text = if active then "RUNNING! [Shift]" else "RUN [Shift]"
-		sprintBtn.BackgroundColor3 = if active then Color3.fromRGB(76, 214, 98) else Color3.fromRGB(58, 168, 246)
-	end
-
 	function api.ShowInspector(towerData: { PadId: number, UnitId: string, Level: number, TotalSpent: number }?)
 		if not towerData then
 			selectedPadForInspector = nil
@@ -1143,14 +1166,14 @@ function UIBuilder.Create(callbacks: {
 
 		gemsRow.Text = tostring(profile.Gems)
 		stageGemsLbl.Text = tostring(profile.Gems)
-		winsRow.Text = tostring(profile.Wins) .. " Wins"
+		lobbyCoinsRow.Text = tostring(profile.Coins or 0)
 		coinsLbl.Text = tostring(m.Coins)
 		hpLbl.Text = string.format("❤️ %d/%d", m.BaseHP, m.MaxBaseHP)
 		waveLbl.Text = string.format("Wave %d/%d", m.Wave, m.TotalWaves)
 
 		topBar.Visible = inStage
 		lobbyLeft.Visible = not inStage
-		sprintBtn.Visible = not inStage
+		lobbyPartyBar.Visible = not inStage
 		stageRight.Visible = inStage
 		stageBottom.Visible = inStage
 		if not inStage then
@@ -1208,45 +1231,71 @@ function UIBuilder.Create(callbacks: {
 		local partyKey = table.concat(profile.Party, ",")
 		if partyKey ~= lastPartyKey then
 			lastPartyKey = partyKey
-			for _, child in ipairs(partySlotsFrame:GetChildren()) do
-				if child:IsA("GuiObject") then child:Destroy() end
-			end
-			for i = 1, Constants.MAX_PARTY_SIZE do
-				local uid = profile.Party[i]
-				local slot = Instance.new("Frame")
-				slot.Size = UDim2.fromOffset(74, 88)
-				slot.BackgroundColor3 = Color3.fromRGB(38, 46, 66)
-				slot.Parent = partySlotsFrame
-				corner(slot, 10)
+			local function populatePartyBar(container: Frame, isLobbyBar: boolean)
+				for _, child in ipairs(container:GetChildren()) do
+					if child:IsA("GuiObject") then child:Destroy() end
+				end
+				for i = 1, Constants.MAX_PARTY_SIZE do
+					local uid = profile.Party[i]
+					local slot = Instance.new("TextButton")
+					slot.Size = UDim2.fromOffset(76, 82)
+					slot.BackgroundColor3 = Color3.fromRGB(34, 42, 62)
+					slot.Text = ""
+					slot.AutoButtonColor = isLobbyBar
+					slot.Parent = container
+					corner(slot, 10)
 
-				if uid and Units.ById[uid] then
-					local u = Units.ById[uid]
-					borderStroke(slot, Units.RarityColors[u.Rarity], 3)
-					createHeroViewport(slot, uid, UDim2.new(1, -4, 0, 58), UDim2.new(0, 2, 0, 2), false)
+					-- Slot number badge (1..6)
+					local num = Instance.new("TextLabel")
+					num.Size = UDim2.fromOffset(18, 18)
+					num.Position = UDim2.new(0, 3, 0, 2)
+					num.BackgroundTransparency = 1
+					num.Font = Enum.Font.FredokaOne
+					num.Text = tostring(i)
+					num.TextColor3 = Color3.fromRGB(185, 206, 238)
+					num.TextScaled = true
+					num.ZIndex = 4
+					num.Parent = slot
+					textOutline(num, 1.5)
 
-					local nm = Instance.new("TextLabel")
-					nm.Size = UDim2.new(1, -6, 0, 24)
-					nm.Position = UDim2.new(0, 3, 1, -26)
-					nm.BackgroundTransparency = 1
-					nm.Font = Enum.Font.FredokaOne
-					nm.Text = u.Name
-					nm.TextColor3 = Color3.fromRGB(255, 255, 255)
-					nm.TextScaled = true
-					nm.ZIndex = 3
-					nm.Parent = slot
-					textOutline(nm, 2)
-				else
-					borderStroke(slot, Color3.fromRGB(64, 72, 92), 2)
-					local emptyLbl = Instance.new("TextLabel")
-					emptyLbl.Size = UDim2.fromScale(1, 1)
-					emptyLbl.BackgroundTransparency = 1
-					emptyLbl.Font = Enum.Font.FredokaOne
-					emptyLbl.Text = "+"
-					emptyLbl.TextColor3 = Color3.fromRGB(96, 108, 130)
-					emptyLbl.TextScaled = true
-					emptyLbl.Parent = slot
+					if uid and Units.ById[uid] then
+						local u = Units.ById[uid]
+						borderStroke(slot, Units.RarityColors[u.Rarity], 3)
+						createHeroViewport(slot, uid, UDim2.new(1, -4, 0, 56), UDim2.new(0, 2, 0, 2), false)
+
+						local nm = Instance.new("TextLabel")
+						nm.Size = UDim2.new(1, -6, 0, 22)
+						nm.Position = UDim2.new(0, 3, 1, -24)
+						nm.BackgroundTransparency = 1
+						nm.Font = Enum.Font.FredokaOne
+						nm.Text = u.Name
+						nm.TextColor3 = Color3.fromRGB(255, 255, 255)
+						nm.TextScaled = true
+						nm.ZIndex = 3
+						nm.Parent = slot
+						textOutline(nm, 2)
+					else
+						borderStroke(slot, Color3.fromRGB(64, 76, 98), 2)
+						local emptyLbl = Instance.new("TextLabel")
+						emptyLbl.Size = UDim2.fromScale(1, 1)
+						emptyLbl.BackgroundTransparency = 1
+						emptyLbl.Font = Enum.Font.FredokaOne
+						emptyLbl.Text = "+"
+						emptyLbl.TextColor3 = Color3.fromRGB(102, 118, 146)
+						emptyLbl.TextScaled = true
+						emptyLbl.Parent = slot
+					end
+
+					if isLobbyBar then
+						slot.MouseButton1Click:Connect(function()
+							api.OpenParty()
+						end)
+					end
 				end
 			end
+
+			populatePartyBar(lobbyPartySlots, true)
+			populatePartyBar(partySlotsFrame, false)
 		end
 
 		if selectedPadForInspector then

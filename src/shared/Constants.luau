@@ -6,10 +6,11 @@ local Constants = {
 
 	-- Lobby & Gacha Economy
 	STARTING_GEMS = 300,
+	STARTING_LOBBY_COINS = 500,
 	GACHA_SINGLE_COST = 100,
 	GACHA_MULTI_COST = 450,
 	GACHA_MULTI_COUNT = 5,
-	MAX_PARTY_SIZE = 5,
+	MAX_PARTY_SIZE = 6,
 	STARTER_UNITS = { "archer", "knight", "frost_mage" },
 
 	-- Stage TD Economy

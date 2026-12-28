@@ -118,6 +118,7 @@ function StageManager.BuildClientState(player: Player)
 		InStage = match.PlayersInStage[player] == true,
 		Profile = {
 			Gems = profile.Gems,
+			Coins = profile.Coins,
 			Wins = profile.Wins,
 			OwnedUnits = profile.OwnedUnits,
 			Party = profile.Party,
@@ -374,9 +375,11 @@ end
 
 local function awardStageGems(wavesCleared: number, isVictory: boolean)
 	local gems = wavesCleared * Constants.GEMS_PER_WAVE_CLEARED + (if isVictory then Constants.VICTORY_BONUS_GEMS else 0)
+	local lobbyCoins = wavesCleared * 50 + (if isVictory then 250 else 0)
 	for p in pairs(match.PlayersInStage) do
 		local profile = DataManager.Get(p)
 		profile.Gems += gems
+		profile.Coins += lobbyCoins
 		if isVictory then
 			profile.Wins += 1
 		end

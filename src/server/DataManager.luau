@@ -10,6 +10,7 @@ local Units = require(Shared:WaitForChild("Units"))
 
 export type PlayerProfile = {
 	Gems: number,
+	Coins: number,
 	Wins: number,
 	OwnedUnits: { [string]: number },
 	Party: { string },
@@ -37,6 +38,7 @@ local function createDefaultProfile(): PlayerProfile
 	end
 	return {
 		Gems = Constants.STARTING_GEMS,
+		Coins = Constants.STARTING_LOBBY_COINS,
 		Wins = 0,
 		OwnedUnits = owned,
 		Party = party,
@@ -51,6 +53,7 @@ local function sanitizeProfile(raw: any): PlayerProfile
 
 	local profile: PlayerProfile = {
 		Gems = if type(raw.Gems) == "number" then math.max(0, math.floor(raw.Gems)) else def.Gems,
+		Coins = if type(raw.Coins) == "number" then math.max(0, math.floor(raw.Coins)) else def.Coins,
 		Wins = if type(raw.Wins) == "number" then math.max(0, math.floor(raw.Wins)) else 0,
 		OwnedUnits = {},
 		Party = {},
@@ -108,18 +111,18 @@ function DataManager.UpdateLeaderstats(player: Player)
 		gemsVal.Name = "Gems"
 		gemsVal.Parent = ls
 
-		local winsVal = Instance.new("IntValue")
-		winsVal.Name = "Wins"
-		winsVal.Parent = ls
+		local coinsVal = Instance.new("IntValue")
+		coinsVal.Name = "Coins"
+		coinsVal.Parent = ls
 	end
 
 	local gemsObj = ls:FindFirstChild("Gems")
 	if gemsObj and gemsObj:IsA("IntValue") then
 		gemsObj.Value = profile.Gems
 	end
-	local winsObj = ls:FindFirstChild("Wins")
-	if winsObj and winsObj:IsA("IntValue") then
-		winsObj.Value = profile.Wins
+	local coinsObj = ls:FindFirstChild("Coins")
+	if coinsObj and coinsObj:IsA("IntValue") then
+		coinsObj.Value = profile.Coins
 	end
 end
 
