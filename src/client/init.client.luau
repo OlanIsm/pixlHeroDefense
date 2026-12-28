@@ -15,6 +15,7 @@ local FxController = require(script:WaitForChild("FxController"))
 local UIBuilder = require(script:WaitForChild("UIBuilder"))
 local SprintController = require(script:WaitForChild("SprintController"))
 local WorldAmbience = require(script:WaitForChild("WorldAmbience"))
+local SoundController = require(script:WaitForChild("SoundController"))
 
 local RequestAction = Remotes.Get("RequestAction")
 local StateSync = Remotes.Get("StateSync")
@@ -105,6 +106,9 @@ ui = UIBuilder.Create({
 		selectedPadId = nil
 		ui.ShowInspector(nil)
 		FxController.HideRange()
+	end,
+	OnGachaRevealFx = function()
+		WorldAmbience.PlayChestOpenAnimation()
 	end,
 })
 
@@ -242,6 +246,7 @@ ToastMessage.OnClientEvent:Connect(function(text, color)
 end)
 
 ProjectileFx.OnClientEvent:Connect(function(fromPos, toPos, color, splashRadius)
+	SoundController.PlayShoot()
 	FxController.PlayProjectile(fromPos, toPos, color, splashRadius)
 end)
 

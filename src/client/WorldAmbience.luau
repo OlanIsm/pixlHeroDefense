@@ -1,6 +1,7 @@
 --!strict
 
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
 local WorldAmbience = {}
@@ -14,42 +15,122 @@ type BobEntry = {
 	Spin: boolean,
 }
 
+type SpinPartEntry = {
+	Part: BasePart,
+	BaseCF: CFrame,
+	Phase: number,
+}
+
+type PulseEntry = {
+	Part: BasePart,
+	BaseTransp: number,
+	Phase: number,
+}
+
+local lobbyRef: Instance? = nil
+local chestAnimRunning = false
+
+-- Animates the 3D Giant Treasure Chest Lid on Summon Island springing open with a burst of sparkles!
+function WorldAmbience.PlayChestOpenAnimation()
+	if chestAnimRunning or not lobbyRef then return end
+	local gachaShrine = lobbyRef:FindFirstChild("GachaShrine", true)
+	if not gachaShrine then return end
+
+	local lid = gachaShrine:FindFirstChild("AnimatedChestLid")
+	local glowCore = gachaShrine:FindFirstChild("ChestTreasureGlow")
+	local burst = if glowCore then glowCore:FindFirstChild("GachaBurst") else nil
+
+	if burst and burst:IsA("ParticleEmitter") then
+		burst:Emit(50)
+	end
+
+	if lid and lid:IsA("Model") and lid.PrimaryPart then
+		chestAnimRunning = true
+		local basePivot = lid:GetPivot()
+		local hingePos = lid.PrimaryPart.Position
+		-- Animate open by rotating around the hinge over 0.35s, hold, then smoothly close!
+		task.spawn(function()
+			local steps = 14
+			for i = 1, steps do
+				local a = math.sin((i / steps) * (math.pi / 2))
+				local angle = math.rad(-34 * a)
+				local rel = CFrame.new(hingePos) * CFrame.Angles(0, 0, angle) * CFrame.new(-hingePos)
+				if lid.Parent then
+					lid:PivotTo(rel * basePivot)
+				end
+				task.wait(0.022)
+			end
+			if burst and burst:IsA("ParticleEmitter") then
+				burst:Emit(35)
+			end
+			task.wait(1.2)
+			for i = steps, 0, -1 do
+				local a = i / steps
+				local angle = math.rad(-34 * a)
+				local rel = CFrame.new(hingePos) * CFrame.Angles(0, 0, angle) * CFrame.new(-hingePos)
+				if lid.Parent then
+					lid:PivotTo(rel * basePivot)
+				end
+				task.wait(0.025)
+			end
+			if lid.Parent then
+				lid:PivotTo(basePivot)
+			end
+			chestAnimRunning = false
+		end)
+	end
+end
+
 function WorldAmbience.Start()
 	local World = Workspace:WaitForChild("World")
 	local Lobby = World:WaitForChild("LobbyIsland")
+	lobbyRef = Lobby
 
 	local bobItems: { BobEntry } = {}
-	local seen: { [Model]: boolean } = {}
+	local spinParts: { SpinPartEntry } = {}
+	local pulseParts: { PulseEntry } = {}
+	local seen: { [Instance]: boolean } = {}
 
-	local function registerModel(m: Model)
-		if seen[m] then return end
-		if m:GetAttribute("AmbientBob") then
-			seen[m] = true
-			local isStatue = string.find(m.Name, "ShowcaseStatue") ~= nil
+	local function registerDesc(inst: Instance)
+		if seen[inst] then return end
+		if inst:IsA("Model") and inst:GetAttribute("AmbientBob") then
+			seen[inst] = true
+			local isStatue = string.find(inst.Name, "ShowcaseStatue") ~= nil
 			table.insert(bobItems, {
-				Model = m,
-				BasePivot = m:GetPivot(),
+				Model = inst,
+				BasePivot = inst:GetPivot(),
 				Phase = math.random() * math.pi * 2,
 				Speed = if isStatue then 1.8 else 0.9 + math.random() * 0.4,
 				Amp = if isStatue then 0.45 else 1.8 + math.random() * 0.8,
 				Spin = isStatue,
 			})
+		elseif inst:IsA("BasePart") then
+			if inst:GetAttribute("AmbientSpin") then
+				seen[inst] = true
+				table.insert(spinParts, {
+					Part = inst,
+					BaseCF = inst.CFrame,
+					Phase = math.random() * math.pi * 2,
+				})
+			elseif inst:GetAttribute("PulseGlow") then
+				seen[inst] = true
+				table.insert(pulseParts, {
+					Part = inst,
+					BaseTransp = inst.Transparency,
+					Phase = math.random() * math.pi * 2,
+				})
+			end
 		end
 	end
 
 	for _, desc in ipairs(Lobby:GetDescendants()) do
-		if desc:IsA("Model") then
-			registerModel(desc)
-		end
+		registerDesc(desc)
 	end
-
 	Lobby.DescendantAdded:Connect(function(desc)
-		if desc:IsA("Model") then
-			task.defer(registerModel, desc)
-		end
+		task.defer(registerDesc, desc)
 	end)
 
-	-- Gentle warm sky fireflies / golden light motes drifting across the Lobby valley!
+	-- Gentle warm sky fireflies / golden light motes drifting across the Main Lobby valley
 	local moteHost = Instance.new("Part")
 	moteHost.Name = "SkyMotes"
 	moteHost.Anchored = true
@@ -82,6 +163,17 @@ function WorldAmbience.Start()
 				else
 					item.Model:PivotTo(item.BasePivot + Vector3.new(0, dy, 0))
 				end
+			end
+		end
+		for _, sp in ipairs(spinParts) do
+			if sp.Part.Parent then
+				local dy = math.sin(t * 2.0 + sp.Phase) * 0.75
+				sp.Part.CFrame = sp.BaseCF * CFrame.new(0, dy, 0) * CFrame.Angles(0, t * 1.1, 0)
+			end
+		end
+		for _, pl in ipairs(pulseParts) do
+			if pl.Part.Parent then
+				pl.Part.Transparency = math.clamp(pl.BaseTransp + math.sin(t * 2.8 + pl.Phase) * 0.14, 0.02, 0.7)
 			end
 		end
 	end)

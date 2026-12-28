@@ -8,18 +8,19 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Units = require(Shared:WaitForChild("Units"))
 local HeroModels = require(Shared:WaitForChild("HeroModels"))
+local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
 local UIBuilder = {}
 
--- Verified High-Res Marketplace Icons (Berry Basic UI + Simulator Icon Pack + Purple Gem Icon)
+-- Verified High-Res Marketplace Icons (Berry Basic UI + Simulator Icon Pack)
 local ICONS = {
 	Play = "rbxassetid://104915011936755",
 	Units = "rbxassetid://95338657327605",
 	Summon = "rbxassetid://15402896733",     -- Glossy Gem Treasure Chest
 	Store = "rbxassetid://132000942692847",  -- Glossy Shop Basket
 	Areas = "rbxassetid://128940707580259",  -- Glossy Teleport Portal
-	PurpleGem = "rbxassetid://15402880202",  -- Transparent outlined purple gem (SimulatorIconPack)
-	Coins = "rbxassetid://132123388448433",  -- Transparent outlined gold coins (Berry Basic UI)
+	PurpleGem = "rbxassetid://15402880202",  -- Transparent outlined purple gem
+	Coins = "rbxassetid://132123388448433",  -- Transparent outlined gold coins
 	Trophy = "rbxassetid://122400187905753",
 	SmallGem = "rbxassetid://15402880202",
 	GemPile = "rbxassetid://15402885986",
@@ -52,7 +53,20 @@ local function textOutline(label: GuiObject, thickness: number?)
 	s.Parent = label
 end
 
--- Live 3D Stud Minifigure Preview inside a ViewportFrame (for Unit Cards)
+-- Attach a UIScale to any modal frame so we can spring-pop it open & closed smoothly!
+local function ensureModalScale(frame: Frame): UIScale
+	local existing = frame:FindFirstChild("PopupScale")
+	if existing and existing:IsA("UIScale") then
+		return existing
+	end
+	local sc = Instance.new("UIScale")
+	sc.Name = "PopupScale"
+	sc.Scale = 1
+	sc.Parent = frame
+	return sc
+end
+
+-- Live 3D Stud Minifigure Preview inside a ViewportFrame
 local function createHeroViewport(parent: Instance, unitId: string, size: UDim2, pos: UDim2, locked: boolean?)
 	local vp = Instance.new("ViewportFrame")
 	vp.Name = "HeroPreview"
@@ -80,7 +94,7 @@ local function createHeroViewport(parent: Instance, unitId: string, size: UDim2,
 	return vp
 end
 
--- Square Glossy Marketplace Nav Tile with Icon-Colored Outline (2-Col x 3-Row Left Grid!)
+-- Square Glossy Marketplace Nav Tile with Icon-Colored Outline + Spring Hover/Press!
 local function makeGridTile(props: {
 	Name: string,
 	Label: string,
@@ -99,10 +113,8 @@ local function makeGridTile(props: {
 	btn.AutoButtonColor = true
 	btn.Parent = props.Parent
 	corner(btn, 12)
-	-- Bold Colored Outline matching the icon theme!
 	borderStroke(btn, props.OutlineColor, 4)
 
-	-- Inner glossy gradient panel with crisp dark border
 	local inner = Instance.new("Frame")
 	inner.Size = UDim2.new(1, -6, 1, -6)
 	inner.Position = UDim2.new(0, 3, 0, 3)
@@ -116,7 +128,6 @@ local function makeGridTile(props: {
 	grad.Rotation = 90
 	grad.Parent = inner
 
-	-- Row 1 (Top): Marketplace Icon
 	local icon = Instance.new("ImageLabel")
 	icon.Name = "Icon"
 	icon.Size = UDim2.fromOffset(46, 46)
@@ -126,7 +137,6 @@ local function makeGridTile(props: {
 	icon.ScaleType = Enum.ScaleType.Fit
 	icon.Parent = inner
 
-	-- Row 2 (Bottom): Label with thick black outline
 	local lbl = Instance.new("TextLabel")
 	lbl.Name = "Label"
 	lbl.Size = UDim2.new(1, -4, 0, 22)
@@ -139,21 +149,21 @@ local function makeGridTile(props: {
 	lbl.Parent = inner
 	textOutline(lbl, 2.4)
 
-	-- Smooth Hover & Click Spring Polish!
 	local sc = Instance.new("UIScale")
 	sc.Scale = 1
 	sc.Parent = btn
 	btn.MouseEnter:Connect(function()
-		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.07 }):Play()
+		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.08 }):Play()
 	end)
 	btn.MouseLeave:Connect(function()
 		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
 	end)
 	btn.MouseButton1Down:Connect(function()
-		TweenService:Create(sc, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
+		SoundController.PlayClick()
+		TweenService:Create(sc, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.93 }):Play()
 	end)
 	btn.MouseButton1Up:Connect(function()
-		TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.05 }):Play()
+		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.05 }):Play()
 	end)
 
 	return btn
@@ -169,7 +179,6 @@ local function makeCleanStatRow(parent: Instance, name: string, iconImage: strin
 	row.BackgroundTransparency = 1
 	row.Parent = parent
 
-	-- Soft dark outline silhouette behind the transparent icon so the gem/coin pops cleanly!
 	for _, off in ipairs({ Vector2.new(-2, 0), Vector2.new(2, 0), Vector2.new(0, -2), Vector2.new(0, 2) }) do
 		local outlineIco = Instance.new("ImageLabel")
 		outlineIco.Size = UDim2.fromOffset(sz, sz)
@@ -234,21 +243,22 @@ local function makeButton(props: {
 	corner(btn, 10)
 	borderStroke(btn, props.OutlineColor or Color3.fromRGB(18, 22, 34), 3.5)
 	textOutline(btn, 2.2)
-	-- Smooth Hover & Click Spring Polish!
+
 	local sc = Instance.new("UIScale")
 	sc.Scale = 1
 	sc.Parent = btn
 	btn.MouseEnter:Connect(function()
-		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.07 }):Play()
+		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.05 }):Play()
 	end)
 	btn.MouseLeave:Connect(function()
 		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
 	end)
 	btn.MouseButton1Down:Connect(function()
+		SoundController.PlayClick()
 		TweenService:Create(sc, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
 	end)
 	btn.MouseButton1Up:Connect(function()
-		TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.05 }):Play()
+		TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.03 }):Play()
 	end)
 
 	return btn
@@ -266,6 +276,7 @@ function UIBuilder.Create(callbacks: {
 	OnToggleCamera: () -> (),
 	OnSummonQuick: () -> (),
 	OnCloseInspector: () -> (),
+	OnGachaRevealFx: (() -> ())?,
 })
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
@@ -277,14 +288,28 @@ function UIBuilder.Create(callbacks: {
 	gui.Name = "PixelHeroesUI"
 	gui.ResetOnSpawn = false
 	gui.IgnoreGuiInset = false
+	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
+	-- Soft Dark Vignette Backdrop behind open Modals (Edge-to-edge, click outside to close!)
+	local modalBackdrop = Instance.new("TextButton")
+	modalBackdrop.Name = "ModalBackdrop"
+	modalBackdrop.Size = UDim2.new(1, 0, 1, 100)
+	modalBackdrop.Position = UDim2.new(0, 0, 0, -60)
+	modalBackdrop.BackgroundColor3 = Color3.fromRGB(10, 12, 22)
+	modalBackdrop.BackgroundTransparency = 1
+	modalBackdrop.Text = ""
+	modalBackdrop.AutoButtonColor = false
+	modalBackdrop.Visible = false
+	modalBackdrop.ZIndex = 4
+	modalBackdrop.Parent = gui
+
 	-- ============================================================
-	-- STAGE TOP BAR (Borderless crisp icon + outlined stat indicators!)
+	-- STAGE TOP BAR
 	-- ============================================================
 	local topBar = Instance.new("Frame")
 	topBar.Name = "TopBar"
-	topBar.Size = UDim2.new(1, -24, 0, 50)
+	topBar.Size = UDim2.new(1, -24, 0, 54)
 	topBar.Position = UDim2.new(0, 12, 0, 10)
 	topBar.BackgroundTransparency = 1
 	topBar.Visible = false
@@ -298,8 +323,8 @@ function UIBuilder.Create(callbacks: {
 	topLayout.Padding = UDim.new(0, 24)
 	topLayout.Parent = topBar
 
-	local coinsLbl = makeCleanStatRow(topBar, "CoinsStat", ICONS.Coins, Color3.fromRGB(255, 224, 72), "150", 1)
-	local stageGemsLbl = makeCleanStatRow(topBar, "StageGemsStat", ICONS.PurpleGem, Color3.fromRGB(208, 134, 255), "300", 2)
+	local coinsLbl = makeCleanStatRow(topBar, "CoinsStat", ICONS.Coins, Color3.fromRGB(255, 224, 72), "150", 1, 44)
+	local stageGemsLbl = makeCleanStatRow(topBar, "StageGemsStat", ICONS.PurpleGem, Color3.fromRGB(208, 134, 255), "300", 2, 44)
 
 	local hpLbl = Instance.new("TextLabel")
 	hpLbl.Name = "HPStat"
@@ -326,10 +351,7 @@ function UIBuilder.Create(callbacks: {
 	textOutline(waveLbl, 3)
 
 	-- ============================================================
-	-- LOBBY LEFT PANEL: 2-Col x 3-Row Marketplace Icon Grid + Borderless Purple Gems!
-	--   [Play]   [Units]
-	--   [Summon] [Store]
-	--   [Areas]
+	-- LOBBY LEFT PANEL: 2x3 Marketplace Icon Grid + Big Borderless Purple Gems & Coins
 	-- ============================================================
 	local lobbyLeft = Instance.new("Frame")
 	lobbyLeft.Name = "LobbyLeft"
@@ -341,7 +363,6 @@ function UIBuilder.Create(callbacks: {
 	local navGrid = Instance.new("Frame")
 	navGrid.Name = "NavGrid"
 	navGrid.Size = UDim2.fromOffset(172, 266)
-	navGrid.Position = UDim2.new(0, 0, 0, 0)
 	navGrid.BackgroundTransparency = 1
 	navGrid.Parent = lobbyLeft
 
@@ -353,62 +374,16 @@ function UIBuilder.Create(callbacks: {
 	navGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	navGridLayout.Parent = navGrid
 
-	local playNavBtn = makeGridTile({
-		Name = "PlayTile",
-		Label = "Play",
-		IconImage = ICONS.Play,
-		OutlineColor = Color3.fromRGB(92, 245, 118),
-		TopColor = Color3.fromRGB(72, 206, 92),
-		BottomColor = Color3.fromRGB(32, 134, 54),
-		Order = 1,
-		Parent = navGrid,
-	})
-	local unitsNavBtn = makeGridTile({
-		Name = "UnitsTile",
-		Label = "Units",
-		IconImage = ICONS.Units,
-		OutlineColor = Color3.fromRGB(82, 206, 255),
-		TopColor = Color3.fromRGB(68, 174, 248),
-		BottomColor = Color3.fromRGB(30, 96, 198),
-		Order = 2,
-		Parent = navGrid,
-	})
-	local summonNavBtn = makeGridTile({
-		Name = "SummonTile",
-		Label = "Summon",
-		IconImage = ICONS.Summon,
-		OutlineColor = Color3.fromRGB(204, 112, 255),
-		TopColor = Color3.fromRGB(178, 86, 244),
-		BottomColor = Color3.fromRGB(106, 38, 182),
-		Order = 3,
-		Parent = navGrid,
-	})
-	local storeNavBtn = makeGridTile({
-		Name = "StoreTile",
-		Label = "Store",
-		IconImage = ICONS.Store,
-		OutlineColor = Color3.fromRGB(255, 102, 168),
-		TopColor = Color3.fromRGB(246, 84, 148),
-		BottomColor = Color3.fromRGB(176, 36, 94),
-		Order = 4,
-		Parent = navGrid,
-	})
-	local areasNavBtn = makeGridTile({
-		Name = "AreasTile",
-		Label = "Areas",
-		IconImage = ICONS.Areas,
-		OutlineColor = Color3.fromRGB(255, 198, 66),
-		TopColor = Color3.fromRGB(248, 174, 52),
-		BottomColor = Color3.fromRGB(194, 102, 28),
-		Order = 5,
-		Parent = navGrid,
-	})
+	local playNavBtn = makeGridTile({ Name = "PlayTile", Label = "Play", IconImage = ICONS.Play, OutlineColor = Color3.fromRGB(92, 245, 118), TopColor = Color3.fromRGB(72, 206, 92), BottomColor = Color3.fromRGB(32, 134, 54), Order = 1, Parent = navGrid })
+	local unitsNavBtn = makeGridTile({ Name = "UnitsTile", Label = "Units", IconImage = ICONS.Units, OutlineColor = Color3.fromRGB(82, 206, 255), TopColor = Color3.fromRGB(68, 174, 248), BottomColor = Color3.fromRGB(30, 96, 198), Order = 2, Parent = navGrid })
+	local summonNavBtn = makeGridTile({ Name = "SummonTile", Label = "Summon", IconImage = ICONS.Summon, OutlineColor = Color3.fromRGB(204, 112, 255), TopColor = Color3.fromRGB(178, 86, 244), BottomColor = Color3.fromRGB(106, 38, 182), Order = 3, Parent = navGrid })
+	local storeNavBtn = makeGridTile({ Name = "StoreTile", Label = "Store", IconImage = ICONS.Store, OutlineColor = Color3.fromRGB(255, 102, 168), TopColor = Color3.fromRGB(246, 84, 148), BottomColor = Color3.fromRGB(176, 36, 94), Order = 4, Parent = navGrid })
+	local areasNavBtn = makeGridTile({ Name = "AreasTile", Label = "Areas", IconImage = ICONS.Areas, OutlineColor = Color3.fromRGB(255, 198, 66), TopColor = Color3.fromRGB(248, 174, 52), BottomColor = Color3.fromRGB(194, 102, 28), Order = 5, Parent = navGrid })
 
-	-- Borderless Currency Indicators underneath the 2x3 Grid (Generous spacing, bigger outlined icons!)
 	local statsStack = Instance.new("Frame")
 	statsStack.Name = "StatsStack"
 	statsStack.Size = UDim2.fromOffset(205, 118)
-	statsStack.Position = UDim2.new(0, 0, 0, 294) -- Generous 28px gap below the 2x3 buttons!
+	statsStack.Position = UDim2.new(0, 0, 0, 294)
 	statsStack.BackgroundTransparency = 1
 	statsStack.Parent = lobbyLeft
 
@@ -421,7 +396,7 @@ function UIBuilder.Create(callbacks: {
 	local lobbyCoinsRow = makeCleanStatRow(statsStack, "LobbyCoinsStat", ICONS.Coins, Color3.fromRGB(255, 224, 72), "500", 2, 50)
 
 	-- ============================================================
-	-- LOBBY BOTTOM 6-SLOT PARTY NAVBAR (Shows full equipped Party!)
+	-- LOBBY BOTTOM 6-SLOT PARTY NAVBAR
 	-- ============================================================
 	local lobbyPartyBar = Instance.new("Frame")
 	lobbyPartyBar.Name = "LobbyPartyBar"
@@ -448,7 +423,7 @@ function UIBuilder.Create(callbacks: {
 	lpsLayout.Parent = lobbyPartySlots
 
 	-- ============================================================
-	-- STAGE CONTROLS (Top-Right & Bottom Party/Summon Dock)
+	-- STAGE CONTROLS (Top-Right & Bottom 6-Slot Party + Summon Dock)
 	-- ============================================================
 	local stageRight = Instance.new("Frame")
 	stageRight.Name = "StageRight"
@@ -493,18 +468,10 @@ function UIBuilder.Create(callbacks: {
 	psLayout.Padding = UDim.new(0, 8)
 	psLayout.Parent = partySlotsFrame
 
-	local quickSummonBtn = makeButton({
-		Name = "QuickSummonBtn",
-		Text = "SUMMON\n50 Gold",
-		Size = UDim2.new(0, 194, 1, -16),
-		Position = UDim2.new(1, -206, 0, 8),
-		Color = Color3.fromRGB(76, 206, 92),
-		OutlineColor = Color3.fromRGB(148, 255, 162),
-		Parent = stageBottom,
-	})
+	local quickSummonBtn = makeButton({ Name = "QuickSummonBtn", Text = "SUMMON\n50 Gold", Size = UDim2.new(0, 194, 1, -16), Position = UDim2.new(1, -206, 0, 8), Color = Color3.fromRGB(76, 206, 92), OutlineColor = Color3.fromRGB(148, 255, 162), Parent = stageBottom })
 
 	-- ============================================================
-	-- TOWER INSPECTOR POPUP
+	-- TOWER INSPECTOR POPUP (Spring Animated!)
 	-- ============================================================
 	local inspector = Instance.new("Frame")
 	inspector.Name = "TowerInspector"
@@ -512,9 +479,11 @@ function UIBuilder.Create(callbacks: {
 	inspector.Position = UDim2.new(0, 16, 1, -228)
 	inspector.BackgroundColor3 = Color3.fromRGB(26, 32, 48)
 	inspector.Visible = false
+	inspector.ZIndex = 6
 	inspector.Parent = gui
 	corner(inspector, 14)
 	borderStroke(inspector, Color3.fromRGB(255, 206, 68), 3.5)
+	local inspScale = ensureModalScale(inspector)
 
 	local inspTitle = Instance.new("TextLabel")
 	inspTitle.Size = UDim2.new(1, -46, 0, 32)
@@ -553,11 +522,13 @@ function UIBuilder.Create(callbacks: {
 	gachaModal.Name = "GachaModal"
 	gachaModal.Size = UDim2.fromOffset(620, 470)
 	gachaModal.Position = UDim2.new(0.5, -310, 0.5, -235)
-	gachaModal.BackgroundColor3 = Color3.fromRGB(24, 30, 46)
+	gachaModal.BackgroundColor3 = Color3.fromRGB(24, 22, 44)
 	gachaModal.Visible = false
+	gachaModal.ZIndex = 6
 	gachaModal.Parent = gui
 	corner(gachaModal, 18)
 	borderStroke(gachaModal, Color3.fromRGB(204, 112, 255), 4.5)
+	ensureModalScale(gachaModal)
 
 	local gTitle = Instance.new("TextLabel")
 	gTitle.Size = UDim2.new(1, -70, 0, 42)
@@ -627,33 +598,61 @@ function UIBuilder.Create(callbacks: {
 	local gachaResultBox = Instance.new("TextLabel")
 	gachaResultBox.Size = UDim2.new(1, -32, 0, 40)
 	gachaResultBox.Position = UDim2.new(0, 16, 0, 354)
-	gachaResultBox.BackgroundColor3 = Color3.fromRGB(16, 20, 32)
+	gachaResultBox.BackgroundColor3 = Color3.fromRGB(16, 16, 32)
 	gachaResultBox.Font = Enum.Font.FredokaOne
-	gachaResultBox.Text = "Roll the Giant Chest to unlock Classic Stud Heroes!"
+	gachaResultBox.Text = "Open the Giant Amethyst Chest to unlock Classic Stud Heroes!"
 	gachaResultBox.TextColor3 = Color3.fromRGB(255, 232, 118)
 	gachaResultBox.TextWrapped = true
 	gachaResultBox.TextScaled = true
 	gachaResultBox.Parent = gachaModal
 	corner(gachaResultBox, 10)
 
-	local roll1Btn = makeButton({
-		Name = "Roll1Btn",
-		Text = string.format("ROLL 1x (%d Gems)", Constants.GACHA_SINGLE_COST),
-		Size = UDim2.fromOffset(280, 54),
-		Position = UDim2.new(0, 16, 1, -66),
-		Color = Color3.fromRGB(64, 176, 255),
-		OutlineColor = Color3.fromRGB(142, 220, 255),
-		Parent = gachaModal,
-	})
-	local roll5Btn = makeButton({
-		Name = "Roll5Btn",
-		Text = string.format("ROLL 5x (%d Gems)", Constants.GACHA_MULTI_COST),
-		Size = UDim2.fromOffset(280, 54),
-		Position = UDim2.new(1, -296, 1, -66),
-		Color = Color3.fromRGB(186, 86, 248),
-		OutlineColor = Color3.fromRGB(232, 164, 255),
-		Parent = gachaModal,
-	})
+	local roll1Btn = makeButton({ Name = "Roll1Btn", Text = string.format("ROLL 1x (%d Gems)", Constants.GACHA_SINGLE_COST), Size = UDim2.fromOffset(280, 54), Position = UDim2.new(0, 16, 1, -66), Color = Color3.fromRGB(64, 176, 255), OutlineColor = Color3.fromRGB(142, 220, 255), Parent = gachaModal })
+	local roll5Btn = makeButton({ Name = "Roll5Btn", Text = string.format("ROLL 5x (%d Gems)", Constants.GACHA_MULTI_COST), Size = UDim2.fromOffset(280, 54), Position = UDim2.new(1, -296, 1, -66), Color = Color3.fromRGB(186, 86, 248), OutlineColor = Color3.fromRGB(232, 164, 255), Parent = gachaModal })
+
+	-- ============================================================
+	-- EPIC GACHA ROLL REVEAL POP-UP OVERLAY (Animated Card-by-Card Reveal!)
+	-- ============================================================
+	local revealModal = Instance.new("Frame")
+	revealModal.Name = "GachaRevealModal"
+	revealModal.Size = UDim2.fromOffset(660, 340)
+	revealModal.Position = UDim2.new(0.5, -330, 0.5, -170)
+	revealModal.BackgroundColor3 = Color3.fromRGB(20, 18, 40)
+	revealModal.Visible = false
+	revealModal.ZIndex = 12
+	revealModal.Parent = gui
+	corner(revealModal, 20)
+	local revealStroke = Instance.new("UIStroke")
+	revealStroke.Color = Color3.fromRGB(255, 214, 72)
+	revealStroke.Thickness = 5
+	revealStroke.Parent = revealModal
+	ensureModalScale(revealModal)
+
+	local revealTitle = Instance.new("TextLabel")
+	revealTitle.Size = UDim2.new(1, -24, 0, 48)
+	revealTitle.Position = UDim2.new(0, 12, 0, 12)
+	revealTitle.BackgroundTransparency = 1
+	revealTitle.Font = Enum.Font.FredokaOne
+	revealTitle.Text = "HEROES SUMMONED!"
+	revealTitle.TextColor3 = Color3.fromRGB(255, 226, 92)
+	revealTitle.TextScaled = true
+	revealTitle.Parent = revealModal
+	textOutline(revealTitle, 3)
+
+	local revealRow = Instance.new("Frame")
+	revealRow.Size = UDim2.new(1, -28, 0, 190)
+	revealRow.Position = UDim2.new(0, 14, 0, 68)
+	revealRow.BackgroundTransparency = 1
+	revealRow.Parent = revealModal
+
+	local revealLayout = Instance.new("UIListLayout")
+	revealLayout.FillDirection = Enum.FillDirection.Horizontal
+	revealLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	revealLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	revealLayout.Padding = UDim.new(0, 10)
+	revealLayout.Parent = revealRow
+
+	local revealOkBtn = makeButton({ Name = "RevealOkBtn", Text = "AWESOME!", Size = UDim2.fromOffset(220, 50), Position = UDim2.new(0.5, -110, 1, -66), Color = Color3.fromRGB(76, 208, 92), OutlineColor = Color3.fromRGB(154, 255, 166), Parent = revealModal })
 
 	-- ============================================================
 	-- MODAL 2: MY UNITS & PARTY MODAL
@@ -664,9 +663,11 @@ function UIBuilder.Create(callbacks: {
 	partyModal.Position = UDim2.new(0.5, -310, 0.5, -210)
 	partyModal.BackgroundColor3 = Color3.fromRGB(24, 30, 46)
 	partyModal.Visible = false
+	partyModal.ZIndex = 6
 	partyModal.Parent = gui
 	corner(partyModal, 18)
 	borderStroke(partyModal, Color3.fromRGB(82, 206, 255), 4.5)
+	ensureModalScale(partyModal)
 
 	local pTitle = Instance.new("TextLabel")
 	pTitle.Size = UDim2.new(1, -70, 0, 40)
@@ -754,6 +755,7 @@ function UIBuilder.Create(callbacks: {
 		textOutline(statusLbl, 2)
 
 		card.MouseButton1Click:Connect(function()
+			SoundController.PlayClick()
 			callbacks.OnAction("ToggleParty", unit.Id)
 		end)
 
@@ -769,9 +771,11 @@ function UIBuilder.Create(callbacks: {
 	areasModal.Position = UDim2.new(0.5, -240, 0.5, -180)
 	areasModal.BackgroundColor3 = Color3.fromRGB(24, 30, 46)
 	areasModal.Visible = false
+	areasModal.ZIndex = 6
 	areasModal.Parent = gui
 	corner(areasModal, 18)
 	borderStroke(areasModal, Color3.fromRGB(255, 198, 66), 4.5)
+	ensureModalScale(areasModal)
 
 	local aTitle = Instance.new("TextLabel")
 	aTitle.Size = UDim2.new(1, -70, 0, 40)
@@ -799,72 +803,11 @@ function UIBuilder.Create(callbacks: {
 	aLayout.Parent = areasList
 
 	local areaDefs = {
-		{ Id = "MainLobby", Title = "Main Lobby — Waterfall Plaza", Sub = "Center Sky Island & Fountain", Icon = ICONS.Home, Color = Color3.fromRGB(64, 168, 245), Outline = Color3.fromRGB(136, 218, 255) },
-		{ Id = "SummonIsland", Title = "Summon Island — Giant Chest", Sub = "West Floating Island (Hero Gacha)", Icon = ICONS.Summon, Color = Color3.fromRGB(178, 86, 244), Outline = Color3.fromRGB(224, 152, 255) },
-		{ Id = "PlayIsland", Title = "Play Island — Stage Portal", Sub = "East Floating Island (Stage Gate)", Icon = ICONS.Areas, Color = Color3.fromRGB(246, 164, 48), Outline = Color3.fromRGB(255, 216, 112) },
+		{ Id = "MainLobby", Title = "Golden Meadow Sanctuary", Sub = "Main Lobby, World Tree & Waterfall", Icon = ICONS.Home, Color = Color3.fromRGB(64, 168, 245), Outline = Color3.fromRGB(136, 218, 255) },
+		{ Id = "SummonIsland", Title = "Amethyst Crystal Forest", Sub = "West Island — Giant Treasure Chest Gacha", Icon = ICONS.Summon, Color = Color3.fromRGB(178, 86, 244), Outline = Color3.fromRGB(224, 152, 255) },
+		{ Id = "PlayIsland", Title = "Skyward Stone Citadel", Sub = "East Island — Castle Gatehouse Portal", Icon = ICONS.Areas, Color = Color3.fromRGB(246, 164, 48), Outline = Color3.fromRGB(255, 216, 112) },
 		{ Id = "Stage1", Title = "Stage 1 — Emerald Sky Keep", Sub = "Jump directly into Tower Defense!", Icon = ICONS.Play, Color = Color3.fromRGB(72, 204, 88), Outline = Color3.fromRGB(142, 255, 154) },
 	}
-
-	for idx, area in ipairs(areaDefs) do
-		local rowBtn = Instance.new("TextButton")
-		rowBtn.Name = "Area_" .. area.Id
-		rowBtn.LayoutOrder = idx
-		rowBtn.Size = UDim2.new(1, 0, 0, 62)
-		rowBtn.BackgroundColor3 = area.Color
-		rowBtn.Text = ""
-		rowBtn.AutoButtonColor = true
-		rowBtn.Parent = areasList
-		corner(rowBtn, 12)
-		borderStroke(rowBtn, area.Outline, 3)
-
-		local ico = Instance.new("ImageLabel")
-		ico.Size = UDim2.fromOffset(44, 44)
-		ico.Position = UDim2.new(0, 12, 0.5, -22)
-		ico.BackgroundTransparency = 1
-		ico.Image = area.Icon
-		ico.ScaleType = Enum.ScaleType.Fit
-		ico.Parent = rowBtn
-
-		local t1 = Instance.new("TextLabel")
-		t1.Size = UDim2.new(1, -140, 0, 28)
-		t1.Position = UDim2.new(0, 66, 0, 6)
-		t1.BackgroundTransparency = 1
-		t1.Font = Enum.Font.FredokaOne
-		t1.Text = area.Title
-		t1.TextColor3 = Color3.fromRGB(255, 255, 255)
-		t1.TextXAlignment = Enum.TextXAlignment.Left
-		t1.TextScaled = true
-		t1.Parent = rowBtn
-		textOutline(t1, 2)
-
-		local t2 = Instance.new("TextLabel")
-		t2.Size = UDim2.new(1, -140, 0, 20)
-		t2.Position = UDim2.new(0, 66, 0, 35)
-		t2.BackgroundTransparency = 1
-		t2.Font = Enum.Font.GothamBold
-		t2.Text = area.Sub
-		t2.TextColor3 = Color3.fromRGB(242, 248, 255)
-		t2.TextXAlignment = Enum.TextXAlignment.Left
-		t2.TextScaled = true
-		t2.Parent = rowBtn
-
-		local tpBadge = Instance.new("TextLabel")
-		tpBadge.Size = UDim2.fromOffset(64, 34)
-		tpBadge.Position = UDim2.new(1, -76, 0.5, -17)
-		tpBadge.BackgroundColor3 = Color3.fromRGB(20, 26, 40)
-		tpBadge.Font = Enum.Font.FredokaOne
-		tpBadge.Text = "GO"
-		tpBadge.TextColor3 = Color3.fromRGB(255, 255, 255)
-		tpBadge.TextScaled = true
-		tpBadge.Parent = rowBtn
-		corner(tpBadge, 8)
-		textOutline(tpBadge, 2)
-
-		rowBtn.MouseButton1Click:Connect(function()
-			areasModal.Visible = false
-			callbacks.OnAction("TeleportArea", area.Id)
-		end)
-	end
 
 	-- ============================================================
 	-- MODAL 4: STORE POPUP (DUMMY ROBUX GEM & PACK TOP-UP SHOP)
@@ -875,9 +818,11 @@ function UIBuilder.Create(callbacks: {
 	storeModal.Position = UDim2.new(0.5, -310, 0.5, -220)
 	storeModal.BackgroundColor3 = Color3.fromRGB(24, 30, 46)
 	storeModal.Visible = false
+	storeModal.ZIndex = 6
 	storeModal.Parent = gui
 	corner(storeModal, 18)
 	borderStroke(storeModal, Color3.fromRGB(255, 102, 168), 4.5)
+	ensureModalScale(storeModal)
 
 	local sTitle = Instance.new("TextLabel")
 	sTitle.Size = UDim2.new(1, -70, 0, 40)
@@ -956,15 +901,7 @@ function UIBuilder.Create(callbacks: {
 		nm.Parent = card
 		textOutline(nm, 2.2)
 
-		local buyBtn = makeButton({
-			Name = "BuyBtn",
-			Text = item.Price,
-			Size = UDim2.new(1, -20, 0, 38),
-			Position = UDim2.new(0, 10, 1, -46),
-			Color = Color3.fromRGB(64, 206, 92),
-			OutlineColor = Color3.fromRGB(16, 22, 32),
-			Parent = card,
-		})
+		local buyBtn = makeButton({ Name = "BuyBtn", Text = item.Price, Size = UDim2.new(1, -20, 0, 38), Position = UDim2.new(0, 10, 1, -46), Color = Color3.fromRGB(64, 206, 92), OutlineColor = Color3.fromRGB(16, 22, 32), Parent = card })
 		buyBtn.MouseButton1Click:Connect(function()
 			if showToastRef then
 				showToastRef(string.format("[Demo Store] %s (%s) — Ready for Robux DevProduct!", item.Name, item.Price), Color3.fromRGB(255, 212, 92))
@@ -981,9 +918,11 @@ function UIBuilder.Create(callbacks: {
 	resultModal.Position = UDim2.new(0.5, -210, 0.5, -115)
 	resultModal.BackgroundColor3 = Color3.fromRGB(24, 30, 46)
 	resultModal.Visible = false
+	resultModal.ZIndex = 10
 	resultModal.Parent = gui
 	corner(resultModal, 18)
 	borderStroke(resultModal, Color3.fromRGB(255, 212, 64), 4)
+	ensureModalScale(resultModal)
 
 	local resultTitle = Instance.new("TextLabel")
 	resultTitle.Size = UDim2.new(1, -24, 0, 58)
@@ -1020,48 +959,191 @@ function UIBuilder.Create(callbacks: {
 	toastLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	toastLbl.TextScaled = true
 	toastLbl.Visible = false
+	toastLbl.ZIndex = 20
 	toastLbl.Parent = gui
 	corner(toastLbl, 10)
 	borderStroke(toastLbl, Color3.fromRGB(255, 255, 255), 2.5)
 	textOutline(toastLbl, 2)
 
-	-- Modal mutual-exclusion helper
-	local function closeAllLobbyModals()
-		gachaModal.Visible = false
-		partyModal.Visible = false
-		areasModal.Visible = false
-		storeModal.Visible = false
+	-- ============================================================
+	-- SPRING POP-UP MODAL ANIMATOR!
+	-- ============================================================
+	local lobbyModals = { gachaModal, partyModal, areasModal, storeModal }
+	local currentModal: Frame? = nil
+
+	local function updateBackdrop(show: boolean)
+		if show then
+			modalBackdrop.Visible = true
+			TweenService:Create(modalBackdrop, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				BackgroundTransparency = 0.48,
+			}):Play()
+		else
+			local tw = TweenService:Create(modalBackdrop, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				BackgroundTransparency = 1,
+			})
+			tw:Play()
+			tw.Completed:Connect(function()
+				if currentModal == nil and not revealModal.Visible then
+					modalBackdrop.Visible = false
+				end
+			end)
+		end
 	end
 
+	local function closeModalInstant(m: Frame)
+		m.Visible = false
+		ensureModalScale(m).Scale = 1
+	end
+
+	local function closeModalAnimated(m: Frame)
+		if not m.Visible then return end
+		local sc = ensureModalScale(m)
+		local tw = TweenService:Create(sc, TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.84 })
+		tw:Play()
+		tw.Completed:Connect(function()
+			if currentModal ~= m then
+				m.Visible = false
+				sc.Scale = 1
+			end
+		end)
+	end
+
+	local function closeAllLobbyModals(forceCloseReveal: boolean?)
+		local prev = currentModal
+		currentModal = nil
+		for _, m in ipairs(lobbyModals) do
+			if m == prev then
+				closeModalAnimated(m)
+			else
+				closeModalInstant(m)
+			end
+		end
+		if forceCloseReveal then
+			revealModal.Visible = false
+			ensureModalScale(revealModal).Scale = 1
+		end
+		if not revealModal.Visible then
+			updateBackdrop(false)
+		end
+	end
+
+	local function openModalAnimated(m: Frame)
+		if currentModal == m and m.Visible then return end
+		for _, other in ipairs(lobbyModals) do
+			if other ~= m then closeModalInstant(other) end
+		end
+		currentModal = m
+		local sc = ensureModalScale(m)
+		sc.Scale = 0.74
+		m.Visible = true
+		SoundController.PlayModalOpen()
+		updateBackdrop(true)
+		TweenService:Create(sc, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+	end
+
+	-- Wire Area rows now that closeAllLobbyModals exists!
+	for idx, area in ipairs(areaDefs) do
+		local rowBtn = Instance.new("TextButton")
+		rowBtn.Name = "Area_" .. area.Id
+		rowBtn.LayoutOrder = idx
+		rowBtn.Size = UDim2.new(1, 0, 0, 62)
+		rowBtn.BackgroundColor3 = area.Color
+		rowBtn.Text = ""
+		rowBtn.AutoButtonColor = true
+		rowBtn.Parent = areasList
+		corner(rowBtn, 12)
+		borderStroke(rowBtn, area.Outline, 3)
+
+		local ico = Instance.new("ImageLabel")
+		ico.Size = UDim2.fromOffset(44, 44)
+		ico.Position = UDim2.new(0, 12, 0.5, -22)
+		ico.BackgroundTransparency = 1
+		ico.Image = area.Icon
+		ico.ScaleType = Enum.ScaleType.Fit
+		ico.Parent = rowBtn
+
+		local t1 = Instance.new("TextLabel")
+		t1.Size = UDim2.new(1, -140, 0, 28)
+		t1.Position = UDim2.new(0, 66, 0, 6)
+		t1.BackgroundTransparency = 1
+		t1.Font = Enum.Font.FredokaOne
+		t1.Text = area.Title
+		t1.TextColor3 = Color3.fromRGB(255, 255, 255)
+		t1.TextXAlignment = Enum.TextXAlignment.Left
+		t1.TextScaled = true
+		t1.Parent = rowBtn
+		textOutline(t1, 2)
+
+		local t2 = Instance.new("TextLabel")
+		t2.Size = UDim2.new(1, -140, 0, 20)
+		t2.Position = UDim2.new(0, 66, 0, 35)
+		t2.BackgroundTransparency = 1
+		t2.Font = Enum.Font.GothamBold
+		t2.Text = area.Sub
+		t2.TextColor3 = Color3.fromRGB(242, 248, 255)
+		t2.TextXAlignment = Enum.TextXAlignment.Left
+		t2.TextScaled = true
+		t2.Parent = rowBtn
+
+		local tpBadge = Instance.new("TextLabel")
+		tpBadge.Size = UDim2.fromOffset(64, 34)
+		tpBadge.Position = UDim2.new(1, -76, 0.5, -17)
+		tpBadge.BackgroundColor3 = Color3.fromRGB(20, 26, 40)
+		tpBadge.Font = Enum.Font.FredokaOne
+		tpBadge.Text = "GO"
+		tpBadge.TextColor3 = Color3.fromRGB(255, 255, 255)
+		tpBadge.TextScaled = true
+		tpBadge.Parent = rowBtn
+		corner(tpBadge, 8)
+		textOutline(tpBadge, 2)
+
+		rowBtn.MouseButton1Click:Connect(function()
+			SoundController.PlayClick()
+			closeAllLobbyModals()
+			callbacks.OnAction("TeleportArea", area.Id)
+		end)
+	end
+
+	-- Nav & Modal Wiring
+	modalBackdrop.MouseButton1Click:Connect(function()
+		if not revealModal.Visible then
+			closeAllLobbyModals()
+		end
+	end)
 	playNavBtn.MouseButton1Click:Connect(function()
 		closeAllLobbyModals()
 		callbacks.OnAction("EnterStage")
 	end)
 	unitsNavBtn.MouseButton1Click:Connect(function()
-		local wasOpen = partyModal.Visible
-		closeAllLobbyModals()
-		partyModal.Visible = not wasOpen
+		if currentModal == partyModal then closeAllLobbyModals() else openModalAnimated(partyModal) end
 	end)
 	summonNavBtn.MouseButton1Click:Connect(function()
-		local wasOpen = gachaModal.Visible
-		closeAllLobbyModals()
-		gachaModal.Visible = not wasOpen
+		if currentModal == gachaModal then closeAllLobbyModals() else openModalAnimated(gachaModal) end
 	end)
 	storeNavBtn.MouseButton1Click:Connect(function()
-		local wasOpen = storeModal.Visible
-		closeAllLobbyModals()
-		storeModal.Visible = not wasOpen
+		if currentModal == storeModal then closeAllLobbyModals() else openModalAnimated(storeModal) end
 	end)
 	areasNavBtn.MouseButton1Click:Connect(function()
-		local wasOpen = areasModal.Visible
-		closeAllLobbyModals()
-		areasModal.Visible = not wasOpen
+		if currentModal == areasModal then closeAllLobbyModals() else openModalAnimated(areasModal) end
 	end)
 
-	gClose.MouseButton1Click:Connect(function() gachaModal.Visible = false end)
-	pClose.MouseButton1Click:Connect(function() partyModal.Visible = false end)
-	aClose.MouseButton1Click:Connect(function() areasModal.Visible = false end)
-	sClose.MouseButton1Click:Connect(function() storeModal.Visible = false end)
+	gClose.MouseButton1Click:Connect(closeAllLobbyModals)
+	pClose.MouseButton1Click:Connect(closeAllLobbyModals)
+	aClose.MouseButton1Click:Connect(closeAllLobbyModals)
+	sClose.MouseButton1Click:Connect(closeAllLobbyModals)
+
+	revealOkBtn.MouseButton1Click:Connect(function()
+		local sc = ensureModalScale(revealModal)
+		local tw = TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.82 })
+		tw:Play()
+		tw.Completed:Connect(function()
+			revealModal.Visible = false
+			sc.Scale = 1
+			if currentModal == nil then
+				updateBackdrop(false)
+			end
+		end)
+	end)
 
 	roll1Btn.MouseButton1Click:Connect(function() callbacks.OnAction("RollGacha", 1) end)
 	roll5Btn.MouseButton1Click:Connect(function() callbacks.OnAction("RollGacha", Constants.GACHA_MULTI_COUNT) end)
@@ -1077,7 +1159,10 @@ function UIBuilder.Create(callbacks: {
 
 	local selectedPadForInspector: number? = nil
 	upgradeBtn.MouseButton1Click:Connect(function()
-		if selectedPadForInspector then callbacks.OnAction("UpgradeTower", selectedPadForInspector) end
+		if selectedPadForInspector then
+			SoundController.PlayUpgrade()
+			callbacks.OnAction("UpgradeTower", selectedPadForInspector)
+		end
 	end)
 	sellBtn.MouseButton1Click:Connect(function()
 		if selectedPadForInspector then
@@ -1095,8 +1180,8 @@ function UIBuilder.Create(callbacks: {
 		toastLbl.Text = text
 		toastLbl.TextColor3 = color or Color3.fromRGB(255, 255, 255)
 		toastLbl.Visible = true
-		toastLbl.Position = UDim2.new(0.5, -260, 0, 60)
-		TweenService:Create(toastLbl, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		toastLbl.Position = UDim2.new(0.5, -260, 0, 56)
+		TweenService:Create(toastLbl, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			Position = UDim2.new(0.5, -260, 0, 70),
 		}):Play()
 		task.delay(2.8, function()
@@ -1106,28 +1191,127 @@ function UIBuilder.Create(callbacks: {
 	showToastRef = api.ShowToast
 
 	function api.OpenGacha()
-		closeAllLobbyModals()
-		gachaModal.Visible = true
+		openModalAnimated(gachaModal)
 	end
 
 	function api.CloseGacha()
-		gachaModal.Visible = false
+		if currentModal == gachaModal then
+			closeAllLobbyModals()
+		end
 	end
 
 	function api.OpenParty()
-		closeAllLobbyModals()
-		partyModal.Visible = true
+		openModalAnimated(partyModal)
 	end
 
+	-- EPIC ANIMATED CARD-BY-CARD GACHA REVEAL POP-UP!
 	function api.ShowGachaResults(results: { { UnitId: string, IsNew: boolean } })
+		if callbacks.OnGachaRevealFx then
+			callbacks.OnGachaRevealFx()
+		end
+
 		local names = {}
+		local bestRank = 1
+		local rankMap = { Common = 1, Rare = 2, Epic = 3, Legendary = 4 }
+		local bestRarity = "Common"
 		for _, r in ipairs(results) do
 			local u = Units.ById[r.UnitId]
 			if u then
 				table.insert(names, string.format("%s%s", u.Name, if r.IsNew then " [NEW!]" else ""))
+				if (rankMap[u.Rarity] or 1) > bestRank then
+					bestRank = rankMap[u.Rarity] or 1
+					bestRarity = u.Rarity
+				end
 			end
 		end
 		gachaResultBox.Text = "Pulled: " .. table.concat(names, "  •  ")
+
+		-- Clear old reveal cards
+		for _, child in ipairs(revealRow:GetChildren()) do
+			if child:IsA("GuiObject") then child:Destroy() end
+		end
+
+		revealStroke.Color = Units.RarityColors[bestRarity] or Color3.fromRGB(255, 214, 72)
+		revealTitle.Text = if #results > 1 then "5x SUMMON REVEAL!" else "HERO SUMMONED!"
+		revealTitle.TextColor3 = Units.RarityColors[bestRarity] or Color3.fromRGB(255, 226, 92)
+
+		local rsc = ensureModalScale(revealModal)
+		rsc.Scale = 0.72
+		revealModal.Visible = true
+		updateBackdrop(true)
+		TweenService:Create(rsc, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+
+		local cardW = if #results > 1 then 116 else 188
+		local cardH = if #results > 1 then 166 else 184
+
+		task.spawn(function()
+			for _, r in ipairs(results) do
+				local u = Units.ById[r.UnitId]
+				if u then
+					local card = Instance.new("Frame")
+					card.Size = UDim2.fromOffset(cardW, cardH)
+					card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+					card.Parent = revealRow
+					corner(card, 14)
+					borderStroke(card, Units.RarityColors[u.Rarity], 4)
+
+					local cg = Instance.new("UIGradient")
+					local cols = CARD_GRADIENTS[u.Rarity] or CARD_GRADIENTS.Common
+					cg.Color = ColorSequence.new(cols[1], cols[2])
+					cg.Rotation = 90
+					cg.Parent = card
+
+					local nm = Instance.new("TextLabel")
+					nm.Size = UDim2.new(1, -6, 0, 24)
+					nm.Position = UDim2.new(0, 3, 0, 4)
+					nm.BackgroundTransparency = 1
+					nm.Font = Enum.Font.FredokaOne
+					nm.Text = u.Name
+					nm.TextColor3 = Color3.fromRGB(255, 255, 255)
+					nm.TextScaled = true
+					nm.ZIndex = 3
+					nm.Parent = card
+					textOutline(nm, 2)
+
+					createHeroViewport(card, u.Id, UDim2.new(1, -8, 0, cardH - 64), UDim2.new(0, 4, 0, 26), false)
+
+					local rl = Instance.new("TextLabel")
+					rl.Size = UDim2.new(1, -6, 0, 24)
+					rl.Position = UDim2.new(0, 3, 1, -28)
+					rl.BackgroundTransparency = 1
+					rl.Font = Enum.Font.FredokaOne
+					rl.Text = u.Rarity
+					rl.TextColor3 = Color3.fromRGB(255, 244, 186)
+					rl.TextScaled = true
+					rl.ZIndex = 3
+					rl.Parent = card
+					textOutline(rl, 2)
+
+					if r.IsNew then
+						local badge = Instance.new("TextLabel")
+						badge.Size = UDim2.fromOffset(56, 22)
+						badge.Position = UDim2.new(1, -58, 0, -8)
+						badge.BackgroundColor3 = Color3.fromRGB(255, 206, 48)
+						badge.Font = Enum.Font.FredokaOne
+						badge.Text = "NEW!"
+						badge.TextColor3 = Color3.fromRGB(255, 255, 255)
+						badge.TextScaled = true
+						badge.ZIndex = 5
+						badge.Parent = card
+						corner(badge, 6)
+						borderStroke(badge, Color3.fromRGB(24, 24, 34), 2)
+						textOutline(badge, 1.8)
+					end
+
+					local csc = Instance.new("UIScale")
+					csc.Scale = 0.25
+					csc.Parent = card
+					SoundController.PlayGachaReveal(u.Rarity)
+					TweenService:Create(csc, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+					task.wait(0.16)
+				end
+			end
+		end)
 	end
 
 	function api.SetCameraModeLabel(isTD: boolean)
@@ -1140,6 +1324,7 @@ function UIBuilder.Create(callbacks: {
 			inspector.Visible = false
 			return
 		end
+		local wasHidden = not inspector.Visible or selectedPadForInspector ~= towerData.PadId
 		selectedPadForInspector = towerData.PadId
 		local def = Units.ById[towerData.UnitId]
 		local stats = Units.GetStatsAtLevel(towerData.UnitId, towerData.Level)
@@ -1155,9 +1340,14 @@ function UIBuilder.Create(callbacks: {
 		local refund = math.floor(towerData.TotalSpent * Constants.SELL_REFUND_RATIO)
 		sellBtn.Text = string.format("SELL (+%d Gold)", refund)
 		inspector.Visible = true
+		if wasHidden then
+			inspScale.Scale = 0.8
+			TweenService:Create(inspScale, TweenInfo.new(0.2, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		end
 	end
 
 	local lastPartyKey = ""
+	local lastMatchResult = "None"
 
 	function api.RenderState(state: any)
 		local profile = state.Profile
@@ -1180,7 +1370,7 @@ function UIBuilder.Create(callbacks: {
 			inspector.Visible = false
 			resultModal.Visible = false
 		else
-			closeAllLobbyModals()
+			closeAllLobbyModals(true)
 		end
 
 		startWaveBtn.Text = if m.WaveInProgress then "FIGHTING..." else "START WAVE"
@@ -1192,11 +1382,16 @@ function UIBuilder.Create(callbacks: {
 		quickSummonBtn.BackgroundColor3 = if m.Coins >= m.SummonCost then Color3.fromRGB(76, 206, 92) else Color3.fromRGB(130, 96, 96)
 
 		if inStage and m.MatchResult ~= "None" then
-			resultModal.Visible = true
+			if lastMatchResult == "None" then
+				local rsc = ensureModalScale(resultModal)
+				rsc.Scale = 0.72
+				resultModal.Visible = true
+				TweenService:Create(rsc, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+			end
 			if m.MatchResult == "Victory" then
 				resultTitle.Text = "VICTORY!"
 				resultTitle.TextColor3 = Color3.fromRGB(255, 220, 72)
-				resultSub.Text = "Emerald Sky Keep Saved! Purple Gems awarded!"
+				resultSub.Text = "Emerald Sky Keep Saved! Purple Gems & Coins awarded!"
 			else
 				resultTitle.Text = "DEFEAT"
 				resultTitle.TextColor3 = Color3.fromRGB(255, 96, 102)
@@ -1205,6 +1400,7 @@ function UIBuilder.Create(callbacks: {
 		else
 			resultModal.Visible = false
 		end
+		lastMatchResult = m.MatchResult
 
 		for _, unit in ipairs(Units.List) do
 			local ref = unitCardRefs[unit.Id]
@@ -1245,7 +1441,6 @@ function UIBuilder.Create(callbacks: {
 					slot.Parent = container
 					corner(slot, 10)
 
-					-- Slot number badge (1..6)
 					local num = Instance.new("TextLabel")
 					num.Size = UDim2.fromOffset(18, 18)
 					num.Position = UDim2.new(0, 3, 0, 2)
@@ -1288,6 +1483,7 @@ function UIBuilder.Create(callbacks: {
 
 					if isLobbyBar then
 						slot.MouseButton1Click:Connect(function()
+							SoundController.PlayClick()
 							api.OpenParty()
 						end)
 					end
