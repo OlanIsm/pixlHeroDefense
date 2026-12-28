@@ -2,6 +2,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -213,7 +214,18 @@ local function makeGridTile(props: {
 	return btn
 end
 
-local function makeCleanStatRow(parent: Instance, name: string, iconImage: string, textColor: Color3, initialText: string, order: number, iconSize: number?): TextLabel
+type CurrencyTracker = {
+	Label: TextLabel,
+	RowScale: UIScale,
+	IconScale: UIScale,
+	BaseColor: Color3,
+	Displayed: number,
+	Target: number,
+	AnimToken: number,
+	Initialized: boolean,
+}
+
+local function makeCleanStatRow(parent: Instance, name: string, iconImage: string, textColor: Color3, initialText: string, order: number, iconSize: number?): CurrencyTracker
 	local sz = iconSize or 62
 	local row = Instance.new("Frame")
 	row.Name = name
@@ -222,27 +234,42 @@ local function makeCleanStatRow(parent: Instance, name: string, iconImage: strin
 	row.BackgroundTransparency = 1
 	row.Parent = parent
 
+	local rowScale = Instance.new("UIScale")
+	rowScale.Scale = 1
+	rowScale.Parent = row
+
+	local iconWrap = Instance.new("Frame")
+	iconWrap.Name = "IconWrap"
+	iconWrap.AnchorPoint = Vector2.new(0.5, 0.5)
+	iconWrap.Size = UDim2.fromOffset(sz, sz)
+	iconWrap.Position = UDim2.new(0, sz * 0.5, 0.5, 0)
+	iconWrap.BackgroundTransparency = 1
+	iconWrap.Parent = row
+
+	local iconScale = Instance.new("UIScale")
+	iconScale.Scale = 1
+	iconScale.Parent = iconWrap
+
 	for _, off in ipairs({ Vector2.new(-2.5, 0), Vector2.new(2.5, 0), Vector2.new(0, -2.5), Vector2.new(0, 2.5) }) do
 		local outlineIco = Instance.new("ImageLabel")
-		outlineIco.Size = UDim2.fromOffset(sz, sz)
-		outlineIco.Position = UDim2.new(0, off.X, 0.5, -sz / 2 + off.Y)
+		outlineIco.Size = UDim2.fromScale(1, 1)
+		outlineIco.Position = UDim2.fromOffset(off.X, off.Y)
 		outlineIco.BackgroundTransparency = 1
 		outlineIco.Image = iconImage
 		outlineIco.ImageColor3 = Color3.fromRGB(16, 16, 24)
 		outlineIco.ScaleType = Enum.ScaleType.Fit
 		outlineIco.ZIndex = 1
-		outlineIco.Parent = row
+		outlineIco.Parent = iconWrap
 	end
 
 	local ico = Instance.new("ImageLabel")
 	ico.Name = "Icon"
-	ico.Size = UDim2.fromOffset(sz, sz)
-	ico.Position = UDim2.new(0, 0, 0.5, -sz / 2)
+	ico.Size = UDim2.fromScale(1, 1)
 	ico.BackgroundTransparency = 1
 	ico.Image = iconImage
 	ico.ScaleType = Enum.ScaleType.Fit
 	ico.ZIndex = 2
-	ico.Parent = row
+	ico.Parent = iconWrap
 
 	local lbl = Instance.new("TextLabel")
 	lbl.Name = "Value"
@@ -258,7 +285,81 @@ local function makeCleanStatRow(parent: Instance, name: string, iconImage: strin
 	lbl.Parent = row
 	textOutline(lbl, 3.8)
 
-	return lbl
+	return {
+		Label = lbl,
+		RowScale = rowScale,
+		IconScale = iconScale,
+		BaseColor = textColor,
+		Displayed = 0,
+		Target = 0,
+		AnimToken = 0,
+		Initialized = false,
+	}
+end
+
+-- Juicy Fast Count-Up + Elastic "BOING!" Pop-Out animation whenever a currency increases!
+local function updateCurrencyTracker(tr: CurrencyTracker, newValue: number, delaySec: number?)
+	if not tr.Initialized then
+		tr.Initialized = true
+		tr.Displayed = newValue
+		tr.Target = newValue
+		tr.Label.Text = Constants.FormatNumber(newValue)
+		return
+	end
+
+	if newValue == tr.Target then return end
+	local gained = newValue > tr.Target
+	local startVal = tr.Displayed
+	tr.Target = newValue
+	tr.AnimToken += 1
+	local myToken = tr.AnimToken
+
+	if not gained then
+		-- Instant clean deduct (tiny subtle dip)
+		tr.Displayed = newValue
+		tr.Label.Text = Constants.FormatNumber(newValue)
+		TweenService:Create(tr.RowScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
+		task.delay(0.08, function()
+			if tr.AnimToken == myToken then
+				TweenService:Create(tr.RowScale, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+			end
+		end)
+		return
+	end
+
+	-- Gained currency! Wait briefly if synced with flying 3D coins, then fast count-up + elastic BOING!
+	task.spawn(function()
+		if delaySec and delaySec > 0 then
+			task.wait(delaySec)
+		end
+		if tr.AnimToken ~= myToken then return end
+
+		-- Juicy BOING pop-out on both the row and the currency icon!
+		tr.Label.TextColor3 = Color3.fromRGB(255, 255, 255)
+		TweenService:Create(tr.RowScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.24 }):Play()
+		TweenService:Create(tr.IconScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.32 }):Play()
+
+		local dur = 0.42
+		local t0 = os.clock()
+		while tr.AnimToken == myToken do
+			local a = math.clamp((os.clock() - t0) / dur, 0, 1)
+			local eased = 1 - (1 - a) * (1 - a) * (1 - a)
+			local cur = math.floor(startVal + (newValue - startVal) * eased + 0.5)
+			tr.Displayed = cur
+			tr.Label.Text = Constants.FormatNumber(cur)
+			if a >= 1 then break end
+			RunService.RenderStepped:Wait()
+		end
+
+		if tr.AnimToken == myToken then
+			tr.Displayed = newValue
+			tr.Label.Text = Constants.FormatNumber(newValue)
+			-- Elastic spring settle back to 1.0 + warm color restore!
+			TweenService:Create(tr.RowScale, TweenInfo.new(0.32, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+			TweenService:Create(tr.IconScale, TweenInfo.new(0.32, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+			TweenService:Create(tr.Label, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextColor3 = tr.BaseColor }):Play()
+		end
+	end)
 end
 
 local function makeButton(props: {
@@ -1311,9 +1412,10 @@ function UIBuilder.Create(callbacks: {
 		local profile = state.Profile
 		if not profile then return end
 
-		bossHeartsRow.Text = Constants.FormatNumber(profile.BossHearts or 0)
-		gemsRow.Text = Constants.FormatNumber(profile.Gems or 0)
-		lobbyCoinsRow.Text = Constants.FormatNumber(profile.Coins or 0)
+		updateCurrencyTracker(bossHeartsRow, profile.BossHearts or 0, 0.35)
+		updateCurrencyTracker(gemsRow, profile.Gems or 0, 0.35)
+		-- Sync Coins count-up + BOING right as the flying 3D coins swoop into the player's body!
+		updateCurrencyTracker(lobbyCoinsRow, profile.Coins or 0, 0.42)
 
 		local ownedMap = profile.OwnedUnits or {}
 		local levelsMap = profile.UnitLevels or {}

@@ -2,7 +2,9 @@
 
 local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -376,6 +378,82 @@ local function ensurePileFolder(plotId: number, collector: Model): Folder
 	return f
 end
 
+-- Juicy 3-Stage 3D Coin Pickup Animation:
+-- 1. Fountain jump upward & outward -> 2. Brief mid-air floating spin -> 3. Magnetic swoop straight into player's body!
+local function playFlyingCoinsToPlayer(anchor: BasePart, claimedAmount: number)
+	local localPlayer = Players.LocalPlayer
+	local char = localPlayer and localPlayer.Character
+	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
+	if not hrp or not hrp:IsA("BasePart") then return end
+
+	-- Only home into local player if they are near this collector (their own claim!)
+	if (hrp.Position - anchor.Position).Magnitude > 35 then return end
+
+	local coinCount = math.clamp(math.floor(4 + math.log10(math.max(10, claimedAmount)) * 2.2), 5, 10)
+	local baseOrigin = anchor.Position + Vector3.new(0, 1.0, 0)
+
+	for i = 1, coinCount do
+		task.spawn(function()
+			task.wait((i - 1) * 0.028)
+			local angle = ((i - 1) / coinCount) * math.pi * 2 + math.random() * 0.6
+			local spread = 2.0 + math.random() * 2.4
+			local peakY = 3.4 + math.random() * 2.2
+			local startPos = baseOrigin + Vector3.new((math.random() - 0.5) * 2.5, 0, (math.random() - 0.5) * 2.0)
+			local hoverPos = baseOrigin + Vector3.new(math.cos(angle) * spread, peakY, math.sin(angle) * spread)
+
+			local coin = makeCoinPart(1.05, CFrame.new(startPos), ((i - 1) % 3) + 1)
+			coin.Name = "FlyingRewardCoin"
+			coin.CastShadow = false
+			coin.Parent = Workspace
+
+			-- Stage 1: Pop-Jump upward in a crisp fountain arc (0.24s)
+			local t0 = os.clock()
+			local jumpDur = 0.24
+			while coin.Parent and os.clock() - t0 < jumpDur do
+				local a = math.clamp((os.clock() - t0) / jumpDur, 0, 1)
+				local ease = 1 - (1 - a) * (1 - a) * (1 - a)
+				local pos = startPos:Lerp(hoverPos, ease) + Vector3.new(0, math.sin(a * math.pi) * 1.1, 0)
+				local spin = (os.clock() - t0) * 12
+				coin.CFrame = CFrame.new(pos) * CFrame.Angles(math.rad(75), spin, 0)
+				RunService.RenderStepped:Wait()
+			end
+
+			-- Stage 2: Dramatic mid-air float & gentle bob (0.20s)
+			local tFloat = os.clock()
+			local floatDur = 0.20 + (i - 1) * 0.022
+			while coin.Parent and os.clock() - tFloat < floatDur do
+				local dt = os.clock() - tFloat
+				local bob = math.sin(dt * 12) * 0.22
+				coin.CFrame = CFrame.new(hoverPos + Vector3.new(0, bob, 0)) * CFrame.Angles(math.rad(75), (os.clock() - t0) * 9, 0)
+				RunService.RenderStepped:Wait()
+			end
+
+			-- Stage 3: Magnetic swoop accelerating right into the player's body! (0.24s)
+			local tHome = os.clock()
+			local homeDur = 0.24
+			local fromPos = coin.Position
+			local origSize = coin.Size
+			while coin.Parent and hrp.Parent and os.clock() - tHome < homeDur do
+				local a = math.clamp((os.clock() - tHome) / homeDur, 0, 1)
+				local ease = a * a * a -- brisk magnetic pull acceleration!
+				local targetPos = hrp.Position + Vector3.new(0, 0.5, 0)
+				local pos = fromPos:Lerp(targetPos, ease)
+				local shrink = 1 - ease * 0.65
+				coin.Size = origSize * shrink
+				coin.CFrame = CFrame.new(pos) * CFrame.Angles(math.rad(75), (os.clock() - t0) * 18, 0)
+				RunService.RenderStepped:Wait()
+			end
+
+			if coin.Parent then
+				coin:Destroy()
+			end
+			if i == 1 or i == coinCount or i % 2 == 0 then
+				playCoinClink(1.45 + (i / coinCount) * 0.75, 0.20)
+			end
+		end)
+	end
+end
+
 local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdded: number, claimedAmount: number?)
 	local collector = getCollector(plotId)
 	if not collector then return end
@@ -393,14 +471,15 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 		local starGlints, microSparkle = ensureShinyFx(anchor)
 		starGlints:Emit(24)
 		microSparkle:Emit(32)
+		playFlyingCoinsToPlayer(anchor, claimedAmount)
 		for _, ch in ipairs(pileFolder:GetChildren()) do
 			if ch:IsA("BasePart") then
-				local pop = TweenService:Create(ch, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
-					Position = ch.Position + Vector3.new(0, 2.2, 0),
+				local pop = TweenService:Create(ch, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+					Position = ch.Position + Vector3.new(0, 1.4, 0),
 					Transparency = 1,
 				})
 				pop:Play()
-				Debris:AddItem(ch, 0.26)
+				Debris:AddItem(ch, 0.22)
 			end
 		end
 		plotVisibleCount[plotId] = 0

@@ -533,12 +533,8 @@ local function handleClaimPlotCoins(player: Player, plotId: number)
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
 
+	-- Pure visual feedback (3D flying coins into player body + HUD boing count-up, no noisy text toast!)
 	PlotCoinUpdate:FireAllClients(pid, 0, 0, pending)
-	ToastMessage:FireClient(
-		player,
-		string.format("+%s Coins Collected!", Constants.FormatNumber(pending)),
-		Color3.fromRGB(255, 226, 72)
-	)
 end
 
 local function bindCoinCollectors()
