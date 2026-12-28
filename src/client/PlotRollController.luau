@@ -57,9 +57,16 @@ local function getPlotRollMachine(plotId: number): Model?
 end
 
 local function setPadGlowColor(slotModel: Model, color: Color3)
-	local glow = slotModel:FindFirstChild("PadGlow")
-	if glow and glow:IsA("BasePart") then
-		glow.Color = color
+	for _, child in ipairs(slotModel:GetChildren()) do
+		if child:IsA("BasePart") then
+			if child.Name == "PadGlow" or child.Name == "PadRuneCore" or child.Name:sub(1, 8) == "Crystal_" or child.Name:sub(1, 11) == "CrystalTip_" then
+				child.Color = color
+			end
+		end
+	end
+	local emitter = slotModel:FindFirstChild("PadParticles", true)
+	if emitter and emitter:IsA("ParticleEmitter") then
+		emitter.Color = ColorSequence.new(color, Color3.fromRGB(255, 255, 255))
 	end
 end
 
