@@ -30,7 +30,57 @@ local function bindPlayPrompt()
 end
 bindPlayPrompt()
 
--- Fast-travel Areas teleport handler (Lobby floating islands)
+-- Track player -> assigned Plot (Plot_1 .. Plot_6)
+local playerPlots: { [number]: number } = {}
+
+local function getPlotFolder(plotId: number): Folder?
+	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
+	return if plots then plots:FindFirstChild("Plot_" .. tostring(plotId)) :: Folder? else nil
+end
+
+local function updatePlotSign(plotId: number, title: string, subtitle: string)
+	local pf = getPlotFolder(plotId)
+	if not pf then return end
+	local crown = pf:FindFirstChild("GateCrown")
+	if not crown then return end
+	local bb = crown:FindFirstChildOfClass("BillboardGui")
+	if not bb then return end
+	local labels = {}
+	for _, d in ipairs(bb:GetDescendants()) do
+		if d:IsA("TextLabel") then table.insert(labels, d) end
+	end
+	if labels[1] then labels[1].Text = title end
+	if labels[2] then labels[2].Text = subtitle end
+end
+
+local function assignPlot(player: Player): number?
+	if playerPlots[player.UserId] then return playerPlots[player.UserId] end
+	for id = 1, 6 do
+		local taken = false
+		for _, pid in pairs(playerPlots) do
+			if pid == id then taken = true break end
+		end
+		if not taken then
+			playerPlots[player.UserId] = id
+			local pf = getPlotFolder(id)
+			if pf then pf:SetAttribute("OwnerUserId", player.UserId) end
+			updatePlotSign(id, player.DisplayName .. "'s Plot", "Plot " .. id .. " • Your TD Base")
+			return id
+		end
+	end
+	return nil
+end
+
+local function releasePlot(player: Player)
+	local id = playerPlots[player.UserId]
+	if not id then return end
+	playerPlots[player.UserId] = nil
+	local pf = getPlotFolder(id)
+	if pf then pf:SetAttribute("OwnerUserId", 0) end
+	updatePlotSign(id, "PLOT " .. id, "Open Player Plot (TD + Roll + Upgrades)")
+end
+
+-- Fast-travel Areas teleport handler (Sacred Tree Hub, Gacha Island, My Plot, Stage 1)
 local function handleTeleportArea(player: Player, areaId: string)
 	if type(areaId) ~= "string" then return end
 	if areaId == "Stage1" then
@@ -38,17 +88,25 @@ local function handleTeleportArea(player: Player, areaId: string)
 		return
 	end
 
+	if areaId == "MyPlot" then
+		local pid = assignPlot(player) or 1
+		local pf = getPlotFolder(pid)
+		local sp = if pf then pf:FindFirstChild("PlotSpawn") else nil
+		if sp and sp:IsA("BasePart") and player.Character then
+			player.Character:PivotTo(sp.CFrame + Vector3.new(0, 4, 0))
+			ToastMessage:FireClient(player, "Teleported to Your Plot (Plot " .. pid .. ")!", Color3.fromRGB(118, 232, 255))
+		end
+		return
+	end
+
 	local targetPartName: string? = nil
-	local label = "Main Lobby"
+	local label = "Sacred Tree Hub"
 	if areaId == "MainLobby" then
 		targetPartName = "LobbySpawn"
-		label = "Main Lobby (Waterfall Plaza)"
+		label = "Sacred Tree Hub"
 	elseif areaId == "SummonIsland" then
 		targetPartName = "SummonIslandSpawn"
-		label = "Summon Island (Giant Chest)"
-	elseif areaId == "PlayIsland" then
-		targetPartName = "PlayIslandSpawn"
-		label = "Play Island (Stage Portal)"
+		label = "Gacha Island (Amethyst Forest)"
 	end
 
 	if not targetPartName then return end
@@ -152,6 +210,7 @@ end)
 
 local function onPlayerAdded(player: Player)
 	DataManager.LoadPlayer(player)
+	assignPlot(player)
 	task.defer(function()
 		StageManager.SyncPlayer(player)
 	end)
@@ -159,6 +218,7 @@ end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
 Players.PlayerRemoving:Connect(function(player)
+	releasePlot(player)
 	DataManager.UnloadPlayer(player)
 end)
 

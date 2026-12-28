@@ -803,10 +803,10 @@ function UIBuilder.Create(callbacks: {
 	aLayout.Parent = areasList
 
 	local areaDefs = {
-		{ Id = "MainLobby", Title = "Golden Meadow Sanctuary", Sub = "Main Lobby, World Tree & Waterfall", Icon = ICONS.Home, Color = Color3.fromRGB(64, 168, 245), Outline = Color3.fromRGB(136, 218, 255) },
-		{ Id = "SummonIsland", Title = "Amethyst Crystal Forest", Sub = "West Island — Giant Treasure Chest Gacha", Icon = ICONS.Summon, Color = Color3.fromRGB(178, 86, 244), Outline = Color3.fromRGB(224, 152, 255) },
-		{ Id = "PlayIsland", Title = "Skyward Stone Citadel", Sub = "East Island — Castle Gatehouse Portal", Icon = ICONS.Areas, Color = Color3.fromRGB(246, 164, 48), Outline = Color3.fromRGB(255, 216, 112) },
-		{ Id = "Stage1", Title = "Stage 1 — Emerald Sky Keep", Sub = "Jump directly into Tower Defense!", Icon = ICONS.Play, Color = Color3.fromRGB(72, 204, 88), Outline = Color3.fromRGB(142, 255, 154) },
+		{ Id = "MainLobby", Title = "Sacred Tree Hub", Sub = "Center Lobby — Shops, Raids & Leaderboard", Icon = ICONS.Home, Color = Color3.fromRGB(64, 168, 245), Outline = Color3.fromRGB(136, 218, 255) },
+		{ Id = "MyPlot", Title = "My Plot (TD Base)", Sub = "Your Personal Plot — Roll, Upgrade & Defend!", Icon = ICONS.Areas, Color = Color3.fromRGB(246, 164, 48), Outline = Color3.fromRGB(255, 216, 112) },
+		{ Id = "SummonIsland", Title = "Gacha Island", Sub = "NW Amethyst Forest — Giant Treasure Chest", Icon = ICONS.Summon, Color = Color3.fromRGB(178, 86, 244), Outline = Color3.fromRGB(224, 152, 255) },
+		{ Id = "Stage1", Title = "Classic TD Stage 1", Sub = "Quick Battle — Emerald Sky Keep", Icon = ICONS.Play, Color = Color3.fromRGB(72, 204, 88), Outline = Color3.fromRGB(142, 255, 154) },
 	}
 
 	-- ============================================================
