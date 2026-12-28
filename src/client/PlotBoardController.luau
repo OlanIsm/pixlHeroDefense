@@ -14,7 +14,69 @@ local PlotBoardController = {}
 local STUD_UI_TEX      = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 local CLOVER_ICON      = "rbxthumb://type=Asset&id=8975696466&w=150&h=150"
 local COINS_STACK_ICON = "rbxassetid://132123388448433"
-local SINGLE_COIN_ICON = "rbxthumb://type=Asset&id=80571570505276&w=150&h=150"
+
+-- Crisp 100% Scale circular glossy single gold coin (zero white JPG box!)
+local function addSingleCoinBadge(parent: Instance, size: UDim2, pos: UDim2, zBase: number)
+	local wrap = Instance.new("Frame")
+	wrap.Name = "SingleCoinIcon"
+	wrap.Size = size
+	wrap.Position = pos
+	wrap.BackgroundTransparency = 1
+	wrap.ZIndex = zBase
+	wrap.Parent = parent
+
+	local ar = Instance.new("UIAspectRatioConstraint")
+	ar.AspectRatio = 1
+	ar.Parent = wrap
+
+	local coin = Instance.new("Frame")
+	coin.Size = UDim2.fromScale(0.92, 0.92)
+	coin.Position = UDim2.fromScale(0.04, 0.04)
+	coin.BackgroundColor3 = Color3.fromRGB(255, 224, 68)
+	coin.ZIndex = zBase
+	coin.Parent = wrap
+	local cc = Instance.new("UICorner")
+	cc.CornerRadius = UDim.new(0.5, 0)
+	cc.Parent = coin
+	local cs = Instance.new("UIStroke")
+	cs.Color = Color3.fromRGB(24, 18, 12)
+	cs.Thickness = 4
+	cs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	cs.Parent = coin
+	local cg = Instance.new("UIGradient")
+	cg.Color = ColorSequence.new(Color3.fromRGB(255, 240, 112), Color3.fromRGB(232, 148, 22))
+	cg.Rotation = 90
+	cg.Parent = coin
+
+	local innerRing = Instance.new("Frame")
+	innerRing.Size = UDim2.fromScale(0.72, 0.72)
+	innerRing.Position = UDim2.fromScale(0.14, 0.14)
+	innerRing.BackgroundColor3 = Color3.fromRGB(255, 214, 56)
+	innerRing.ZIndex = zBase + 1
+	innerRing.Parent = coin
+	local ic = Instance.new("UICorner")
+	ic.CornerRadius = UDim.new(0.5, 0)
+	ic.Parent = innerRing
+	local is = Instance.new("UIStroke")
+	is.Color = Color3.fromRGB(168, 96, 12)
+	is.Thickness = 2.5
+	is.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+	is.Parent = innerRing
+
+	local shine = Instance.new("Frame")
+	shine.Size = UDim2.fromScale(0.32, 0.22)
+	shine.Position = UDim2.fromScale(0.20, 0.16)
+	shine.BackgroundColor3 = Color3.fromRGB(255, 252, 224)
+	shine.BackgroundTransparency = 0.25
+	shine.BorderSizePixel = 0
+	shine.ZIndex = zBase + 2
+	shine.Parent = innerRing
+	local sc = Instance.new("UICorner")
+	sc.CornerRadius = UDim.new(0.5, 0)
+	sc.Parent = shine
+
+	return wrap
+end
 
 local function corner(parent: Instance, scaleR: number)
 	local c = Instance.new("UICorner")
@@ -249,7 +311,7 @@ local function buildRow(parent: Instance, props: {
 	costLbl.Parent = content
 	stroke(costLbl, Color3.fromRGB(14, 16, 22), 4.2, Enum.ApplyStrokeMode.Contextual)
 
-	addOutlinedIcon(content, SINGLE_COIN_ICON, UDim2.fromScale(0.30, 0.86), UDim2.fromScale(0.69, 0.07), 7)
+	addSingleCoinBadge(content, UDim2.fromScale(0.30, 0.84), UDim2.fromScale(0.69, 0.08), 7)
 
 	-- Tactile press animation (button physically presses DOWN into its drop shadow!)
 	btn.MouseButton1Down:Connect(function()
