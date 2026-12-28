@@ -185,17 +185,25 @@ local function getTargetBlockCount(pendingAmount: number): (number, number)
 end
 
 local function updateCounterUI(collector: Model, pendingAmount: number, tier: number)
-	local plate = collector:FindFirstChild("CoinCounterPlate")
-	local sg = if plate then plate:FindFirstChild("CounterGui") else nil
-	local bg = if sg then sg:FindFirstChild("Bg") else nil
-	local lbl = if bg then bg:FindFirstChild("AmountText") else nil
-	if lbl and lbl:IsA("TextLabel") then
-		lbl.Text = string.format("%s COINS", Constants.FormatNumber(pendingAmount))
-		lbl.TextColor3 = if tier >= 3 then Color3.fromRGB(255, 244, 112) else Color3.fromRGB(255, 224, 72)
+	local anchor = collector:FindFirstChild("CoinPileAnchor")
+	if not anchor then return end
+
+	local floatGui = anchor:FindFirstChild("CoinFloatGui")
+	if floatGui and floatGui:IsA("BillboardGui") then
+		-- Ride cleanly right above the top of the coin pile!
+		local targetY = if tier == 0 then 2.5 elseif tier == 1 then 3.5 elseif tier == 2 then 4.6 else 7.4
+		TweenService:Create(floatGui, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			StudsOffsetWorldSpace = Vector3.new(0, targetY, 0),
+		}):Play()
+
+		local lbl = floatGui:FindFirstChild("AmountText", true)
+		if lbl and lbl:IsA("TextLabel") then
+			lbl.Text = Constants.FormatNumber(pendingAmount)
+			lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		end
 	end
 
-	local anchor = collector:FindFirstChild("CoinPileAnchor")
-	local shimmer = if anchor then anchor:FindFirstChild("CoinShimmer", true) else nil
+	local shimmer = anchor:FindFirstChild("CoinShimmer", true)
 	if shimmer and shimmer:IsA("ParticleEmitter") then
 		shimmer.Rate = if tier == 0 then 0 elseif tier == 1 then 4 elseif tier == 2 then 11 else 22
 	end
