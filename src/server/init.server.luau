@@ -13,34 +13,59 @@ local DataManager = require(script:WaitForChild("DataManager"))
 local StageManager = require(script:WaitForChild("StageManager"))
 
 local RequestAction = Remotes.Get("RequestAction")
-local GachaResult = Remotes.Get("GachaResult")
 local PlotRollFx = Remotes.Get("PlotRollFx")
+local PlotSlotClaimed = Remotes.Get("PlotSlotClaimed")
 local ToastMessage = Remotes.Get("ToastMessage")
 
 local World = Workspace:WaitForChild("World")
 local LobbyIsland = World:WaitForChild("LobbyIsland")
 
--- Connect Play Portal ProximityPrompt (on PlayIsland)
-local function bindPlayPrompt()
-	local playPrompt = LobbyIsland:FindFirstChild("PlayPrompt", true)
-	if playPrompt and playPrompt:IsA("ProximityPrompt") then
-		playPrompt.Triggered:Connect(function(player)
-			StageManager.EnterStage(player)
-		end)
-	end
-end
-bindPlayPrompt()
+type RolledOffer = {
+	UnitId: string,
+	Level: number,
+	Price: number,
+	Claimed: boolean,
+}
 
 -- Track player -> assigned Plot (Plot_1 .. Plot_6)
 local playerPlots: { [number]: number } = {}
 local plotRollingUntil: { [number]: number } = {}
+local plotRollToken: { [number]: number } = {}
+local plotRolledOffers: { [number]: { RolledOffer } } = {}
 
 local function getPlotFolder(plotId: number): Folder?
 	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
 	return if plots then plots:FindFirstChild("Plot_" .. tostring(plotId)) :: Folder? else nil
 end
 
-local function updatePlotSign(plotId: number, title: string, _subtitle: string)
+local function getSlotClaimPrompt(plotId: number, slotIndex: number): ProximityPrompt?
+	local pf = getPlotFolder(plotId)
+	local rm = if pf then pf:FindFirstChild("PlotRollMachine") else nil
+	local slots = if rm then rm:FindFirstChild("RollSlots") else nil
+	local slot = if slots then slots:FindFirstChild("RollSlot_" .. tostring(slotIndex)) else nil
+	if not slot then return nil end
+	local p = slot:FindFirstChild("ClaimHeroPrompt", true)
+	return if p and p:IsA("ProximityPrompt") then p else nil
+end
+
+local function setPlotClaimPromptsEnabled(plotId: number, offers: { RolledOffer }?, enabled: boolean)
+	for i = 1, Constants.PLOT_ROLL_SLOTS do
+		local prompt = getSlotClaimPrompt(plotId, i)
+		if prompt then
+			if enabled and offers and offers[i] and not offers[i].Claimed then
+				local offer = offers[i]
+				local def = Units.ById[offer.UnitId] or Units.List[1]
+				prompt.ActionText = string.format("Buy (%s Coins)", Constants.FormatNumber(offer.Price))
+				prompt.ObjectText = string.format("%s Lv.%d [%s]", def.Name, offer.Level, def.Rarity)
+				prompt.Enabled = true
+			else
+				prompt.Enabled = false
+			end
+		end
+	end
+end
+
+local function updatePlotSign(plotId: number, title: string)
 	local pf = getPlotFolder(plotId)
 	if not pf then return end
 	local crown = pf:FindFirstChild("GateCrown")
@@ -92,7 +117,7 @@ local function assignPlot(player: Player): number?
 					player.RespawnLocation = sp
 				end
 			end
-			updatePlotSign(id, player.DisplayName .. "'s Plot", "Plot " .. id .. " • Your TD Base")
+			updatePlotSign(id, player.DisplayName .. "'s Plot")
 			return id
 		end
 	end
@@ -103,18 +128,16 @@ local function releasePlot(player: Player)
 	local id = playerPlots[player.UserId]
 	if not id then return end
 	playerPlots[player.UserId] = nil
+	plotRolledOffers[id] = nil
+	setPlotClaimPromptsEnabled(id, nil, false)
 	local pf = getPlotFolder(id)
 	if pf then pf:SetAttribute("OwnerUserId", 0) end
-	updatePlotSign(id, "PLOT " .. id, "Open Player Plot (TD + Roll + Upgrades)")
+	updatePlotSign(id, "PLOT " .. id)
 end
 
--- Fast-travel Areas teleport handler (Sacred Tree Hub, Gacha Island, My Plot, Stage 1)
+-- Fast-travel Areas teleport handler (Sacred Tree Hub, My Plot, Waterfall Sanctuary)
 local function handleTeleportArea(player: Player, areaId: string)
 	if type(areaId) ~= "string" then return end
-	if areaId == "Stage1" then
-		StageManager.EnterStage(player)
-		return
-	end
 
 	if areaId == "MyPlot" then
 		local pid = assignPlot(player) or 1
@@ -145,39 +168,6 @@ local function handleTeleportArea(player: Player, areaId: string)
 	end
 end
 
--- Gacha handler
-local function handleRollGacha(player: Player, count: number)
-	local isMulti = count == Constants.GACHA_MULTI_COUNT
-	local pullCount = if isMulti then Constants.GACHA_MULTI_COUNT else 1
-	local cost = if isMulti then Constants.GACHA_MULTI_COST else Constants.GACHA_SINGLE_COST
-
-	local profile = DataManager.Get(player)
-	if profile.Gems < cost then
-		ToastMessage:FireClient(player, string.format("Need %d Gems to roll!", cost), Color3.fromRGB(255, 96, 96))
-		return
-	end
-
-	profile.Gems -= cost
-	local results = {}
-	for _ = 1, pullCount do
-		local unit = Units.RollGacha(profile.LuckLevel or 1)
-		local isNew = profile.OwnedUnits[unit.Id] == nil
-		profile.OwnedUnits[unit.Id] = (profile.OwnedUnits[unit.Id] or 0) + 1
-		if isNew and #profile.Party < Constants.MAX_PARTY_SIZE then
-			table.insert(profile.Party, unit.Id)
-		end
-		table.insert(results, {
-			UnitId = unit.Id,
-			IsNew = isNew,
-		})
-	end
-
-	DataManager.UpdateLeaderstats(player)
-	DataManager.SavePlayer(player)
-	GachaResult:FireClient(player, results)
-	StageManager.SyncPlayer(player)
-end
-
 -- Party toggle handler
 local function handleToggleParty(player: Player, unitId: string)
 	if type(unitId) ~= "string" or not Units.ById[unitId] then
@@ -190,10 +180,6 @@ local function handleToggleParty(player: Player, unitId: string)
 
 	local existingIdx = table.find(profile.Party, unitId)
 	if existingIdx then
-		if #profile.Party <= 1 then
-			ToastMessage:FireClient(player, "Party must have at least 1 hero!", Color3.fromRGB(255, 175, 72))
-			return
-		end
 		table.remove(profile.Party, existingIdx)
 	else
 		if #profile.Party >= Constants.MAX_PARTY_SIZE then
@@ -207,14 +193,7 @@ local function handleToggleParty(player: Player, unitId: string)
 	StageManager.SyncPlayer(player)
 end
 
--- Equip Best Party handler (picks up to MAX_PARTY_SIZE strongest owned heroes by rarity & DPS!)
-local RARITY_RANK: { [string]: number } = {
-	Common = 1,
-	Rare = 2,
-	Epic = 3,
-	Legendary = 4,
-}
-
+-- Equip Best Party handler (picks up to 6 strongest owned heroes by Rarity -> Level -> DPS!)
 local function handleEquipBest(player: Player)
 	local profile = DataManager.Get(player)
 	local owned = {}
@@ -224,15 +203,20 @@ local function handleEquipBest(player: Player)
 		end
 	end
 	if #owned == 0 then
-		ToastMessage:FireClient(player, "No heroes owned yet — roll some heroes first!", Color3.fromRGB(255, 175, 72))
+		ToastMessage:FireClient(player, "No heroes owned yet — pull the FREE lever and buy heroes!", Color3.fromRGB(255, 175, 72))
 		return
 	end
 
 	table.sort(owned, function(a, b)
-		local ra = RARITY_RANK[a.Rarity] or 1
-		local rb = RARITY_RANK[b.Rarity] or 1
+		local ra = Units.RarityRank[a.Rarity] or 1
+		local rb = Units.RarityRank[b.Rarity] or 1
 		if ra ~= rb then
 			return ra > rb
+		end
+		local la = profile.UnitLevels[a.Id] or 1
+		local lb = profile.UnitLevels[b.Id] or 1
+		if la ~= lb then
+			return la > lb
 		end
 		local dpsA = a.Damage / math.max(a.Cooldown, 0.1)
 		local dpsB = b.Damage / math.max(b.Cooldown, 0.1)
@@ -276,7 +260,9 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 	ToastMessage:FireClient(player, string.format("%s upgraded to x%d!", kind, curLvl + 1), col)
 end
 
--- On-Plot 6-Pedestal Lever Hero Roll handler!
+-- ============================================================
+-- ON-PLOT 6-PEDESTAL LEVER ROLL (100% FREE TO ROLL; PAY COINS TO BUY HEROES!)
+-- ============================================================
 local function handlePullPlotLever(player: Player, targetPlotId: number?)
 	local pid = playerPlots[player.UserId] or assignPlot(player)
 	if not pid then
@@ -294,62 +280,106 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 	end
 
 	local profile = DataManager.Get(player)
-	local cost = Constants.PLOT_ROLL_COST
-	if profile.Coins < cost then
-		ToastMessage:FireClient(player, string.format("Need %s Coins to pull the lever!", Constants.FormatNumber(cost)), Color3.fromRGB(255, 96, 96))
-		return
-	end
+	plotRollingUntil[pid] = now + 3.1
+	local token = (plotRollToken[pid] or 0) + 1
+	plotRollToken[pid] = token
 
-	plotRollingUntil[pid] = now + 3.4
-	profile.Coins -= cost
+	-- Disable previous claim prompts while spinning
+	setPlotClaimPromptsEnabled(pid, nil, false)
 
-	local results = {}
-	local newCount = 0
-	local bestRarity = "Common"
-	local bestRank = 0
-	for _ = 1, Constants.PLOT_ROLL_SLOTS do
-		local unit = Units.RollGacha(profile.LuckLevel or 1)
-		local isNew = profile.OwnedUnits[unit.Id] == nil
-		profile.OwnedUnits[unit.Id] = (profile.OwnedUnits[unit.Id] or 0) + 1
-		if isNew then
-			newCount += 1
-			if #profile.Party < Constants.MAX_PARTY_SIZE then
-				table.insert(profile.Party, unit.Id)
-			end
-		end
-		local rank = RARITY_RANK[unit.Rarity] or 1
-		if rank > bestRank then
-			bestRank = rank
-			bestRarity = unit.Rarity
-		end
-		table.insert(results, {
+	-- Roll 6 free hero offers (each has Rarity + Level + Price scaled by Rarity & Level!)
+	local offers: { RolledOffer } = {}
+	local clientPayload = {}
+	for i = 1, Constants.PLOT_ROLL_SLOTS do
+		local unit, lvl = Units.RollHeroWithLevel(profile.LuckLevel or 1)
+		local price = Units.GetBuyPrice(unit.Id, lvl)
+		offers[i] = {
 			UnitId = unit.Id,
-			IsNew = isNew,
-		})
+			Level = lvl,
+			Price = price,
+			Claimed = false,
+		}
+		clientPayload[i] = {
+			UnitId = unit.Id,
+			Level = lvl,
+			Price = price,
+		}
 	end
-
-	DataManager.UpdateLeaderstats(player)
-	DataManager.SavePlayer(player)
-	StageManager.SyncPlayer(player)
+	plotRolledOffers[pid] = offers
 
 	-- Broadcast lever pull + black silhouette roulette + staggered reveal to everyone!
-	PlotRollFx:FireAllClients(pid, results)
+	PlotRollFx:FireAllClients(pid, clientPayload)
 
-	-- Celebratory toast right as the final 6th pedestal finishes revealing
-	task.delay(3.0, function()
-		if not player.Parent then return end
-		if bestRarity == "Legendary" then
-			ToastMessage:FireClient(player, "LEGENDARY HERO PULLED!", Color3.fromRGB(255, 224, 62))
-		elseif bestRarity == "Epic" then
-			ToastMessage:FireClient(player, "EPIC HERO PULLED!", Color3.fromRGB(214, 118, 255))
-		elseif newCount > 0 then
-			ToastMessage:FireClient(player, string.format("Unlocked %d new hero(es)!", newCount), Color3.fromRGB(92, 246, 118))
+	-- Enable claim prompts on all 6 pedestals right as the reveal completes
+	task.delay(2.85, function()
+		if plotRollToken[pid] == token and player.Parent then
+			setPlotClaimPromptsEnabled(pid, offers, true)
 		end
 	end)
 end
 
--- Bind all 6 PlotRollMachine Pull Levers (both ProximityPrompt 'E' and ClickDetector!)
-local function bindPlotRollLevers()
+-- Claim / Buy an individual revealed hero from pedestal 1..6!
+local function handleClaimPlotHero(player: Player, plotId: number, slotIndex: number)
+	local pid = playerPlots[player.UserId]
+	if not pid or pid ~= plotId then
+		ToastMessage:FireClient(player, "You can only buy heroes from YOUR own plot!", Color3.fromRGB(255, 175, 72))
+		return
+	end
+	if (plotRollingUntil[pid] or 0) > os.clock() then
+		return
+	end
+
+	local offers = plotRolledOffers[pid]
+	local offer = if offers then offers[slotIndex] else nil
+	if not offer or offer.Claimed then
+		return
+	end
+
+	local profile = DataManager.Get(player)
+	local def = Units.ById[offer.UnitId]
+	if not def then return end
+
+	if profile.Coins < offer.Price then
+		ToastMessage:FireClient(
+			player,
+			string.format("Need %s Coins to buy %s (Lv.%d)!", Constants.FormatNumber(offer.Price), def.Name, offer.Level),
+			Color3.fromRGB(255, 96, 96)
+		)
+		return
+	end
+
+	profile.Coins -= offer.Price
+	offer.Claimed = true
+
+	local isNewIndex = not profile.DiscoveredUnits[def.Id]
+	profile.OwnedUnits[def.Id] = (profile.OwnedUnits[def.Id] or 0) + 1
+	profile.UnitLevels[def.Id] = math.max(profile.UnitLevels[def.Id] or 0, offer.Level)
+	profile.DiscoveredUnits[def.Id] = true
+
+	-- Auto-equip into empty party slot if not already equipped
+	if not table.find(profile.Party, def.Id) and #profile.Party < Constants.MAX_PARTY_SIZE then
+		table.insert(profile.Party, def.Id)
+	end
+
+	-- Disable that pedestal's prompt & notify all clients!
+	local prompt = getSlotClaimPrompt(pid, slotIndex)
+	if prompt then prompt.Enabled = false end
+
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	PlotSlotClaimed:FireAllClients(pid, slotIndex, def.Id)
+
+	local suffix = if isNewIndex then " [NEW INDEX!]" else ""
+	ToastMessage:FireClient(
+		player,
+		string.format("Bought %s Lv.%d (-%s Coins)%s", def.Name, offer.Level, Constants.FormatNumber(offer.Price), suffix),
+		Units.RarityColors[def.Rarity] or Color3.fromRGB(92, 246, 118)
+	)
+end
+
+-- Bind all 6 PlotRollMachine Pull Levers AND all 6x6 Pedestal Claim Prompts/Clicks!
+local function bindPlotRollMachines()
 	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
 	if not plots then return end
 	for id = 1, 6 do
@@ -368,17 +398,40 @@ local function bindPlotRollLevers()
 					handlePullPlotLever(player, id)
 				end)
 			end
+
+			local slots = machine:FindFirstChild("RollSlots")
+			if slots then
+				for sIdx = 1, Constants.PLOT_ROLL_SLOTS do
+					local slot = slots:FindFirstChild("RollSlot_" .. tostring(sIdx))
+					if slot then
+						local cp = slot:FindFirstChild("ClaimHeroPrompt", true)
+						if cp and cp:IsA("ProximityPrompt") then
+							cp.Triggered:Connect(function(player)
+								handleClaimPlotHero(player, id, sIdx)
+							end)
+						end
+						local cc = slot:FindFirstChild("ClaimHeroClick", true)
+						if cc and cc:IsA("ClickDetector") then
+							cc.MouseClick:Connect(function(player)
+								handleClaimPlotHero(player, id, sIdx)
+							end)
+						end
+					end
+				end
+			end
 		end
 	end
 end
-bindPlotRollLevers()
+bindPlotRollMachines()
 
 -- Central Action Router
-RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any)
-	if action == "RollGacha" then
-		handleRollGacha(player, if type(arg1) == "number" then arg1 else 1)
-	elseif action == "PullPlotLever" then
+RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any, arg2: any)
+	if action == "PullPlotLever" then
 		handlePullPlotLever(player, if type(arg1) == "number" then arg1 else nil)
+	elseif action == "ClaimPlotHero" then
+		if type(arg1) == "number" and type(arg2) == "number" then
+			handleClaimPlotHero(player, arg1, arg2)
+		end
 	elseif action == "ToggleParty" then
 		handleToggleParty(player, arg1)
 	elseif action == "EquipBest" then
@@ -387,24 +440,6 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		handleBuyPlotUpgrade(player, arg1)
 	elseif action == "TeleportArea" then
 		handleTeleportArea(player, arg1)
-	elseif action == "EnterStage" then
-		StageManager.EnterStage(player)
-	elseif action == "LeaveStage" then
-		StageManager.LeaveStage(player)
-	elseif action == "ReplayStage" then
-		StageManager.ResetMatch()
-	elseif action == "StartWave" then
-		StageManager.StartNextWave(player)
-	elseif action == "SummonOnPad" then
-		StageManager.SummonOnPad(player, arg1)
-	elseif action == "UpgradeTower" then
-		StageManager.UpgradeTower(player, arg1)
-	elseif action == "SellTower" then
-		StageManager.SellTower(player, arg1)
-	elseif action == "ToggleSpeed" then
-		StageManager.ToggleSpeed(player)
-	elseif action == "ToggleAutoWave" then
-		StageManager.ToggleAutoWave(player)
 	end
 end)
 

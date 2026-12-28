@@ -15,6 +15,8 @@ export type PlayerProfile = {
 	LuckLevel: number,
 	CoinLevel: number,
 	OwnedUnits: { [string]: number },
+	UnitLevels: { [string]: number },
+	DiscoveredUnits: { [string]: boolean },
 	Party: { string },
 }
 
@@ -24,7 +26,7 @@ local profiles: { [number]: PlayerProfile } = {}
 local dataStore: GlobalDataStore? = nil
 do
 	local ok, store = pcall(function()
-		return DataStoreService:GetDataStore("PixelHeroesDefense_v1")
+		return DataStoreService:GetDataStore("PixelHeroesDefense_v2")
 	end)
 	if ok then
 		dataStore = store
@@ -33,9 +35,13 @@ end
 
 local function createDefaultProfile(): PlayerProfile
 	local owned: { [string]: number } = {}
+	local levels: { [string]: number } = {}
+	local discovered: { [string]: boolean } = {}
 	local party: { string } = {}
 	for _, unitId in ipairs(Constants.STARTER_UNITS) do
 		owned[unitId] = 1
+		levels[unitId] = 1
+		discovered[unitId] = true
 		table.insert(party, unitId)
 	end
 	return {
@@ -45,6 +51,8 @@ local function createDefaultProfile(): PlayerProfile
 		LuckLevel = 1,
 		CoinLevel = 1,
 		OwnedUnits = owned,
+		UnitLevels = levels,
+		DiscoveredUnits = discovered,
 		Party = party,
 	}
 end
@@ -62,6 +70,8 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		LuckLevel = if type(raw.LuckLevel) == "number" then math.clamp(math.floor(raw.LuckLevel), 1, Constants.UPGRADE_MAX_LEVEL) else 1,
 		CoinLevel = if type(raw.CoinLevel) == "number" then math.clamp(math.floor(raw.CoinLevel), 1, Constants.UPGRADE_MAX_LEVEL) else 1,
 		OwnedUnits = {},
+		UnitLevels = {},
+		DiscoveredUnits = {},
 		Party = {},
 	}
 
@@ -69,14 +79,25 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		for unitId, count in pairs(raw.OwnedUnits) do
 			if Units.ById[unitId] and type(count) == "number" and count > 0 then
 				profile.OwnedUnits[unitId] = math.floor(count)
+				profile.DiscoveredUnits[unitId] = true
+				profile.UnitLevels[unitId] = 1
 			end
 		end
 	end
 
-	-- Guarantee starter units exist
-	for _, unitId in ipairs(Constants.STARTER_UNITS) do
-		if not profile.OwnedUnits[unitId] then
-			profile.OwnedUnits[unitId] = 1
+	if type(raw.UnitLevels) == "table" then
+		for unitId, lvl in pairs(raw.UnitLevels) do
+			if Units.ById[unitId] and type(lvl) == "number" and lvl >= 1 then
+				profile.UnitLevels[unitId] = math.floor(lvl)
+			end
+		end
+	end
+
+	if type(raw.DiscoveredUnits) == "table" then
+		for unitId, flag in pairs(raw.DiscoveredUnits) do
+			if Units.ById[unitId] and flag == true then
+				profile.DiscoveredUnits[unitId] = true
+			end
 		end
 	end
 
@@ -90,12 +111,6 @@ local function sanitizeProfile(raw: any): PlayerProfile
 					break
 				end
 			end
-		end
-	end
-
-	if #profile.Party == 0 then
-		for _, unitId in ipairs(Constants.STARTER_UNITS) do
-			table.insert(profile.Party, unitId)
 		end
 	end
 

@@ -6,13 +6,14 @@ local RunService = game:GetService("RunService")
 local Remotes = {}
 
 local EVENT_NAMES = {
-	"StateSync",        -- Server -> Client: player profile + stage match state
-	"GachaResult",      -- Server -> Client: rolled units animation payload
+	"StateSync",        -- Server -> Client: player profile + match state
+	"GachaResult",      -- Server -> Client: legacy gacha animation payload
 	"ToastMessage",     -- Server -> Client: crisp notification toast
 	"ProjectileFx",     -- Server -> Client: tower attack projectile/splash VFX
 	"DamagePopup",      -- Server -> Client: floating damage number
-	"PlotRollFx",       -- Server -> Client: 3D lever pull + silhouette roulette + 6-slot hero reveal on plot
-	"RequestAction",    -- Client -> Server: all gameplay actions (RollGacha, ToggleParty, EnterStage, LeaveStage, StartWave, SummonOnPad, UpgradeTower, SellTower, ToggleSpeed, ToggleAutoWave)
+	"PlotRollFx",       -- Server -> Client: 3D lever pull + black silhouette roulette + 6-slot hero reveal on plot
+	"PlotSlotClaimed",  -- Server -> Client: hero bought/claimed from a rolled pedestal
+	"RequestAction",    -- Client -> Server: all gameplay actions
 }
 
 local folder: Folder

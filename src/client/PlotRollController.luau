@@ -22,13 +22,6 @@ local LobbyIsland = World:WaitForChild("LobbyIsland")
 local leverRestPivots: { [Model]: CFrame } = {}
 local activeRollTokens: { [number]: number } = {}
 
-local RARITY_RANK: { [string]: number } = {
-	Common = 1,
-	Rare = 2,
-	Epic = 3,
-	Legendary = 4,
-}
-
 local DEFAULT_PAD_GOLD = Color3.fromRGB(244, 194, 48)
 
 local function playTickSound(pitch: number, volume: number?)
@@ -91,6 +84,41 @@ local function setPadGlowColor(slotModel: Model, color: Color3)
 	end
 end
 
+-- Embedded front plaque on each pedestal (shows Name+Lv and Buy Price, zero floating holograms!)
+local function setSlotPlaque(
+	slotModel: Model,
+	visible: boolean,
+	topText: string?,
+	botText: string?,
+	borderColor: Color3?,
+	priceColor: Color3?
+)
+	local plate = slotModel:FindFirstChild("PadPricePlate")
+	if not plate then return end
+	local sg = plate:FindFirstChild("SlotInfoGui")
+	if not sg or not sg:IsA("SurfaceGui") then return end
+	sg.Enabled = visible
+	if not visible then return end
+
+	local bg = sg:FindFirstChild("Bg")
+	if not bg then return end
+	local stroke = bg:FindFirstChild("Border")
+	if stroke and stroke:IsA("UIStroke") and borderColor then
+		stroke.Color = borderColor
+	end
+	local nameLbl = bg:FindFirstChild("HeroName")
+	if nameLbl and nameLbl:IsA("TextLabel") and topText then
+		nameLbl.Text = topText
+	end
+	local priceLbl = bg:FindFirstChild("HeroPrice")
+	if priceLbl and priceLbl:IsA("TextLabel") and botText then
+		priceLbl.Text = botText
+		if priceColor then
+			priceLbl.TextColor3 = priceColor
+		end
+	end
+end
+
 local function emitRevealBurst(anchor: BasePart, color: Color3, isHighRarity: boolean)
 	local att = Instance.new("Attachment")
 	att.Position = Vector3.new(0, 1.6, 0)
@@ -100,16 +128,16 @@ local function emitRevealBurst(anchor: BasePart, color: Color3, isHighRarity: bo
 	emitter.Color = ColorSequence.new(color, Color3.fromRGB(255, 255, 255))
 	emitter.LightEmission = 0.85
 	emitter.Size = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, if isHighRarity then 0.9 else 0.6),
+		NumberSequenceKeypoint.new(0, if isHighRarity then 0.95 else 0.65),
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	emitter.Lifetime = NumberRange.new(0.45, 0.85)
-	emitter.Speed = NumberRange.new(if isHighRarity then 10 else 6, if isHighRarity then 18 else 12)
+	emitter.Speed = NumberRange.new(if isHighRarity then 11 else 6, if isHighRarity then 19 else 12)
 	emitter.SpreadAngle = Vector2.new(180, 180)
 	emitter.Drag = 4
 	emitter.Rate = 0
 	emitter.Parent = att
-	emitter:Emit(if isHighRarity then 30 else 16)
+	emitter:Emit(if isHighRarity then 32 else 16)
 
 	Debris:AddItem(att, 1.5)
 end
@@ -136,7 +164,6 @@ local function spawnHeroOnSlot(
 	local hero = HeroModels.BuildCharacter(unitId, Vector3.zero)
 	hero.Name = "SlotHero_" .. tostring(slotIndex)
 
-	-- Hide the default grey base slab so boots sit directly on the RollSlot's PadInner!
 	local root = hero.PrimaryPart
 	if root then
 		root.Transparency = 1
@@ -169,14 +196,12 @@ local function spawnHeroOnSlot(
 		hl.Parent = hero
 	end
 
-	-- HeroModels faces local -Z; HeroAnchor LookVector also faces -Z (toward the player/console!)
 	local targetCF = anchor.CFrame * CFrame.new(0, 0.225 + (yOffset or 0), 0)
 	hero:PivotTo(targetCF)
 	hero.Parent = displayFolder
 	return hero
 end
 
--- Smoothly pulls the red-knobbed mechanical lever forward (-62 deg) and springs it back!
 local function animateLeverPull(machine: Model)
 	local console = machine:FindFirstChild("RollConsole")
 	if not console then return end
@@ -194,7 +219,6 @@ local function animateLeverPull(machine: Model)
 	task.spawn(function()
 		local pullRad = math.rad(-62)
 
-		-- 1. Pull forward briskly (0.20s, ease-out quad)
 		local t0 = os.clock()
 		local pullDur = 0.20
 		while os.clock() - t0 < pullDur do
@@ -207,7 +231,6 @@ local function animateLeverPull(machine: Model)
 
 		task.wait(0.16)
 
-		-- 2. Spring smoothly back to resting angle (0.28s, ease-out back)
 		local t1 = os.clock()
 		local retDur = 0.28
 		while os.clock() - t1 < retDur do
@@ -221,7 +244,6 @@ local function animateLeverPull(machine: Model)
 	end)
 end
 
--- Smoothly pops a newly revealed full-color hero down onto its pedestal with a snappy bounce!
 local function animateHeroPop(hero: Model, anchor: BasePart)
 	task.spawn(function()
 		local finalCF = anchor.CFrame * CFrame.new(0, 0.225, 0)
@@ -229,8 +251,7 @@ local function animateHeroPop(hero: Model, anchor: BasePart)
 		local dur = 0.26
 		while hero.Parent and os.clock() - t0 < dur do
 			local a = math.clamp((os.clock() - t0) / dur, 0, 1)
-			-- Bounce arc: starts +1.5 studs high, drops quickly with a tiny settle hop
-			local h = (1 - a) * (1 - a) * 1.55 + math.sin(a * math.pi) * 0.35
+			local h = (1 - a) * (1 - a) * 1.65 + math.sin(a * math.pi) * 0.35
 			hero:PivotTo(finalCF * CFrame.new(0, h, 0))
 			RunService.RenderStepped:Wait()
 		end
@@ -240,14 +261,13 @@ local function animateHeroPop(hero: Model, anchor: BasePart)
 	end)
 end
 
-local function playPlotRollSequence(plotId: number, results: { { UnitId: string, IsNew: boolean } })
+local function playPlotRollSequence(plotId: number, offers: { { UnitId: string, Level: number, Price: number } })
 	local machine = getPlotRollMachine(plotId)
 	if not machine then return end
 
 	local slotsFolder = machine:FindFirstChild("RollSlots")
 	if not slotsFolder then return end
 
-	-- Token cancels any older sequence on the same plot cleanly
 	local token = (activeRollTokens[plotId] or 0) + 1
 	activeRollTokens[plotId] = token
 
@@ -267,19 +287,20 @@ local function playPlotRollSequence(plotId: number, results: { { UnitId: string,
 		local sm = slotsFolder:FindFirstChild("RollSlot_" .. tostring(i))
 		if sm and sm:IsA("Model") then
 			slots[i] = sm
+			setSlotPlaque(sm, false)
 		end
 	end
 
-	-- Phase 1: Pull mechanical lever + amber rolling screen!
+	-- Phase 1: Pull mechanical lever!
 	animateLeverPull(machine)
 	setScreenStatus(machine, "ROLLING...", Color3.fromRGB(255, 198, 44), Color3.fromRGB(214, 126, 18))
 
-	-- Phase 2: Black Silhouette Roulette Spin (decelerating ticks!)
+	-- Phase 2: Black Silhouette Roulette Spin!
 	local unitPool = Units.List
 	local prevUnitIds: { [number]: string } = {}
-	local delays = { 0.065, 0.07, 0.075, 0.085, 0.095, 0.11, 0.13, 0.16, 0.20, 0.25, 0.32 }
+	local delays = { 0.065, 0.07, 0.075, 0.085, 0.095, 0.11, 0.13, 0.16, 0.20, 0.25, 0.30 }
 
-	task.wait(0.14) -- slight beat while lever pulls down
+	task.wait(0.14)
 
 	for stepIdx, dt in ipairs(delays) do
 		if activeRollTokens[plotId] ~= token or not machine.Parent then return end
@@ -301,83 +322,124 @@ local function playPlotRollSequence(plotId: number, results: { { UnitId: string,
 
 	if activeRollTokens[plotId] ~= token or not machine.Parent then return end
 
-	-- Suspense freeze: lock all 6 pedestals onto the ACTUAL rolled heroes' black silhouettes!
+	-- Suspense freeze on final heroes' black silhouettes!
 	for i = 1, #slots do
-		local res = results[i]
-		if res then
-			spawnHeroOnSlot(displayFolder :: Folder, slots[i], i, res.UnitId, true, 0)
+		local offer = offers[i]
+		if offer then
+			spawnHeroOnSlot(displayFolder :: Folder, slots[i], i, offer.UnitId, true, 0)
 			setPadGlowColor(slots[i], Color3.fromRGB(255, 255, 255))
 		end
 	end
 	setScreenStatus(machine, "REVEALING!", Color3.fromRGB(182, 92, 255), Color3.fromRGB(116, 44, 212))
 	playTickSound(1.5, 0.28)
-	task.wait(0.28)
+	task.wait(0.24)
 
-	-- Phase 3: Staggered Full-Color Reveal (Slot 1 -> Slot 6!)
+	-- Phase 3: Staggered Full-Color Reveal + Show Buy Price Plaque on Each Pedestal!
 	local bestRarity = "Common"
 	local bestRank = 0
 
 	for i = 1, #slots do
 		if activeRollTokens[plotId] ~= token or not machine.Parent then return end
 
-		local res = results[i]
+		local offer = offers[i]
 		local slotModel = slots[i]
-		if res and slotModel then
-			local def = Units.ById[res.UnitId] or Units.List[1]
+		if offer and slotModel then
+			local def = Units.ById[offer.UnitId] or Units.List[1]
 			local rarityColor = Units.RarityColors[def.Rarity] or DEFAULT_PAD_GOLD
-			local rank = RARITY_RANK[def.Rarity] or 1
+			local rank = Units.RarityRank[def.Rarity] or 1
 			if rank > bestRank then
 				bestRank = rank
 				bestRarity = def.Rarity
 			end
 
-			local hero = spawnHeroOnSlot(displayFolder :: Folder, slotModel, i, def.Id, false, 1.5)
+			local hero = spawnHeroOnSlot(displayFolder :: Folder, slotModel, i, def.Id, false, 1.55)
 			setPadGlowColor(slotModel, rarityColor)
+			setSlotPlaque(
+				slotModel,
+				true,
+				string.format("%s Lv.%d", def.Name, offer.Level),
+				string.format("%s COINS", Constants.FormatNumber(offer.Price)),
+				rarityColor,
+				Color3.fromRGB(255, 224, 72)
+			)
 
 			local anchor = slotModel:FindFirstChild("HeroAnchor")
 			if anchor and anchor:IsA("BasePart") then
-				emitRevealBurst(anchor, rarityColor, rank >= 3)
+				emitRevealBurst(anchor, rarityColor, rank >= 4)
 				if hero then
 					animateHeroPop(hero, anchor)
 				end
 			end
 
-			SoundController.PlayGachaReveal(def.Rarity)
-			task.wait(0.18)
+			SoundController.PlayGachaReveal(if rank >= 5 then "Legendary" elseif rank == 4 then "Epic" elseif rank == 3 then "Rare" else "Common")
+			task.wait(0.16)
 		end
 	end
 
 	if activeRollTokens[plotId] ~= token or not machine.Parent then return end
 
-	-- Celebrate best rarity on console screen!
-	if bestRarity == "Legendary" then
+	-- Celebrate best rarity briefly, then return screen to FREE ROLL!
+	if bestRarity == "Secret" then
+		setScreenStatus(machine, "SECRET!!", Color3.fromRGB(48, 255, 232), Color3.fromRGB(18, 146, 178))
+	elseif bestRarity == "Mythic" then
+		setScreenStatus(machine, "MYTHIC!!", Color3.fromRGB(255, 78, 138), Color3.fromRGB(186, 24, 86))
+	elseif bestRarity == "Legendary" then
 		setScreenStatus(machine, "LEGENDARY!", Color3.fromRGB(255, 224, 62), Color3.fromRGB(224, 146, 18))
 	elseif bestRarity == "Epic" then
 		setScreenStatus(machine, "EPIC PULL!", Color3.fromRGB(214, 118, 255), Color3.fromRGB(134, 48, 218))
-	elseif bestRarity == "Rare" then
-		setScreenStatus(machine, "RARE PULL!", Color3.fromRGB(84, 198, 255), Color3.fromRGB(36, 118, 218))
 	else
-		setScreenStatus(machine, "6x HEROES!", Color3.fromRGB(72, 232, 108), Color3.fromRGB(20, 142, 56))
+		setScreenStatus(machine, "PICK HEROES", Color3.fromRGB(72, 232, 108), Color3.fromRGB(20, 142, 56))
 	end
 
-	-- Reset console screen prompt back to ready state after 2.8s (heroes remain displayed on pedestals!)
-	task.delay(2.8, function()
+	task.delay(2.4, function()
 		if activeRollTokens[plotId] == token and machine.Parent then
-			setScreenStatus(
-				machine,
-				string.format("ROLL 6x\n%d COINS", Constants.PLOT_ROLL_COST),
-				Color3.fromRGB(72, 232, 108),
-				Color3.fromRGB(20, 142, 56)
-			)
+			setScreenStatus(machine, "FREE ROLL", Color3.fromRGB(72, 232, 108), Color3.fromRGB(20, 142, 56))
 		end
 	end)
 end
 
+local function handleSlotClaimed(plotId: number, slotIndex: number)
+	local machine = getPlotRollMachine(plotId)
+	if not machine then return end
+
+	local displayFolder = machine:FindFirstChild("RollDisplay")
+	if displayFolder then
+		local h = displayFolder:FindFirstChild("SlotHero_" .. tostring(slotIndex))
+		if h then h:Destroy() end
+	end
+
+	local slotsFolder = machine:FindFirstChild("RollSlots")
+	local slotModel = if slotsFolder then slotsFolder:FindFirstChild("RollSlot_" .. tostring(slotIndex)) else nil
+	if slotModel and slotModel:IsA("Model") then
+		setPadGlowColor(slotModel, Color3.fromRGB(82, 246, 118))
+		setSlotPlaque(
+			slotModel,
+			true,
+			"OWNED",
+			"CLAIMED!",
+			Color3.fromRGB(82, 246, 118),
+			Color3.fromRGB(128, 255, 148)
+		)
+		local anchor = slotModel:FindFirstChild("HeroAnchor")
+		if anchor and anchor:IsA("BasePart") then
+			emitRevealBurst(anchor, Color3.fromRGB(92, 255, 128), true)
+		end
+	end
+
+	SoundController.PlayUpgrade()
+end
+
 function PlotRollController.Start()
 	local PlotRollFx = Remotes.Get("PlotRollFx")
-	PlotRollFx.OnClientEvent:Connect(function(plotId: number, results: { { UnitId: string, IsNew: boolean } })
-		if type(plotId) ~= "number" or type(results) ~= "table" then return end
-		task.spawn(playPlotRollSequence, plotId, results)
+	PlotRollFx.OnClientEvent:Connect(function(plotId: number, offers: { { UnitId: string, Level: number, Price: number } })
+		if type(plotId) ~= "number" or type(offers) ~= "table" then return end
+		task.spawn(playPlotRollSequence, plotId, offers)
+	end)
+
+	local PlotSlotClaimed = Remotes.Get("PlotSlotClaimed")
+	PlotSlotClaimed.OnClientEvent:Connect(function(plotId: number, slotIndex: number)
+		if type(plotId) ~= "number" or type(slotIndex) ~= "number" then return end
+		handleSlotClaimed(plotId, slotIndex)
 	end)
 end
 

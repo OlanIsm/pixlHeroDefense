@@ -2,18 +2,18 @@
 
 local Constants = {
 	GAME_NAME = "Pixel Heroes Defense",
-	VERSION = "1.0.0",
+	VERSION = "2.0.0",
 
-	-- Lobby & Gacha Economy
+	-- Lobby Economy
 	STARTING_GEMS = 300,
 	STARTING_LOBBY_COINS = 500,
 	GACHA_SINGLE_COST = 100,
 	GACHA_MULTI_COST = 450,
 	GACHA_MULTI_COUNT = 5,
 	MAX_PARTY_SIZE = 6,
-	STARTER_UNITS = { "archer", "knight", "frost_mage" },
+	STARTER_UNITS = {} :: { string }, -- Start with empty 6-slot navbar; players roll for free & buy heroes!
 
-	-- Stage TD Economy
+	-- Plot TD Economy
 	STARTING_COINS = 150,
 	BASE_SUMMON_COST = 50,
 	SUMMON_COST_INCREMENT = 15,
@@ -21,15 +21,15 @@ local Constants = {
 	SELL_REFUND_RATIO = 0.65,
 	MAX_TOWER_LEVEL = 4,
 
-	-- Stage Rewards (Gems)
+	-- Rewards
 	GEMS_PER_WAVE_CLEARED = 15,
 	VICTORY_BONUS_GEMS = 120,
 
 	-- Plot Upgrade Board (Luck & Coins Multipliers)
 	UPGRADE_MAX_LEVEL = 15,
 
-	-- On-Plot 6-Pedestal Lever Hero Roll Machine
-	PLOT_ROLL_COST = 100,
+	-- On-Plot 6-Pedestal Lever Hero Roll Machine (FREE to pull; pay Coins to claim/buy individual rolled heroes!)
+	PLOT_ROLL_COST = 0,
 	PLOT_ROLL_SLOTS = 6,
 }
 
