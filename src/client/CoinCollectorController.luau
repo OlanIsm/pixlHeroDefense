@@ -130,9 +130,9 @@ do
 end
 
 local plotVisibleCount: { [number]: number } = {}
-local plotPileFolders: { [number]: Folder } = {}
+local plotPileFolders: { [number]: Model } = {}
 
--- Gently ensure subtle warm Bloom is active so glowing golden coins have a crisp shiny halo!
+-- Gently keep Bloom soft & warm so golden coins gleam nicely without blinding washout!
 local function ensureSubtleCoinBloom()
 	local bloom = Lighting:FindFirstChildOfClass("BloomEffect")
 	if not bloom then
@@ -142,9 +142,9 @@ local function ensureSubtleCoinBloom()
 	end
 	if bloom then
 		bloom.Enabled = true
-		bloom.Intensity = math.max(bloom.Intensity, 0.42)
-		bloom.Size = math.max(bloom.Size, 18)
-		bloom.Threshold = math.min(bloom.Threshold, 0.92)
+		bloom.Intensity = 0.20
+		bloom.Size = 12
+		bloom.Threshold = 1.18
 	end
 end
 
@@ -264,7 +264,8 @@ local function makeCoinPart(diam: number, cf: CFrame, toneIdx: number): BasePart
 		c.CanTouch = false
 		c.CastShadow = true
 		c.Color = col
-		c.Material = Enum.Material.Neon -- Soft glowing golden shine with Bloom!
+		c.Material = Enum.Material.SmoothPlastic
+		c.Reflectance = 0.14 -- Crisp golden shine without blinding Neon washout!
 		local aspect = tmpl.Size.Z / math.max(tmpl.Size.X, 0.01)
 		c.Size = Vector3.new(diam, 0.26, diam * aspect)
 		c.CFrame = cf
@@ -279,7 +280,8 @@ local function makeCoinPart(diam: number, cf: CFrame, toneIdx: number): BasePart
 	p.Size = Vector3.new(diam, 0.26, diam)
 	p.CFrame = cf
 	p.Color = col
-	p.Material = Enum.Material.Neon
+	p.Material = Enum.Material.SmoothPlastic
+	p.Reflectance = 0.14
 	return p
 end
 
@@ -315,11 +317,11 @@ local function updateCounterUI(collector: Model, pendingAmount: number, tier: nu
 		end
 	end
 
-	-- Scale shiny star glints, micro sparkles & warm golden glow light with pile size!
+	-- Scale shiny star glints, micro sparkles & soft warm golden glow light with pile size!
 	local starGlints, microSparkle, glowLight = ensureShinyFx(anchor)
-	starGlints.Rate = if tier == 0 then 0 elseif tier == 1 then 7 elseif tier == 2 then 14 else 24
-	microSparkle.Rate = if tier == 0 then 0 elseif tier == 1 then 8 elseif tier == 2 then 16 else 28
-	glowLight.Brightness = if tier == 0 then 0 elseif tier == 1 then 0.55 elseif tier == 2 then 1.05 else 1.55
+	starGlints.Rate = if tier == 0 then 0 elseif tier == 1 then 7 elseif tier == 2 then 14 else 22
+	microSparkle.Rate = if tier == 0 then 0 elseif tier == 1 then 8 elseif tier == 2 then 15 else 24
+	glowLight.Brightness = if tier == 0 then 0 elseif tier == 1 then 0.35 elseif tier == 2 then 0.65 else 0.95
 
 	local shimmer = anchor:FindFirstChild("CoinShimmer", true)
 	if shimmer and shimmer:IsA("ParticleEmitter") then
@@ -362,16 +364,28 @@ local function spawnBulkDropAnim(anchor: BasePart, currentBlocks: number)
 	end)
 end
 
-local function ensurePileFolder(plotId: number, collector: Model): Folder
+local function ensurePileFolder(plotId: number, collector: Model): Model
 	local existing = plotPileFolders[plotId]
 	if existing and existing.Parent == collector then
 		return existing
 	end
 	local old = collector:FindFirstChild("CoinPileBlocks")
 	if old then old:Destroy() end
-	local f = Instance.new("Folder")
+	local f = Instance.new("Model")
 	f.Name = "CoinPileBlocks"
 	f.Parent = collector
+
+	-- Soft warm golden sheen across the whole coin pile (readable 3D details, zero glare!)
+	local hl = Instance.new("Highlight")
+	hl.Name = "CoinSoftGlow"
+	hl.Adornee = f
+	hl.DepthMode = Enum.HighlightDepthMode.Occluded
+	hl.FillColor = Color3.fromRGB(255, 214, 52)
+	hl.FillTransparency = 0.80
+	hl.OutlineColor = Color3.fromRGB(255, 236, 128)
+	hl.OutlineTransparency = 0.55
+	hl.Parent = f
+
 	plotPileFolders[plotId] = f
 	return f
 end
