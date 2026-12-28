@@ -14,6 +14,7 @@ local StageManager = require(script:WaitForChild("StageManager"))
 
 local RequestAction = Remotes.Get("RequestAction")
 local GachaResult = Remotes.Get("GachaResult")
+local PlotRollFx = Remotes.Get("PlotRollFx")
 local ToastMessage = Remotes.Get("ToastMessage")
 
 local World = Workspace:WaitForChild("World")
@@ -32,6 +33,7 @@ bindPlayPrompt()
 
 -- Track player -> assigned Plot (Plot_1 .. Plot_6)
 local playerPlots: { [number]: number } = {}
+local plotRollingUntil: { [number]: number } = {}
 
 local function getPlotFolder(plotId: number): Folder?
 	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
@@ -274,10 +276,109 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 	ToastMessage:FireClient(player, string.format("%s upgraded to x%d!", kind, curLvl + 1), col)
 end
 
+-- On-Plot 6-Pedestal Lever Hero Roll handler!
+local function handlePullPlotLever(player: Player, targetPlotId: number?)
+	local pid = playerPlots[player.UserId] or assignPlot(player)
+	if not pid then
+		ToastMessage:FireClient(player, "No plot assigned yet!", Color3.fromRGB(255, 96, 96))
+		return
+	end
+	if type(targetPlotId) == "number" and targetPlotId ~= pid then
+		ToastMessage:FireClient(player, "Pull the lever on YOUR own plot (Plot " .. pid .. ")!", Color3.fromRGB(255, 175, 72))
+		return
+	end
+
+	local now = os.clock()
+	if (plotRollingUntil[pid] or 0) > now then
+		return
+	end
+
+	local profile = DataManager.Get(player)
+	local cost = Constants.PLOT_ROLL_COST
+	if profile.Coins < cost then
+		ToastMessage:FireClient(player, string.format("Need %s Coins to pull the lever!", Constants.FormatNumber(cost)), Color3.fromRGB(255, 96, 96))
+		return
+	end
+
+	plotRollingUntil[pid] = now + 3.4
+	profile.Coins -= cost
+
+	local results = {}
+	local newCount = 0
+	local bestRarity = "Common"
+	local bestRank = 0
+	for _ = 1, Constants.PLOT_ROLL_SLOTS do
+		local unit = Units.RollGacha(profile.LuckLevel or 1)
+		local isNew = profile.OwnedUnits[unit.Id] == nil
+		profile.OwnedUnits[unit.Id] = (profile.OwnedUnits[unit.Id] or 0) + 1
+		if isNew then
+			newCount += 1
+			if #profile.Party < Constants.MAX_PARTY_SIZE then
+				table.insert(profile.Party, unit.Id)
+			end
+		end
+		local rank = RARITY_RANK[unit.Rarity] or 1
+		if rank > bestRank then
+			bestRank = rank
+			bestRarity = unit.Rarity
+		end
+		table.insert(results, {
+			UnitId = unit.Id,
+			IsNew = isNew,
+		})
+	end
+
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+
+	-- Broadcast lever pull + black silhouette roulette + staggered reveal to everyone!
+	PlotRollFx:FireAllClients(pid, results)
+
+	-- Celebratory toast right as the final 6th pedestal finishes revealing
+	task.delay(3.0, function()
+		if not player.Parent then return end
+		if bestRarity == "Legendary" then
+			ToastMessage:FireClient(player, "LEGENDARY HERO PULLED!", Color3.fromRGB(255, 224, 62))
+		elseif bestRarity == "Epic" then
+			ToastMessage:FireClient(player, "EPIC HERO PULLED!", Color3.fromRGB(214, 118, 255))
+		elseif newCount > 0 then
+			ToastMessage:FireClient(player, string.format("Unlocked %d new hero(es)!", newCount), Color3.fromRGB(92, 246, 118))
+		end
+	end)
+end
+
+-- Bind all 6 PlotRollMachine Pull Levers (both ProximityPrompt 'E' and ClickDetector!)
+local function bindPlotRollLevers()
+	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
+	if not plots then return end
+	for id = 1, 6 do
+		local pf = plots:FindFirstChild("Plot_" .. tostring(id))
+		local machine = if pf then pf:FindFirstChild("PlotRollMachine") else nil
+		if machine then
+			local prompt = machine:FindFirstChild("PullLeverPrompt", true)
+			if prompt and prompt:IsA("ProximityPrompt") then
+				prompt.Triggered:Connect(function(player)
+					handlePullPlotLever(player, id)
+				end)
+			end
+			local click = machine:FindFirstChild("PullLeverClick", true)
+			if click and click:IsA("ClickDetector") then
+				click.MouseClick:Connect(function(player)
+					handlePullPlotLever(player, id)
+				end)
+			end
+		end
+	end
+end
+bindPlotRollLevers()
+
 -- Central Action Router
 RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any)
 	if action == "RollGacha" then
 		handleRollGacha(player, if type(arg1) == "number" then arg1 else 1)
+	elseif action == "PullPlotLever" then
+		handlePullPlotLever(player, if type(arg1) == "number" then arg1 else nil)
 	elseif action == "ToggleParty" then
 		handleToggleParty(player, arg1)
 	elseif action == "EquipBest" then

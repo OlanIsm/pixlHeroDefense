@@ -27,6 +27,10 @@ local Constants = {
 
 	-- Plot Upgrade Board (Luck & Coins Multipliers)
 	UPGRADE_MAX_LEVEL = 15,
+
+	-- On-Plot 6-Pedestal Lever Hero Roll Machine
+	PLOT_ROLL_COST = 100,
+	PLOT_ROLL_SLOTS = 6,
 }
 
 local UPGRADE_COSTS = {

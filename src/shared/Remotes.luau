@@ -11,6 +11,7 @@ local EVENT_NAMES = {
 	"ToastMessage",     -- Server -> Client: crisp notification toast
 	"ProjectileFx",     -- Server -> Client: tower attack projectile/splash VFX
 	"DamagePopup",      -- Server -> Client: floating damage number
+	"PlotRollFx",       -- Server -> Client: 3D lever pull + silhouette roulette + 6-slot hero reveal on plot
 	"RequestAction",    -- Client -> Server: all gameplay actions (RollGacha, ToggleParty, EnterStage, LeaveStage, StartWave, SummonOnPad, UpgradeTower, SellTower, ToggleSpeed, ToggleAutoWave)
 }
 
