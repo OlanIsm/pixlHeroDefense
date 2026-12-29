@@ -199,7 +199,7 @@ local function makeGridTile(props: {
 	lbl.Size = UDim2.new(1, -4, 0, 22)
 	lbl.Position = UDim2.new(0, 2, 1, -24)
 	lbl.BackgroundTransparency = 1
-	lbl.Font = Enum.Font.Cartoon
+	lbl.FontFace = Constants.GAME_FONT
 	lbl.Text = props.Label
 	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	lbl.TextScaled = true
@@ -296,7 +296,7 @@ local function makeCleanStatRow(parent: Instance, name: string, iconImage: strin
 	lbl.Size = UDim2.new(1, -(sz + 12), 0, 50)
 	lbl.Position = UDim2.new(0, sz + 12, 0.5, -25)
 	lbl.BackgroundTransparency = 1
-	lbl.Font = Enum.Font.Cartoon
+	lbl.FontFace = Constants.GAME_FONT
 	lbl.Text = initialText
 	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -420,7 +420,7 @@ local function makeButton(props: {
 	if props.Position then btn.Position = props.Position end
 	if props.Order then btn.LayoutOrder = props.Order end
 	btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	btn.Font = Enum.Font.Cartoon
+	btn.FontFace = Constants.GAME_FONT
 	btn.Text = props.Text
 	btn.TextTransparency = 1
 	btn.AutoButtonColor = true
@@ -436,7 +436,7 @@ local function makeButton(props: {
 	btnLabel.Size = UDim2.new(1, -16, 1, -8)
 	btnLabel.Position = UDim2.new(0, 8, 0, 4)
 	btnLabel.BackgroundTransparency = 1
-	btnLabel.Font = Enum.Font.Cartoon
+	btnLabel.FontFace = Constants.GAME_FONT
 	btnLabel.Text = props.Text
 	btnLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 	btnLabel.TextScaled = true
@@ -697,7 +697,7 @@ function UIBuilder.Create(callbacks: {
 	bpCountBadge.Size = UDim2.fromOffset(22, 16)
 	bpCountBadge.Position = UDim2.new(1, -18, 0, -5)
 	bpCountBadge.BackgroundColor3 = Color3.fromRGB(28, 36, 54)
-	bpCountBadge.Font = Enum.Font.Cartoon
+	bpCountBadge.FontFace = Constants.GAME_FONT
 	bpCountBadge.Text = "0"
 	bpCountBadge.TextColor3 = Color3.fromRGB(255, 232, 92)
 	bpCountBadge.TextScaled = true
@@ -705,6 +705,7 @@ function UIBuilder.Create(callbacks: {
 	bpCountBadge.Parent = backpackBtn
 	corner(bpCountBadge, 6)
 	borderStroke(bpCountBadge, Color3.fromRGB(16, 20, 30), 2)
+	textOutline(bpCountBadge, 1.8)
 
 	local bpScale = Instance.new("UIScale")
 	bpScale.Scale = 1
@@ -797,7 +798,7 @@ function UIBuilder.Create(callbacks: {
 	idxTitle.Size = UDim2.new(0, 240, 0, 42)
 	idxTitle.Position = UDim2.new(0, 68, 0.5, -21)
 	idxTitle.BackgroundTransparency = 1
-	idxTitle.Font = Enum.Font.Cartoon
+	idxTitle.FontFace = Constants.GAME_FONT
 	idxTitle.Text = "Index"
 	idxTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 	idxTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -810,7 +811,7 @@ function UIBuilder.Create(callbacks: {
 	idxCountLbl.Size = UDim2.new(0, 140, 0, 40)
 	idxCountLbl.Position = UDim2.new(1, -206, 0.5, -20)
 	idxCountLbl.BackgroundTransparency = 1
-	idxCountLbl.Font = Enum.Font.Cartoon
+	idxCountLbl.FontFace = Constants.GAME_FONT
 	idxCountLbl.Text = string.format("0/%d", #Units.List)
 	idxCountLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	idxCountLbl.TextXAlignment = Enum.TextXAlignment.Right
@@ -887,7 +888,7 @@ function UIBuilder.Create(callbacks: {
 		nm.Size = UDim2.new(1, -8, 0, 24)
 		nm.Position = UDim2.new(0, 4, 0, 2)
 		nm.BackgroundTransparency = 1
-		nm.Font = Enum.Font.Cartoon
+		nm.FontFace = Constants.GAME_FONT
 		nm.Text = "???"
 		nm.TextColor3 = Color3.fromRGB(255, 255, 255)
 		nm.TextScaled = true
@@ -904,7 +905,7 @@ function UIBuilder.Create(callbacks: {
 		rarLbl.Size = UDim2.new(1, -8, 0, 24)
 		rarLbl.Position = UDim2.new(0, 4, 1, -46)
 		rarLbl.BackgroundTransparency = 1
-		rarLbl.Font = Enum.Font.Cartoon
+		rarLbl.FontFace = Constants.GAME_FONT
 		rarLbl.Text = unit.Rarity
 		rarLbl.TextColor3 = rarTextCol
 		rarLbl.TextScaled = true
@@ -918,7 +919,7 @@ function UIBuilder.Create(callbacks: {
 		chanceLbl.Size = UDim2.new(1, -8, 0, 21)
 		chanceLbl.Position = UDim2.new(0, 4, 1, -23)
 		chanceLbl.BackgroundTransparency = 1
-		chanceLbl.Font = Enum.Font.Cartoon
+		chanceLbl.FontFace = Constants.GAME_FONT
 		chanceLbl.Text = unit.OneInLabel
 		chanceLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 		chanceLbl.TextScaled = true
@@ -947,7 +948,7 @@ function UIBuilder.Create(callbacks: {
 	idxMilestoneTitle.Size = UDim2.new(1, -16, 0, 24)
 	idxMilestoneTitle.Position = UDim2.new(0, 8, 0, 5)
 	idxMilestoneTitle.BackgroundTransparency = 1
-	idxMilestoneTitle.Font = Enum.Font.Cartoon
+	idxMilestoneTitle.FontFace = Constants.GAME_FONT
 	idxMilestoneTitle.Text = "Find 5 heroes for +5% Luck  (now +0%)"
 	idxMilestoneTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 	idxMilestoneTitle.TextScaled = true
@@ -977,7 +978,7 @@ function UIBuilder.Create(callbacks: {
 	local idxBarLbl = Instance.new("TextLabel")
 	idxBarLbl.Size = UDim2.fromScale(1, 1)
 	idxBarLbl.BackgroundTransparency = 1
-	idxBarLbl.Font = Enum.Font.Cartoon
+	idxBarLbl.FontFace = Constants.GAME_FONT
 	idxBarLbl.Text = "0/5"
 	idxBarLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	idxBarLbl.TextScaled = true
@@ -1025,7 +1026,7 @@ function UIBuilder.Create(callbacks: {
 	pTitle.Size = UDim2.new(1, -135, 0, 42)
 	pTitle.Position = UDim2.new(0, 70, 0.5, -21)
 	pTitle.BackgroundTransparency = 1
-	pTitle.Font = Enum.Font.Cartoon
+	pTitle.FontFace = Constants.GAME_FONT
 	pTitle.Text = "MY TROOPS"
 	pTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 	pTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1049,7 +1050,7 @@ function UIBuilder.Create(callbacks: {
 	troopsCountLbl.Size = UDim2.new(1, -142, 0, 34)
 	troopsCountLbl.Position = UDim2.new(0, 4, 0, 2)
 	troopsCountLbl.BackgroundTransparency = 1
-	troopsCountLbl.Font = Enum.Font.Cartoon
+	troopsCountLbl.FontFace = Constants.GAME_FONT
 	troopsCountLbl.Text = "0 Troops on Battle"
 	troopsCountLbl.TextColor3 = Color3.fromRGB(238, 244, 255)
 	troopsCountLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -1104,7 +1105,7 @@ function UIBuilder.Create(callbacks: {
 	inspName.Size = UDim2.new(1, -16, 0, 32)
 	inspName.Position = UDim2.new(0, 8, 0, 8)
 	inspName.BackgroundTransparency = 1
-	inspName.Font = Enum.Font.Cartoon
+	inspName.FontFace = Constants.GAME_FONT
 	inspName.Text = "No Troop Selected"
 	inspName.TextColor3 = Color3.fromRGB(255, 255, 255)
 	inspName.TextScaled = true
@@ -1116,7 +1117,7 @@ function UIBuilder.Create(callbacks: {
 	inspRarity.Size = UDim2.new(1, -16, 0, 20)
 	inspRarity.Position = UDim2.new(0, 8, 0, 40)
 	inspRarity.BackgroundTransparency = 1
-	inspRarity.Font = Enum.Font.Cartoon
+	inspRarity.FontFace = Constants.GAME_FONT
 	inspRarity.Text = "Deploy units from Hotbar!"
 	inspRarity.TextColor3 = Color3.fromRGB(168, 184, 212)
 	inspRarity.TextScaled = true
@@ -1144,7 +1145,7 @@ function UIBuilder.Create(callbacks: {
 	inspStatsLbl.Size = UDim2.new(1, -14, 1, -10)
 	inspStatsLbl.Position = UDim2.new(0, 7, 0, 5)
 	inspStatsLbl.BackgroundTransparency = 1
-	inspStatsLbl.Font = Enum.Font.Cartoon
+	inspStatsLbl.FontFace = Constants.GAME_FONT
 	inspStatsLbl.Text = "LEVEL: -\nDAMAGE: -"
 	inspStatsLbl.TextColor3 = Color3.fromRGB(255, 232, 128)
 	inspStatsLbl.TextScaled = true
@@ -1200,7 +1201,7 @@ function UIBuilder.Create(callbacks: {
 	bpTitle.Size = UDim2.new(0.45, 0, 1, 0)
 	bpTitle.Position = UDim2.new(0, 8, 0, 0)
 	bpTitle.BackgroundTransparency = 1
-	bpTitle.Font = Enum.Font.Cartoon
+	bpTitle.FontFace = Constants.GAME_FONT
 	bpTitle.Text = "BACKPACK"
 	bpTitle.TextColor3 = Color3.fromRGB(255, 224, 92)
 	bpTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1213,12 +1214,13 @@ function UIBuilder.Create(callbacks: {
 	bpSubLbl.Size = UDim2.new(0.42, 0, 0.72, 0)
 	bpSubLbl.Position = UDim2.new(0.45, 0, 0.14, 0)
 	bpSubLbl.BackgroundTransparency = 1
-	bpSubLbl.Font = Enum.Font.Cartoon
+	bpSubLbl.FontFace = Constants.GAME_FONT
 	bpSubLbl.Text = "Click unit to Equip / Unequip Hotbar"
 	bpSubLbl.TextColor3 = Color3.fromRGB(196, 214, 244)
 	bpSubLbl.TextScaled = true
 	bpSubLbl.ZIndex = 8
 	bpSubLbl.Parent = bpTopBar
+	textOutline(bpSubLbl, 2.0)
 
 	local bpClose = makeButton({ Name = "CloseBackpack", Text = "X", Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -44, 0.5, -20), Color = Color3.fromRGB(242, 82, 82), Parent = bpTopBar })
 	bpClose.ZIndex = 9
@@ -1267,7 +1269,7 @@ function UIBuilder.Create(callbacks: {
 	aTitle.Size = UDim2.new(1, -70, 0, 40)
 	aTitle.Position = UDim2.new(0, 18, 0, 10)
 	aTitle.BackgroundTransparency = 1
-	aTitle.Font = Enum.Font.Cartoon
+	aTitle.FontFace = Constants.GAME_FONT
 	aTitle.Text = "FAST TELEPORT AREAS"
 	aTitle.TextColor3 = Color3.fromRGB(255, 224, 96)
 	aTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1318,7 +1320,7 @@ function UIBuilder.Create(callbacks: {
 	sTitle.Size = UDim2.new(1, -70, 0, 40)
 	sTitle.Position = UDim2.new(0, 18, 0, 10)
 	sTitle.BackgroundTransparency = 1
-	sTitle.Font = Enum.Font.Cartoon
+	sTitle.FontFace = Constants.GAME_FONT
 	sTitle.Text = "GEM STORE & PACKS (DEMO)"
 	sTitle.TextColor3 = Color3.fromRGB(255, 148, 198)
 	sTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1365,7 +1367,7 @@ function UIBuilder.Create(callbacks: {
 		tag.Size = UDim2.new(1, -12, 0, 20)
 		tag.Position = UDim2.new(0, 6, 0, 4)
 		tag.BackgroundTransparency = 1
-		tag.Font = Enum.Font.Cartoon
+		tag.FontFace = Constants.GAME_FONT
 		tag.Text = item.Tag
 		tag.TextColor3 = Color3.fromRGB(255, 242, 150)
 		tag.TextScaled = true
@@ -1386,7 +1388,7 @@ function UIBuilder.Create(callbacks: {
 		nm.Size = UDim2.new(1, -10, 0, 26)
 		nm.Position = UDim2.new(0, 5, 0, 94)
 		nm.BackgroundTransparency = 1
-		nm.Font = Enum.Font.Cartoon
+		nm.FontFace = Constants.GAME_FONT
 		nm.Text = item.Name
 		nm.TextColor3 = Color3.fromRGB(255, 255, 255)
 		nm.TextScaled = true
@@ -1444,7 +1446,7 @@ function UIBuilder.Create(callbacks: {
 	qTitle.Size = UDim2.new(1, -70, 0, 40)
 	qTitle.Position = UDim2.new(0, 18, 0, 10)
 	qTitle.BackgroundTransparency = 1
-	qTitle.Font = Enum.Font.Cartoon
+	qTitle.FontFace = Constants.GAME_FONT
 	qTitle.Text = "DAILY QUESTS"
 	qTitle.TextColor3 = Color3.fromRGB(142, 255, 162)
 	qTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1491,7 +1493,7 @@ function UIBuilder.Create(callbacks: {
 		qt.Size = UDim2.new(0.68, 0, 0, 26)
 		qt.Position = UDim2.new(0, 14, 0, 8)
 		qt.BackgroundTransparency = 1
-		qt.Font = Enum.Font.Cartoon
+		qt.FontFace = Constants.GAME_FONT
 		qt.Text = qd.Title
 		qt.TextColor3 = Color3.fromRGB(255, 255, 255)
 		qt.TextXAlignment = Enum.TextXAlignment.Left
@@ -1504,7 +1506,7 @@ function UIBuilder.Create(callbacks: {
 		rew.Size = UDim2.new(0.28, -12, 0, 26)
 		rew.Position = UDim2.new(0.72, 0, 0, 8)
 		rew.BackgroundTransparency = 1
-		rew.Font = Enum.Font.Cartoon
+		rew.FontFace = Constants.GAME_FONT
 		rew.Text = qd.Reward
 		rew.TextColor3 = Color3.fromRGB(255, 232, 92)
 		rew.TextXAlignment = Enum.TextXAlignment.Right
@@ -1534,7 +1536,7 @@ function UIBuilder.Create(callbacks: {
 		local progLbl = Instance.new("TextLabel")
 		progLbl.Size = UDim2.fromScale(1, 1)
 		progLbl.BackgroundTransparency = 1
-		progLbl.Font = Enum.Font.Cartoon
+		progLbl.FontFace = Constants.GAME_FONT
 		progLbl.Text = string.format("0 / %d", qd.Goal)
 		progLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 		progLbl.TextScaled = true
@@ -1566,7 +1568,7 @@ function UIBuilder.Create(callbacks: {
 	setTitle.Size = UDim2.new(1, -90, 0, 46)
 	setTitle.Position = UDim2.new(0, 22, 0, 10)
 	setTitle.BackgroundTransparency = 1
-	setTitle.Font = Enum.Font.Cartoon
+	setTitle.FontFace = Constants.GAME_FONT
 	setTitle.Text = "SETTINGS"
 	setTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 	setTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1609,7 +1611,7 @@ function UIBuilder.Create(callbacks: {
 	musicLbl.Size = UDim2.new(0.55, 0, 0, 30)
 	musicLbl.Position = UDim2.new(0, 14, 0, 8)
 	musicLbl.BackgroundTransparency = 1
-	musicLbl.Font = Enum.Font.Cartoon
+	musicLbl.FontFace = Constants.GAME_FONT
 	musicLbl.Text = "Jazz Music"
 	musicLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	musicLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -1656,7 +1658,7 @@ function UIBuilder.Create(callbacks: {
 	local volPctLbl = Instance.new("TextLabel")
 	volPctLbl.Size = UDim2.fromScale(1, 1)
 	volPctLbl.BackgroundTransparency = 1
-	volPctLbl.Font = Enum.Font.Cartoon
+	volPctLbl.FontFace = Constants.GAME_FONT
 	volPctLbl.Text = string.format("%d%%", math.floor(SoundController.GetMusicVolume() * 100 + 0.5))
 	volPctLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	volPctLbl.TextScaled = true
@@ -1694,19 +1696,20 @@ function UIBuilder.Create(callbacks: {
 	trackHeader.Size = UDim2.new(1, -126, 0, 20)
 	trackHeader.Position = UDim2.new(0, 14, 0, 6)
 	trackHeader.BackgroundTransparency = 1
-	trackHeader.Font = Enum.Font.Cartoon
+	trackHeader.FontFace = Constants.GAME_FONT
 	trackHeader.Text = "NOW PLAYING"
 	trackHeader.TextColor3 = Color3.fromRGB(176, 208, 255)
 	trackHeader.TextXAlignment = Enum.TextXAlignment.Left
 	trackHeader.TextScaled = true
 	trackHeader.ZIndex = 4
 	trackHeader.Parent = trackCard
+	textOutline(trackHeader, 1.8)
 
 	local trackNameLbl = Instance.new("TextLabel")
 	trackNameLbl.Size = UDim2.new(1, -126, 0, 28)
 	trackNameLbl.Position = UDim2.new(0, 14, 0, 28)
 	trackNameLbl.BackgroundTransparency = 1
-	trackNameLbl.Font = Enum.Font.Cartoon
+	trackNameLbl.FontFace = Constants.GAME_FONT
 	trackNameLbl.Text = SoundController.GetCurrentTrackName()
 	trackNameLbl.TextColor3 = Color3.fromRGB(255, 240, 152)
 	trackNameLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -1740,7 +1743,7 @@ function UIBuilder.Create(callbacks: {
 	sfxLbl.Size = UDim2.new(0.62, 0, 0, 32)
 	sfxLbl.Position = UDim2.new(0, 14, 0.5, -16)
 	sfxLbl.BackgroundTransparency = 1
-	sfxLbl.Font = Enum.Font.Cartoon
+	sfxLbl.FontFace = Constants.GAME_FONT
 	sfxLbl.Text = "Sound Effects (SFX)"
 	sfxLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	sfxLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -1775,7 +1778,7 @@ function UIBuilder.Create(callbacks: {
 	shadLbl.Size = UDim2.new(0.62, 0, 0, 32)
 	shadLbl.Position = UDim2.new(0, 14, 0.5, -16)
 	shadLbl.BackgroundTransparency = 1
-	shadLbl.Font = Enum.Font.Cartoon
+	shadLbl.FontFace = Constants.GAME_FONT
 	shadLbl.Text = "Shadows"
 	shadLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	shadLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -1909,7 +1912,7 @@ function UIBuilder.Create(callbacks: {
 		t1.Size = UDim2.new(1, -140, 0, 28)
 		t1.Position = UDim2.new(0, 66, 0, 6)
 		t1.BackgroundTransparency = 1
-		t1.Font = Enum.Font.Cartoon
+		t1.FontFace = Constants.GAME_FONT
 		t1.Text = area.Title
 		t1.TextColor3 = Color3.fromRGB(255, 255, 255)
 		t1.TextXAlignment = Enum.TextXAlignment.Left
@@ -1922,7 +1925,7 @@ function UIBuilder.Create(callbacks: {
 		t2.Size = UDim2.new(1, -140, 0, 20)
 		t2.Position = UDim2.new(0, 66, 0, 35)
 		t2.BackgroundTransparency = 1
-		t2.Font = Enum.Font.Cartoon
+		t2.FontFace = Constants.GAME_FONT
 		t2.Text = area.Sub
 		t2.TextColor3 = Color3.fromRGB(242, 248, 255)
 		t2.TextXAlignment = Enum.TextXAlignment.Left
@@ -1935,7 +1938,7 @@ function UIBuilder.Create(callbacks: {
 		tpBadge.Size = UDim2.fromOffset(64, 34)
 		tpBadge.Position = UDim2.new(1, -76, 0.5, -17)
 		tpBadge.BackgroundColor3 = Color3.fromRGB(20, 26, 40)
-		tpBadge.Font = Enum.Font.Cartoon
+		tpBadge.FontFace = Constants.GAME_FONT
 		tpBadge.Text = "GO"
 		tpBadge.TextColor3 = Color3.fromRGB(255, 255, 255)
 		tpBadge.TextScaled = true
@@ -2020,7 +2023,7 @@ function UIBuilder.Create(callbacks: {
 		lbl.Size = UDim2.fromOffset(560, 40)
 		lbl.Position = UDim2.new(0.5, 0, 0, 92)
 		lbl.BackgroundTransparency = 1
-		lbl.Font = Enum.Font.Cartoon
+		lbl.FontFace = Constants.GAME_FONT
 		lbl.Text = text
 		lbl.TextColor3 = Color3.fromRGB(255, 255, 255) -- Pure crisp white text!
 		lbl.TextScaled = true
@@ -2428,7 +2431,7 @@ function UIBuilder.Create(callbacks: {
 
 					local nm = Instance.new("TextLabel")
 					nm.Size = UDim2.new(1, -6, 0, 20); nm.Position = UDim2.new(0, 3, 0, 2)
-					nm.BackgroundTransparency = 1; nm.Font = Enum.Font.Cartoon; nm.Text = u.Name
+					nm.BackgroundTransparency = 1; nm.FontFace = Constants.GAME_FONT; nm.Text = u.Name
 					nm.TextColor3 = Color3.fromRGB(255, 255, 255); nm.TextScaled = true; nm.ZIndex = 9; nm.Parent = card
 					textOutline(nm, 2.2)
 
@@ -2436,7 +2439,7 @@ function UIBuilder.Create(callbacks: {
 
 					local lv = Instance.new("TextLabel")
 					lv.Size = UDim2.new(1, -6, 0, 22); lv.Position = UDim2.new(0, 3, 1, -24)
-					lv.BackgroundTransparency = 1; lv.Font = Enum.Font.Cartoon; lv.Text = "Lv." .. tostring(pe.Level or 1)
+					lv.BackgroundTransparency = 1; lv.FontFace = Constants.GAME_FONT; lv.Text = "Lv." .. tostring(pe.Level or 1)
 					lv.TextColor3 = Color3.fromRGB(255, 234, 112); lv.TextScaled = true; lv.ZIndex = 9; lv.Parent = card
 					textOutline(lv, 2)
 
@@ -2472,9 +2475,10 @@ function UIBuilder.Create(callbacks: {
 			if #invUnits == 0 then
 				local empty = Instance.new("TextLabel")
 				empty.Size = UDim2.fromOffset(380, 40)
-				empty.BackgroundTransparency = 1; empty.Font = Enum.Font.Cartoon
+				empty.BackgroundTransparency = 1; empty.FontFace = Constants.GAME_FONT
 				empty.Text = "Backpack Empty — Roll & buy heroes!"
 				empty.TextColor3 = Color3.fromRGB(168, 184, 212); empty.TextScaled = true; empty.ZIndex = 8; empty.Parent = backpackScroll
+				textOutline(empty, 2.2)
 			else
 				for idx, inst in ipairs(invUnits) do
 					local u = Units.ById[inst.UnitId]
@@ -2495,13 +2499,13 @@ function UIBuilder.Create(callbacks: {
 
 						local lv = Instance.new("TextLabel")
 						lv.Size = UDim2.new(1, -6, 0, 16); lv.Position = UDim2.new(0, 3, 1, -34)
-						lv.BackgroundTransparency = 1; lv.Font = Enum.Font.Cartoon; lv.Text = "Lv." .. tostring(inst.Level)
+						lv.BackgroundTransparency = 1; lv.FontFace = Constants.GAME_FONT; lv.Text = "Lv." .. tostring(inst.Level)
 						lv.TextColor3 = Color3.fromRGB(255, 234, 112); lv.TextScaled = true; lv.ZIndex = 9; lv.Parent = tile
 						textOutline(lv, 1.8)
 
 						local nm = Instance.new("TextLabel")
 						nm.Size = UDim2.new(1, -6, 0, 18); nm.Position = UDim2.new(0, 3, 1, -19)
-						nm.BackgroundTransparency = 1; nm.Font = Enum.Font.Cartoon; nm.Text = u.Name
+						nm.BackgroundTransparency = 1; nm.FontFace = Constants.GAME_FONT; nm.Text = u.Name
 						nm.TextColor3 = Color3.fromRGB(255, 255, 255); nm.TextScaled = true; nm.ZIndex = 9; nm.Parent = tile
 						textOutline(nm, 1.8)
 
@@ -2509,9 +2513,10 @@ function UIBuilder.Create(callbacks: {
 							local tag = Instance.new("TextLabel")
 							tag.Size = UDim2.fromOffset(38, 15); tag.Position = UDim2.new(1, -40, 0, 2)
 							tag.BackgroundColor3 = Color3.fromRGB(36, 178, 66)
-							tag.Font = Enum.Font.Cartoon; tag.Text = "BAR"; tag.TextColor3 = Color3.fromRGB(255, 255, 255)
+							tag.FontFace = Constants.GAME_FONT; tag.Text = "BAR"; tag.TextColor3 = Color3.fromRGB(255, 255, 255)
 							tag.TextScaled = true; tag.ZIndex = 10; tag.Parent = tile
 							corner(tag, 4)
+							textOutline(tag, 1.6)
 						end
 
 						tile.MouseButton1Click:Connect(function()
@@ -2562,7 +2567,7 @@ function UIBuilder.Create(callbacks: {
 				num.Size = UDim2.fromOffset(14, 14)
 				num.Position = UDim2.new(0, 3, 0, 2)
 				num.BackgroundTransparency = 1
-				num.Font = Enum.Font.Cartoon
+				num.FontFace = Constants.GAME_FONT
 				num.Text = tostring(slotIdx)
 				num.TextColor3 = Color3.fromRGB(220, 234, 255)
 				num.TextScaled = true
@@ -2596,7 +2601,7 @@ function UIBuilder.Create(callbacks: {
 					nm.Size = UDim2.new(1, -4, 0, 16)
 					nm.Position = UDim2.new(0, 2, 1, -18)
 					nm.BackgroundTransparency = 1
-					nm.Font = Enum.Font.Cartoon
+					nm.FontFace = Constants.GAME_FONT
 					nm.Text = weaponDef.Name
 					nm.TextColor3 = Color3.fromRGB(255, 255, 255)
 					nm.TextScaled = true
@@ -2624,7 +2629,7 @@ function UIBuilder.Create(callbacks: {
 						nm.Size = UDim2.new(1, -4, 0, 16)
 						nm.Position = UDim2.new(0, 2, 1, -18)
 						nm.BackgroundTransparency = 1
-						nm.Font = Enum.Font.Cartoon
+						nm.FontFace = Constants.GAME_FONT
 						nm.Text = "Lv." .. tostring(inst.Level)
 						nm.TextColor3 = Color3.fromRGB(255, 236, 112)
 						nm.TextScaled = true
@@ -2642,12 +2647,13 @@ function UIBuilder.Create(callbacks: {
 						local emptyLbl = Instance.new("TextLabel")
 						emptyLbl.Size = UDim2.fromScale(1, 1)
 						emptyLbl.BackgroundTransparency = 1
-						emptyLbl.Font = Enum.Font.Cartoon
+						emptyLbl.FontFace = Constants.GAME_FONT
 						emptyLbl.Text = "+"
 						emptyLbl.TextColor3 = Color3.fromRGB(112, 128, 158)
 						emptyLbl.TextScaled = true
 						emptyLbl.ZIndex = 3
 						emptyLbl.Parent = slot
+						textOutline(emptyLbl, 2.0)
 					end
 				end
 

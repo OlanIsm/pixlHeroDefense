@@ -114,7 +114,7 @@ function FxController.SpawnDamagePopup(worldPos: Vector3, dmg: number)
 	local lbl = Instance.new("TextLabel")
 	lbl.Size = UDim2.fromScale(1, 1)
 	lbl.BackgroundTransparency = 1
-	lbl.Font = Enum.Font.Cartoon
+	lbl.FontFace = Font.new("rbxasset://fonts/families/ComicNeueAngular.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal)
 	lbl.Text = "-" .. tostring(dmg)
 	lbl.TextColor3 = Color3.fromRGB(255, 232, 92)
 	lbl.TextStrokeColor3 = Color3.fromRGB(30, 20, 12)

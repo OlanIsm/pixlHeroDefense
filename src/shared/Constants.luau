@@ -3,6 +3,7 @@
 local Constants = {
 	GAME_NAME = "Roll Heroes Defense",
 	VERSION = "2.1.0",
+	GAME_FONT = Font.new("rbxasset://fonts/families/ComicNeueAngular.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal),
 
 	-- Lobby Economy
 	STARTING_GEMS = 300,
