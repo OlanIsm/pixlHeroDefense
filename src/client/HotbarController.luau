@@ -31,6 +31,7 @@ local onActiveSlotChanged: ((number?) -> ())? = nil
 local onPlaceOnPlateCallback: ((instanceId: string, plateIndex: number) -> ())? = nil
 local onMeleeAttackCallback: (() -> ())? = nil
 local onSelectPlacedTroopCallback: ((placedId: string?) -> ())? = nil
+local onToggleBackpackCallback: (() -> ())? = nil
 
 -- ============================================================
 -- GORGEOUS DASHED-PERIMETER ATTACK RADIUS RING (1:1 Reference!)
@@ -437,11 +438,13 @@ function HotbarController.Start(callbacks: {
 	OnPlaceOnPlate: ((instanceId: string, plateIndex: number) -> ())?,
 	OnMeleeAttack: (() -> ())?,
 	OnSelectPlacedTroop: ((placedId: string?) -> ())?,
+	OnToggleBackpack: (() -> ())?,
 })
 	onActiveSlotChanged = callbacks.OnActiveSlotChanged
 	onPlaceOnPlateCallback = callbacks.OnPlaceOnPlate
 	onMeleeAttackCallback = callbacks.OnMeleeAttack
 	onSelectPlacedTroopCallback = callbacks.OnSelectPlacedTroop
+	onToggleBackpackCallback = callbacks.OnToggleBackpack
 
 	localPlayer.CharacterAdded:Connect(function()
 		task.wait(0.25)
@@ -531,6 +534,11 @@ function HotbarController.Start(callbacks: {
 			if slotIdx then
 				SoundController.PlayClick()
 				HotbarController.SelectSlot(slotIdx)
+			elseif input.KeyCode == Enum.KeyCode.G then
+				SoundController.PlayClick()
+				if onToggleBackpackCallback then
+					onToggleBackpackCallback()
+				end
 			elseif input.KeyCode == Enum.KeyCode.Q and activeSlot ~= nil then
 				SoundController.PlayClose()
 				HotbarController.SelectSlot(nil)

@@ -232,6 +232,7 @@ type CurrencyTracker = {
 	IconWrap: Frame,
 	IconImage: string,
 	Label: TextLabel,
+	Prefix: string,
 	BaseLabelPos: UDim2,
 	RowScale: UIScale,
 	IconScale: UIScale,
@@ -245,7 +246,7 @@ type CurrencyTracker = {
 	Initialized: boolean,
 }
 
-local function makeCleanStatRow(parent: Instance, name: string, iconImage: string, textColor: Color3, initialText: string, order: number, iconSize: number?): CurrencyTracker
+local function makeCleanStatRow(parent: Instance, name: string, iconImage: string, textColor: Color3, initialText: string, order: number, iconSize: number?, prefix: string?): CurrencyTracker
 	local sz = iconSize or 62
 	local row = Instance.new("Frame")
 	row.Name = name
@@ -306,6 +307,7 @@ local function makeCleanStatRow(parent: Instance, name: string, iconImage: strin
 		IconWrap = iconWrap,
 		IconImage = iconImage,
 		Label = lbl,
+		Prefix = prefix or "",
 		BaseLabelPos = lbl.Position,
 		RowScale = rowScale,
 		IconScale = iconScale,
@@ -327,7 +329,7 @@ local function animateTrackerTo(tr: CurrencyTracker, newValue: number, durationS
 		tr.Displayed = newValue
 		tr.Target = newValue
 		tr.ServerValue = newValue
-		tr.Label.Text = Constants.FormatNumber(newValue)
+		tr.Label.Text = tr.Prefix .. Constants.FormatNumber(newValue)
 		return
 	end
 
@@ -341,7 +343,7 @@ local function animateTrackerTo(tr: CurrencyTracker, newValue: number, durationS
 	if not gained then
 		-- Instant clean deduct (tiny subtle dip)
 		tr.Displayed = newValue
-		tr.Label.Text = Constants.FormatNumber(newValue)
+		tr.Label.Text = tr.Prefix .. Constants.FormatNumber(newValue)
 		TweenService:Create(tr.RowScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
 		task.delay(0.08, function()
 			if tr.AnimToken == myToken then
@@ -365,14 +367,14 @@ local function animateTrackerTo(tr: CurrencyTracker, newValue: number, durationS
 			local eased = 1 - (1 - a) * (1 - a) * (1 - a)
 			local cur = math.floor(startVal + (newValue - startVal) * eased + 0.5)
 			tr.Displayed = cur
-			tr.Label.Text = Constants.FormatNumber(cur)
+			tr.Label.Text = tr.Prefix .. Constants.FormatNumber(cur)
 			if a >= 1 then break end
 			RunService.RenderStepped:Wait()
 		end
 
 		if tr.AnimToken == myToken then
 			tr.Displayed = newValue
-			tr.Label.Text = Constants.FormatNumber(newValue)
+			tr.Label.Text = tr.Prefix .. Constants.FormatNumber(newValue)
 			TweenService:Create(tr.RowScale, TweenInfo.new(0.30, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
 			TweenService:Create(tr.IconScale, TweenInfo.new(0.30, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
 			TweenService:Create(tr.Label, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextColor3 = tr.BaseColor }):Play()
@@ -646,10 +648,10 @@ function UIBuilder.Create(callbacks: {
 
 	local bossHeartsRow = makeCleanStatRow(statsStack, "BossHeartsStat", ICONS.BossHeart, Color3.fromRGB(255, 92, 112), "0", 1, 64)
 	local gemsRow = makeCleanStatRow(statsStack, "PurpleGemsStat", ICONS.PurpleGem, Color3.fromRGB(218, 138, 255), "300", 2, 64)
-	local lobbyCoinsRow = makeCleanStatRow(statsStack, "LobbyCoinsStat", ICONS.Coins, Color3.fromRGB(255, 224, 72), "500", 3, 64)
+	local lobbyCoinsRow = makeCleanStatRow(statsStack, "LobbyCoinsStat", ICONS.Coins, Color3.fromRGB(255, 224, 72), "$500", 3, 64, "$")
 
 	-- ============================================================
-	-- COMPACT BOTTOM 6-SLOT HOTBAR + BACKPACK ICON BUTTON ABOVE IT!
+	-- DOCK-FREE TRANSLUCENT 6-SLOT HOTBAR + BACKPACK [G] BUTTON ABOVE IT!
 	-- ============================================================
 	local backpackBtn = Instance.new("TextButton")
 	backpackBtn.Name = "BackpackToggleBtn"
@@ -681,20 +683,20 @@ function UIBuilder.Create(callbacks: {
 	bpIco.ZIndex = 3
 	bpIco.Parent = bpInner
 
-	local bpCountBadge = Instance.new("TextLabel")
-	bpCountBadge.Name = "CountBadge"
-	bpCountBadge.Size = UDim2.fromOffset(22, 16)
-	bpCountBadge.Position = UDim2.new(1, -18, 0, -5)
-	bpCountBadge.BackgroundColor3 = Color3.fromRGB(28, 36, 54)
-	bpCountBadge.FontFace = Constants.GAME_FONT
-	bpCountBadge.Text = "0"
-	bpCountBadge.TextColor3 = Color3.fromRGB(255, 232, 92)
-	bpCountBadge.TextScaled = true
-	bpCountBadge.ZIndex = 5
-	bpCountBadge.Parent = backpackBtn
-	corner(bpCountBadge, 6)
-	borderStroke(bpCountBadge, Color3.fromRGB(16, 20, 30), 2)
-	textOutline(bpCountBadge, 1.8)
+	local bpKeyBadge = Instance.new("TextLabel")
+	bpKeyBadge.Name = "KeybindBadge"
+	bpKeyBadge.Size = UDim2.fromOffset(20, 18)
+	bpKeyBadge.Position = UDim2.new(1, -16, 0, -5)
+	bpKeyBadge.BackgroundColor3 = Color3.fromRGB(24, 28, 42)
+	bpKeyBadge.FontFace = Constants.GAME_FONT
+	bpKeyBadge.Text = "G"
+	bpKeyBadge.TextColor3 = Color3.fromRGB(255, 232, 92)
+	bpKeyBadge.TextScaled = true
+	bpKeyBadge.ZIndex = 5
+	bpKeyBadge.Parent = backpackBtn
+	corner(bpKeyBadge, 6)
+	borderStroke(bpKeyBadge, Color3.fromRGB(12, 14, 22), 2.2)
+	textOutline(bpKeyBadge, 1.8)
 
 	local bpScale = Instance.new("UIScale")
 	bpScale.Scale = 1
@@ -706,17 +708,14 @@ function UIBuilder.Create(callbacks: {
 		TweenService:Create(bpScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
 	end)
 
+	-- Dock-free transparent container holding 6 separate translucent rounded square slots!
 	local lobbyPartyBar = Instance.new("Frame")
 	lobbyPartyBar.Name = "CompactHotbar"
 	lobbyPartyBar.AnchorPoint = Vector2.new(0.5, 1)
-	lobbyPartyBar.Size = UDim2.fromOffset(396, 70)
+	lobbyPartyBar.Size = UDim2.fromOffset(440, 68)
 	lobbyPartyBar.Position = UDim2.new(0.5, 0, 1, -10)
-	lobbyPartyBar.BackgroundColor3 = Color3.fromRGB(22, 28, 42)
-	lobbyPartyBar.BackgroundTransparency = 0.14
+	lobbyPartyBar.BackgroundTransparency = 1
 	lobbyPartyBar.Parent = gui
-	corner(lobbyPartyBar, 13)
-	borderStroke(lobbyPartyBar, Color3.fromRGB(14, 18, 28), 3.2)
-	addStudOverlay(lobbyPartyBar, 16, 0.86, 13, Color3.fromRGB(255, 255, 255))
 
 	local partyBarScale = Instance.new("UIScale")
 	partyBarScale.Scale = 1
@@ -724,8 +723,7 @@ function UIBuilder.Create(callbacks: {
 
 	local lobbyPartySlots = Instance.new("Frame")
 	lobbyPartySlots.Name = "Slots"
-	lobbyPartySlots.Size = UDim2.new(1, -14, 1, -10)
-	lobbyPartySlots.Position = UDim2.new(0, 7, 0, 5)
+	lobbyPartySlots.Size = UDim2.fromScale(1, 1)
 	lobbyPartySlots.BackgroundTransparency = 1
 	lobbyPartySlots.ZIndex = 2
 	lobbyPartySlots.Parent = lobbyPartyBar
@@ -734,7 +732,7 @@ function UIBuilder.Create(callbacks: {
 	lpsLayout.FillDirection = Enum.FillDirection.Horizontal
 	lpsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	lpsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	lpsLayout.Padding = UDim.new(0, 6)
+	lpsLayout.Padding = UDim.new(0, 8)
 	lpsLayout.Parent = lobbyPartySlots
 
 	-- ============================================================
@@ -1163,76 +1161,127 @@ function UIBuilder.Create(callbacks: {
 	end)
 
 	-- ============================================================
-	-- MODAL 2B: BACKPACK MODAL (All Units in Inventory EXCEPT Deployed Troops!)
+	-- MODAL 2B: TRANSLUCENT BACKPACK MODAL (1:1 Reference + Filter Tabs: All, Unit, Leader, Weapon, Item!)
 	-- ============================================================
 	local backpackModal = Instance.new("Frame")
 	backpackModal.Name = "BackpackModal"
 	backpackModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	backpackModal.Size = UDim2.fromOffset(660, 420)
+	backpackModal.Size = UDim2.fromOffset(640, 445)
 	backpackModal.Position = UDim2.fromScale(0.5, 0.5)
-	backpackModal.BackgroundColor3 = Color3.fromRGB(20, 24, 34)
+	backpackModal.BackgroundColor3 = Color3.fromRGB(24, 22, 28)
+	backpackModal.BackgroundTransparency = 0.24
+	backpackModal.Active = true
 	backpackModal.Visible = false
 	backpackModal.ZIndex = 6
 	backpackModal.Parent = gui
-	corner(backpackModal, 14)
-	borderStroke(backpackModal, Color3.fromRGB(58, 70, 96), 4)
-	addStudOverlay(backpackModal, 22, 0.88, 14, Color3.fromRGB(255, 255, 255))
+	corner(backpackModal, 16)
+	borderStroke(backpackModal, Color3.fromRGB(12, 12, 18), 4.2)
 	ensureModalScale(backpackModal)
 
 	local bpTopBar = Instance.new("Frame")
-	bpTopBar.Size = UDim2.new(1, -20, 0, 46)
-	bpTopBar.Position = UDim2.new(0, 10, 0, 10)
+	bpTopBar.Size = UDim2.new(1, -24, 0, 42)
+	bpTopBar.Position = UDim2.new(0, 12, 0, 10)
 	bpTopBar.BackgroundTransparency = 1
 	bpTopBar.ZIndex = 7
 	bpTopBar.Parent = backpackModal
 
 	local bpTitle = Instance.new("TextLabel")
-	bpTitle.Size = UDim2.new(0.45, 0, 1, 0)
-	bpTitle.Position = UDim2.new(0, 8, 0, 0)
+	bpTitle.Size = UDim2.new(0.5, 0, 1, 0)
+	bpTitle.Position = UDim2.new(0, 6, 0, 0)
 	bpTitle.BackgroundTransparency = 1
 	bpTitle.FontFace = Constants.GAME_FONT
-	bpTitle.Text = "BACKPACK"
-	bpTitle.TextColor3 = Color3.fromRGB(255, 224, 92)
+	bpTitle.Text = "Backpack"
+	bpTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 	bpTitle.TextXAlignment = Enum.TextXAlignment.Left
 	bpTitle.TextScaled = true
 	bpTitle.ZIndex = 8
 	bpTitle.Parent = bpTopBar
-	textOutline(bpTitle, 2.8)
+	textOutline(bpTitle, 3.2)
 
-	local bpSubLbl = Instance.new("TextLabel")
-	bpSubLbl.Size = UDim2.new(0.42, 0, 0.72, 0)
-	bpSubLbl.Position = UDim2.new(0.45, 0, 0.14, 0)
-	bpSubLbl.BackgroundTransparency = 1
-	bpSubLbl.FontFace = Constants.GAME_FONT
-	bpSubLbl.Text = "Click unit to Equip / Unequip Hotbar"
-	bpSubLbl.TextColor3 = Color3.fromRGB(196, 214, 244)
-	bpSubLbl.TextScaled = true
-	bpSubLbl.ZIndex = 8
-	bpSubLbl.Parent = bpTopBar
-	textOutline(bpSubLbl, 2.0)
-
-	local bpClose = makeButton({ Name = "CloseBackpack", Text = "X", Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -44, 0.5, -20), Color = Color3.fromRGB(242, 82, 82), Parent = bpTopBar })
+	local bpClose = makeButton({ Name = "CloseBackpack", Text = "X", Size = UDim2.fromOffset(38, 38), Position = UDim2.new(1, -40, 0.5, -19), Color = Color3.fromRGB(246, 78, 82), Parent = bpTopBar })
 	bpClose.ZIndex = 9
 
+	-- Filter Tabs Bar (All | Unit | Leader | Weapon | Item) matching reference!
+	local bpFilterBar = Instance.new("Frame")
+	bpFilterBar.Name = "FilterTabs"
+	bpFilterBar.Size = UDim2.new(1, -24, 0, 34)
+	bpFilterBar.Position = UDim2.new(0, 12, 0, 56)
+	bpFilterBar.BackgroundTransparency = 1
+	bpFilterBar.ZIndex = 8
+	bpFilterBar.Parent = backpackModal
+
+	local bpFilterLayout = Instance.new("UIListLayout")
+	bpFilterLayout.FillDirection = Enum.FillDirection.Horizontal
+	bpFilterLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	bpFilterLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	bpFilterLayout.Padding = UDim.new(0, 8)
+	bpFilterLayout.Parent = bpFilterBar
+
+	local bpFilters = { "All", "Unit", "Leader", "Weapon", "Item" }
+	local activeBackpackFilter = "All"
+	local bpFilterButtons: { [string]: TextButton } = {}
+	local rebuildBackpackGridRef: (() -> ())? = nil
+
+	local function refreshFilterTabStyles()
+		for _, fName in ipairs(bpFilters) do
+			local b = bpFilterButtons[fName]
+			if b then
+				local isSel = (fName == activeBackpackFilter)
+				if isSel then
+					addButtonGradient(b, Color3.fromRGB(255, 212, 64), Color3.fromRGB(224, 148, 26))
+				else
+					addButtonGradient(b, Color3.fromRGB(142, 148, 162), Color3.fromRGB(82, 88, 102))
+				end
+			end
+		end
+	end
+
+	for fIdx, fName in ipairs(bpFilters) do
+		local w = if fName == "All" then 66 else 96
+		local tabBtn = makeButton({
+			Name = "Tab_" .. fName,
+			Text = fName,
+			Size = UDim2.fromOffset(w, 32),
+			Color = if fName == "All" then Color3.fromRGB(255, 212, 64) else Color3.fromRGB(132, 138, 152),
+			BottomColor = if fName == "All" then Color3.fromRGB(224, 148, 26) else Color3.fromRGB(78, 84, 98),
+			OutlineColor = Color3.fromRGB(14, 16, 22),
+			Parent = bpFilterBar,
+			Order = fIdx,
+		})
+		tabBtn.ZIndex = 9
+		bpFilterButtons[fName] = tabBtn
+		tabBtn.MouseButton1Click:Connect(function()
+			if activeBackpackFilter ~= fName then
+				activeBackpackFilter = fName
+				refreshFilterTabStyles()
+				if rebuildBackpackGridRef then
+					rebuildBackpackGridRef()
+				end
+			end
+		end)
+	end
+
 	local backpackScroll = Instance.new("ScrollingFrame")
-	backpackScroll.Size = UDim2.new(1, -24, 1, -72)
-	backpackScroll.Position = UDim2.new(0, 12, 0, 62)
-	backpackScroll.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
-	backpackScroll.BackgroundTransparency = 0.25
+	backpackScroll.Size = UDim2.new(1, -24, 1, -108)
+	backpackScroll.Position = UDim2.new(0, 12, 0, 96)
+	backpackScroll.BackgroundColor3 = Color3.fromRGB(14, 12, 18)
+	backpackScroll.BackgroundTransparency = 0.34
 	backpackScroll.BorderSizePixel = 0
+	backpackScroll.Active = true
 	backpackScroll.ScrollBarThickness = 6
 	backpackScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	backpackScroll.CanvasSize = UDim2.fromOffset(0, 0)
 	backpackScroll.ZIndex = 7
 	backpackScroll.Parent = backpackModal
-	corner(backpackScroll, 10)
+	corner(backpackScroll, 12)
+	borderStroke(backpackScroll, Color3.fromRGB(10, 10, 16), 2.5)
 
 	local bpPad = Instance.new("UIPadding")
-	bpPad.PaddingTop = UDim.new(0, 8); bpPad.PaddingLeft = UDim.new(0, 8); bpPad.PaddingRight = UDim.new(0, 8); bpPad.PaddingBottom = UDim.new(0, 8)
+	bpPad.PaddingTop = UDim.new(0, 10); bpPad.PaddingLeft = UDim.new(0, 10); bpPad.PaddingRight = UDim.new(0, 10); bpPad.PaddingBottom = UDim.new(0, 10)
 	bpPad.Parent = backpackScroll
 
 	local backpackGrid = Instance.new("UIGridLayout")
-	backpackGrid.CellSize = UDim2.fromOffset(92, 98)
+	backpackGrid.CellSize = UDim2.fromOffset(88, 92)
 	backpackGrid.CellPadding = UDim2.fromOffset(8, 8)
 	backpackGrid.SortOrder = Enum.SortOrder.LayoutOrder
 	backpackGrid.Parent = backpackScroll
@@ -2027,6 +2076,13 @@ function UIBuilder.Create(callbacks: {
 	-- CENTER-POP SPRING MODAL ANIMATOR (Every modal pops from dead center!)
 	-- ============================================================
 	local allModals = { indexModal, questsModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
+	-- CRITICAL: Mark every modal & scroll container Active=true so clicks inside a modal NEVER pass through to modalBackdrop!
+	for _, m in ipairs(allModals) do
+		m.Active = true
+	end
+	troopRightPanel.Active = true
+	indexScroll.Active = true
+	troopsScroll.Active = true
 	local currentModal: Frame? = nil
 
 	local function updateBackdrop(show: boolean)
@@ -2179,7 +2235,19 @@ function UIBuilder.Create(callbacks: {
 		closeAllModals()
 		callbacks.OnAction("TeleportArea", "MyPlot")
 	end)
-	modalBackdrop.MouseButton1Click:Connect(closeAllModals)
+	modalBackdrop.MouseButton1Click:Connect(function()
+		if currentModal and currentModal.Visible then
+			local mLoc = game:GetService("UserInputService"):GetMouseLocation()
+			local inset = game:GetService("GuiService"):GetGuiInset()
+			local mx, my = mLoc.X, mLoc.Y - inset.Y
+			local pos = currentModal.AbsolutePosition
+			local sz = currentModal.AbsoluteSize
+			if mx >= pos.X and mx <= pos.X + sz.X and my >= pos.Y and my <= pos.Y + sz.Y then
+				return -- Click was INSIDE the open modal — never close!
+			end
+		end
+		closeAllModals()
+	end)
 
 	indexNavBtn.MouseButton1Click:Connect(function()
 		if currentModal == indexModal then closeAllModals() else openModalAnimated(indexModal) end
@@ -2320,6 +2388,14 @@ function UIBuilder.Create(callbacks: {
 
 	function api.OpenBackpack()
 		openModalAnimated(backpackModal)
+	end
+
+	function api.ToggleBackpack()
+		if currentModal == backpackModal and backpackModal.Visible then
+			closeAllModals()
+		else
+			openModalAnimated(backpackModal)
+		end
 	end
 
 	local lastHotbarKey = "__INIT__"
@@ -2594,8 +2670,6 @@ function UIBuilder.Create(callbacks: {
 			invById[inst.InstanceId] = inst
 		end
 
-		bpCountBadge.Text = tostring(#invUnits)
-
 		-- Update Index Modal cards, Discovered count & +5% Luck Milestone Bar!
 		local discoveredCount = 0
 		for _, unit in ipairs(Units.List) do
@@ -2697,56 +2771,90 @@ function UIBuilder.Create(callbacks: {
 		end
 
 		-- ============================================================
-		-- 2. REBUILD BACKPACK MODAL (All Units in Inventory EXCEPT Deployed Troops!)
+		-- 2. REBUILD TRANSLUCENT BACKPACK MODAL (Filter Tabs: All | Unit | Leader | Weapon | Item)
 		-- ============================================================
-		local bpKeyParts = {}
-		for _, inst in ipairs(invUnits) do
-			local inHb = table.find(hbIds, inst.InstanceId) ~= nil
-			table.insert(bpKeyParts, inst.InstanceId .. ":" .. inst.UnitId .. ":" .. tostring(inst.Level) .. ":" .. (if inHb then "1" else "0"))
-		end
-		local backpackKey = table.concat(bpKeyParts, ",")
-		if backpackKey ~= lastBackpackKey then
-			lastBackpackKey = backpackKey
+		local function rebuildBackpackGrid()
 			for _, ch in ipairs(backpackScroll:GetChildren()) do
 				if ch:IsA("GuiObject") then ch:Destroy() end
 			end
-			if #invUnits > 0 then
-				for idx, inst in ipairs(invUnits) do
-					local u = Units.ById[inst.UnitId]
-					if u then
-						local inHb = table.find(hbIds, inst.InstanceId) ~= nil
+			local orderCounter = 0
+
+			-- Show Weapons in "All" or "Weapon" tab
+			if activeBackpackFilter == "All" or activeBackpackFilter == "Weapon" then
+				local ownedW = profile.OwnedWeapons or { [Constants.STARTER_WEAPON] = true }
+				for wId, isOwned in pairs(ownedW) do
+					local wDef = Constants.WEAPONS[wId]
+					if isOwned and wDef then
+						orderCounter += 1
+						local isEquippedW = (profile.WeaponId or Constants.STARTER_WEAPON) == wId
 						local tile = Instance.new("TextButton")
-						tile.LayoutOrder = idx
-						tile.BackgroundColor3 = Color3.fromRGB(26, 32, 46)
+						tile.LayoutOrder = orderCounter
+						tile.BackgroundColor3 = Color3.fromRGB(24, 22, 28)
+						tile.BackgroundTransparency = 0.30
 						tile.Text = ""
 						tile.ClipsDescendants = true
 						tile.ZIndex = 8
 						tile.Parent = backpackScroll
-						corner(tile, 10)
-						borderStroke(tile, if inHb then Color3.fromRGB(92, 255, 118) else (Units.RarityColors[u.Rarity] or Color3.fromRGB(140, 160, 190)), if inHb then 3.5 else 2.5)
-						addStudOverlay(tile, 14, 0.86, 10, Color3.fromRGB(255, 255, 255))
+						corner(tile, 12)
+						borderStroke(tile, if isEquippedW then Color3.fromRGB(255, 212, 72) else Color3.fromRGB(162, 134, 96), if isEquippedW then 3.2 else 2.5)
 
-						createHeroPortrait(tile, inst.UnitId, UDim2.new(1, -8, 0, 58), UDim2.new(0, 4, 0, 4), false, 9)
-
-						local lv = Instance.new("TextLabel")
-						lv.Size = UDim2.new(1, -6, 0, 16); lv.Position = UDim2.new(0, 3, 1, -34)
-						lv.BackgroundTransparency = 1; lv.FontFace = Constants.GAME_FONT; lv.Text = "Lv." .. tostring(inst.Level)
-						lv.TextColor3 = Color3.fromRGB(255, 234, 112); lv.TextScaled = true; lv.ZIndex = 9; lv.Parent = tile
-						textOutline(lv, 1.8)
+						local wImg = Instance.new("ImageLabel")
+						wImg.Size = UDim2.new(1, -16, 0, 52); wImg.Position = UDim2.new(0, 8, 0, 8)
+						wImg.BackgroundTransparency = 1; wImg.Image = wDef.Icon; wImg.ScaleType = Enum.ScaleType.Fit
+						wImg.ZIndex = 9; wImg.Parent = tile
 
 						local nm = Instance.new("TextLabel")
-						nm.Size = UDim2.new(1, -6, 0, 18); nm.Position = UDim2.new(0, 3, 1, -19)
+						nm.Size = UDim2.new(1, -8, 0, 20); nm.Position = UDim2.new(0, 4, 1, -24)
+						nm.BackgroundTransparency = 1; nm.FontFace = Constants.GAME_FONT; nm.Text = wDef.Name
+						nm.TextColor3 = Color3.fromRGB(255, 255, 255); nm.TextScaled = true; nm.ZIndex = 9; nm.Parent = tile
+						textOutline(nm, 2.0)
+
+						tile.MouseButton1Click:Connect(function()
+							SoundController.PlayClick()
+						end)
+					end
+				end
+			end
+
+			-- Show Units (non-deployed InventoryUnits) in "All" or "Unit" tab
+			if activeBackpackFilter == "All" or activeBackpackFilter == "Unit" then
+				for _, inst in ipairs(invUnits) do
+					local u = Units.ById[inst.UnitId]
+					if u then
+						orderCounter += 1
+						local inHb = table.find(hbIds, inst.InstanceId) ~= nil
+						local tile = Instance.new("TextButton")
+						tile.LayoutOrder = orderCounter
+						tile.BackgroundColor3 = Color3.fromRGB(24, 22, 28)
+						tile.BackgroundTransparency = 0.30
+						tile.Text = ""
+						tile.ClipsDescendants = true
+						tile.ZIndex = 8
+						tile.Parent = backpackScroll
+						corner(tile, 12)
+						borderStroke(tile, if inHb then Color3.fromRGB(92, 255, 118) else (Units.RarityColors[u.Rarity] or Color3.fromRGB(140, 160, 190)), if inHb then 3.4 else 2.6)
+
+						createHeroPortrait(tile, inst.UnitId, UDim2.new(1, -10, 0, 54), UDim2.new(0, 5, 0, 4), false, 9)
+
+						local lv = Instance.new("TextLabel")
+						lv.Size = UDim2.new(1, -6, 0, 15); lv.Position = UDim2.new(0, 3, 1, -33)
+						lv.BackgroundTransparency = 1; lv.FontFace = Constants.GAME_FONT; lv.Text = "Lv." .. tostring(inst.Level)
+						lv.TextColor3 = Color3.fromRGB(255, 212, 82); lv.TextScaled = true; lv.ZIndex = 9; lv.Parent = tile
+						textOutline(lv, 2.0)
+
+						local nm = Instance.new("TextLabel")
+						nm.Size = UDim2.new(1, -6, 0, 17); nm.Position = UDim2.new(0, 3, 1, -18)
 						nm.BackgroundTransparency = 1; nm.FontFace = Constants.GAME_FONT; nm.Text = u.Name
 						nm.TextColor3 = Color3.fromRGB(255, 255, 255); nm.TextScaled = true; nm.ZIndex = 9; nm.Parent = tile
-						textOutline(nm, 1.8)
+						textOutline(nm, 2.0)
 
 						if inHb then
 							local tag = Instance.new("TextLabel")
-							tag.Size = UDim2.fromOffset(38, 15); tag.Position = UDim2.new(1, -40, 0, 2)
-							tag.BackgroundColor3 = Color3.fromRGB(36, 178, 66)
+							tag.Size = UDim2.fromOffset(34, 15); tag.Position = UDim2.new(1, -37, 0, 3)
+							tag.BackgroundColor3 = Color3.fromRGB(42, 186, 72)
 							tag.FontFace = Constants.GAME_FONT; tag.Text = "BAR"; tag.TextColor3 = Color3.fromRGB(255, 255, 255)
 							tag.TextScaled = true; tag.ZIndex = 10; tag.Parent = tile
-							corner(tag, 4)
+							corner(tag, 5)
 							textOutline(tag, 1.6)
 						end
 
@@ -2758,9 +2866,21 @@ function UIBuilder.Create(callbacks: {
 				end
 			end
 		end
+		rebuildBackpackGridRef = rebuildBackpackGrid
+
+		local bpKeyParts = { "F:" .. activeBackpackFilter }
+		for _, inst in ipairs(invUnits) do
+			local inHb = table.find(hbIds, inst.InstanceId) ~= nil
+			table.insert(bpKeyParts, inst.InstanceId .. ":" .. inst.UnitId .. ":" .. tostring(inst.Level) .. ":" .. (if inHb then "1" else "0"))
+		end
+		local backpackKey = table.concat(bpKeyParts, ",")
+		if backpackKey ~= lastBackpackKey then
+			lastBackpackKey = backpackKey
+			rebuildBackpackGrid()
+		end
 
 		-- ============================================================
-		-- 3. REBUILD COMPACT 6-SLOT HOTBAR (Slot 1 = Weapon, Slots 2..6 = 1-to-1 Hotbar Units!)
+		-- 3. REBUILD DOCK-FREE TRANSLUCENT SPACED 6-SLOT HOTBAR (1:1 Reference!)
 		-- ============================================================
 		local weaponId = profile.WeaponId or Constants.STARTER_WEAPON
 		local weaponDef = Constants.WEAPONS[weaponId] or Constants.WEAPONS.Fist
@@ -2782,46 +2902,45 @@ function UIBuilder.Create(callbacks: {
 			for slotIdx = 1, 6 do
 				local slot = Instance.new("TextButton")
 				slot.LayoutOrder = slotIdx
-				slot.Size = UDim2.fromOffset(58, 60)
-				slot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+				slot.Size = UDim2.fromOffset(64, 64)
+				slot.BackgroundColor3 = Color3.fromRGB(28, 24, 28)
+				slot.BackgroundTransparency = 0.28
 				slot.Text = ""
 				slot.AutoButtonColor = true
 				slot.ClipsDescendants = true
 				slot.Parent = lobbyPartySlots
-				corner(slot, 9)
+				corner(slot, 12)
 
 				local slotScale = Instance.new("UIScale")
 				slotScale.Scale = 1
 				slotScale.Parent = slot
 
 				local num = Instance.new("TextLabel")
-				num.Size = UDim2.fromOffset(14, 14)
-				num.Position = UDim2.new(0, 3, 0, 2)
+				num.Size = UDim2.fromOffset(16, 16)
+				num.Position = UDim2.new(0, 4, 0, 3)
 				num.BackgroundTransparency = 1
 				num.FontFace = Constants.GAME_FONT
 				num.Text = tostring(slotIdx)
-				num.TextColor3 = Color3.fromRGB(220, 234, 255)
+				num.TextColor3 = Color3.fromRGB(255, 255, 255)
 				num.TextScaled = true
 				num.ZIndex = 4
 				num.Parent = slot
-				textOutline(num, 1.4)
+				textOutline(num, 2.2)
 
-				local baseStrokeCol = Color3.fromRGB(68, 80, 106)
+				local baseStrokeCol = Color3.fromRGB(78, 72, 78)
 				local slotStroke: UIStroke
 
 				if slotIdx == 1 then
-					addButtonGradient(slot, Color3.fromRGB(255, 198, 72), Color3.fromRGB(214, 118, 28))
-					addStudOverlay(slot, 14, 0.78, 9, Color3.fromRGB(0, 0, 0))
-					baseStrokeCol = Color3.fromRGB(255, 224, 96)
+					baseStrokeCol = Color3.fromRGB(192, 138, 74)
 					slotStroke = Instance.new("UIStroke")
 					slotStroke.Color = baseStrokeCol
-					slotStroke.Thickness = 2.8
+					slotStroke.Thickness = 3.0
 					slotStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 					slotStroke.Parent = slot
 
 					local wIco = Instance.new("ImageLabel")
-					wIco.Size = UDim2.fromOffset(34, 34)
-					wIco.Position = UDim2.new(0.5, -17, 0, 5)
+					wIco.Size = UDim2.fromOffset(36, 36)
+					wIco.Position = UDim2.new(0.5, -18, 0, 6)
 					wIco.BackgroundTransparency = 1
 					wIco.Image = weaponDef.Icon
 					wIco.ScaleType = Enum.ScaleType.Fit
@@ -2829,8 +2948,8 @@ function UIBuilder.Create(callbacks: {
 					wIco.Parent = slot
 
 					local nm = Instance.new("TextLabel")
-					nm.Size = UDim2.new(1, -4, 0, 16)
-					nm.Position = UDim2.new(0, 2, 1, -18)
+					nm.Size = UDim2.new(1, -6, 0, 18)
+					nm.Position = UDim2.new(0, 3, 1, -20)
 					nm.BackgroundTransparency = 1
 					nm.FontFace = Constants.GAME_FONT
 					nm.Text = weaponDef.Name
@@ -2838,53 +2957,39 @@ function UIBuilder.Create(callbacks: {
 					nm.TextScaled = true
 					nm.ZIndex = 3
 					nm.Parent = slot
-					textOutline(nm, 1.8)
+					textOutline(nm, 2.2)
 				else
 					local iid = hbIds[slotIdx - 1]
 					local inst = if type(iid) == "string" then invById[iid] else nil
 					if inst and Units.ById[inst.UnitId] then
 						local u = Units.ById[inst.UnitId]
-						local cols = CARD_GRADIENTS[u.Rarity] or CARD_GRADIENTS.Common
-						addButtonGradient(slot, cols[1], cols[2])
-						addStudOverlay(slot, 14, 0.78, 9, Color3.fromRGB(0, 0, 0))
-						baseStrokeCol = Units.RarityColors[u.Rarity]
+						baseStrokeCol = Units.RarityColors[u.Rarity] or Color3.fromRGB(168, 178, 198)
 						slotStroke = Instance.new("UIStroke")
 						slotStroke.Color = baseStrokeCol
-						slotStroke.Thickness = 2.8
+						slotStroke.Thickness = 3.0
 						slotStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 						slotStroke.Parent = slot
 
-						createHeroPortrait(slot, inst.UnitId, UDim2.new(1, -6, 0, 40), UDim2.new(0, 3, 0, 2), false, 3)
+						createHeroPortrait(slot, inst.UnitId, UDim2.new(1, -10, 0, 40), UDim2.new(0, 5, 0, 4), false, 3)
 
 						local nm = Instance.new("TextLabel")
-						nm.Size = UDim2.new(1, -4, 0, 16)
-						nm.Position = UDim2.new(0, 2, 1, -18)
+						nm.Size = UDim2.new(1, -6, 0, 17)
+						nm.Position = UDim2.new(0, 3, 1, -19)
 						nm.BackgroundTransparency = 1
 						nm.FontFace = Constants.GAME_FONT
 						nm.Text = "Lv." .. tostring(inst.Level)
-						nm.TextColor3 = Color3.fromRGB(255, 236, 112)
+						nm.TextColor3 = Color3.fromRGB(255, 224, 92)
 						nm.TextScaled = true
 						nm.ZIndex = 3
 						nm.Parent = slot
-						textOutline(nm, 1.8)
+						textOutline(nm, 2.2)
 					else
-						slot.BackgroundColor3 = Color3.fromRGB(34, 42, 62)
-						addStudOverlay(slot, 14, 0.86, 9, Color3.fromRGB(255, 255, 255))
+						slot.BackgroundTransparency = 0.44
 						slotStroke = Instance.new("UIStroke")
 						slotStroke.Color = baseStrokeCol
-						slotStroke.Thickness = 2.2
+						slotStroke.Thickness = 2.4
 						slotStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 						slotStroke.Parent = slot
-						local emptyLbl = Instance.new("TextLabel")
-						emptyLbl.Size = UDim2.fromScale(1, 1)
-						emptyLbl.BackgroundTransparency = 1
-						emptyLbl.FontFace = Constants.GAME_FONT
-						emptyLbl.Text = "+"
-						emptyLbl.TextColor3 = Color3.fromRGB(112, 128, 158)
-						emptyLbl.TextScaled = true
-						emptyLbl.ZIndex = 3
-						emptyLbl.Parent = slot
-						textOutline(emptyLbl, 2.0)
 					end
 				end
 

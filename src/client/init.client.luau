@@ -103,6 +103,9 @@ HotbarController.Start({
 	OnSelectPlacedTroop = function(placedId: string?)
 		ui.SelectWorldTroop(placedId)
 	end,
+	OnToggleBackpack = function()
+		ui.ToggleBackpack()
+	end,
 })
 CoinCollectorController.Start({
 	ReserveCurrency = ui.ReserveCurrencyPickup,
