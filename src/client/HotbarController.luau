@@ -118,19 +118,35 @@ local function createRadiusRingRig(): RadiusRingRig
 end
 
 local radiusRig: RadiusRingRig? = nil
+local ringBulkParts: { BasePart } = {}
+local ringBulkCFrames: { CFrame } = {}
+local lastSizedRadius = -1
+local hoverRayParams = RaycastParams.new()
+hoverRayParams.FilterType = Enum.RaycastFilterType.Include
 
 local function hideRadiusRing()
 	if not radiusRig or not radiusRig.Visible then return end
 	radiusRig.Visible = false
 	local off = CFrame.new(0, -500, 0)
-	radiusRig.FillDisc.CFrame = off * CFrame.Angles(0, 0, math.rad(90))
-	for _, d in ipairs(radiusRig.DashParts) do d.CFrame = off end
-	for _, s in ipairs(radiusRig.InnerRingParts) do s.CFrame = off end
+	table.clear(ringBulkParts)
+	table.clear(ringBulkCFrames)
+	table.insert(ringBulkParts, radiusRig.FillDisc)
+	table.insert(ringBulkCFrames, off * CFrame.Angles(0, 0, math.rad(90)))
+	for _, d in ipairs(radiusRig.DashParts) do
+		table.insert(ringBulkParts, d)
+		table.insert(ringBulkCFrames, off)
+	end
+	for _, s in ipairs(radiusRig.InnerRingParts) do
+		table.insert(ringBulkParts, s)
+		table.insert(ringBulkCFrames, off)
+	end
+	Workspace:BulkMoveTo(ringBulkParts, ringBulkCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 local function updateRadiusRing(center: Vector3, radius: number, spinRad: number)
 	if not radiusRig then
 		radiusRig = createRadiusRingRig()
+		lastSizedRadius = -1
 	end
 	local rig = radiusRig :: RadiusRingRig
 	rig.Visible = true
@@ -138,33 +154,52 @@ local function updateRadiusRing(center: Vector3, radius: number, spinRad: number
 	rig.Center = center
 
 	local y = center.Y + 0.10
-	local diam = radius * 2
-	rig.FillDisc.Size = Vector3.new(0.08, diam, diam)
-	rig.FillDisc.CFrame = CFrame.new(center.X, y, center.Z) * CFrame.Angles(0, 0, math.rad(90))
+	local radiusChanged = (math.abs(radius - lastSizedRadius) > 0.01)
+	if radiusChanged then
+		lastSizedRadius = radius
+		local diam = radius * 2
+		rig.FillDisc.Size = Vector3.new(0.08, diam, diam)
+		local circumference = 2 * math.pi * radius
+		local dashLen = math.clamp((circumference / DASH_COUNT) * 0.56, 1.4, 5.2)
+		local dashThick = math.clamp(radius * 0.024, 0.34, 0.65)
+		local dashSize = Vector3.new(dashLen, 0.14, dashThick)
+		for _, d in ipairs(rig.DashParts) do
+			d.Size = dashSize
+		end
+		local innerR = 2.4
+		local innerSegLen = (2 * math.pi * innerR) / INNER_SEG_COUNT + 0.06
+		local innerSize = Vector3.new(innerSegLen, 0.12, 0.22)
+		for _, s in ipairs(rig.InnerRingParts) do
+			s.Size = innerSize
+		end
+	end
 
-	-- Crisp bright white dashed segments tracing the exact outer perimeter!
-	local circumference = 2 * math.pi * radius
-	local dashLen = math.clamp((circumference / DASH_COUNT) * 0.56, 1.4, 5.2)
-	local dashThick = math.clamp(radius * 0.024, 0.34, 0.65)
+	-- Batch all 37 ring parts into a single BulkMoveTo call!
+	table.clear(ringBulkParts)
+	table.clear(ringBulkCFrames)
+	local idx = 1
+	ringBulkParts[idx] = rig.FillDisc
+	ringBulkCFrames[idx] = CFrame.new(center.X, y, center.Z) * CFrame.Angles(0, 0, math.rad(90))
+
 	for i, d in ipairs(rig.DashParts) do
 		local ang = spinRad + ((i - 1) / DASH_COUNT) * math.pi * 2
 		local px = center.X + math.cos(ang) * radius
 		local pz = center.Z + math.sin(ang) * radius
-		d.Size = Vector3.new(dashLen, 0.14, dashThick)
-		-- Tangent orientation along circle perimeter
-		d.CFrame = CFrame.new(px, y + 0.05, pz) * CFrame.Angles(0, -ang + math.pi * 0.5, 0)
+		idx += 1
+		ringBulkParts[idx] = d
+		ringBulkCFrames[idx] = CFrame.new(px, y + 0.05, pz) * CFrame.Angles(0, -ang + math.pi * 0.5, 0)
 	end
 
-	-- Crisp subtle white inner circle right around the unit's feet (radius 2.4)
 	local innerR = 2.4
-	local innerSegLen = (2 * math.pi * innerR) / INNER_SEG_COUNT + 0.06
 	for i, s in ipairs(rig.InnerRingParts) do
 		local ang = ((i - 1) / INNER_SEG_COUNT) * math.pi * 2
 		local px = center.X + math.cos(ang) * innerR
 		local pz = center.Z + math.sin(ang) * innerR
-		s.Size = Vector3.new(innerSegLen, 0.12, 0.22)
-		s.CFrame = CFrame.new(px, y + 0.06, pz) * CFrame.Angles(0, -ang + math.pi * 0.5, 0)
+		idx += 1
+		ringBulkParts[idx] = s
+		ringBulkCFrames[idx] = CFrame.new(px, y + 0.06, pz) * CFrame.Angles(0, -ang + math.pi * 0.5, 0)
 	end
+	Workspace:BulkMoveTo(ringBulkParts, ringBulkCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 -- ============================================================
@@ -365,11 +400,9 @@ local function findHoveredPlacedTroop(): (Model?, string?)
 	if not cam then return nil, nil end
 
 	local unitRay = cam:ScreenPointToRay(mouse.X, mouse.Y)
-	local rcParams = RaycastParams.new()
-	rcParams.FilterType = Enum.RaycastFilterType.Include
-	rcParams.FilterDescendantsInstances = { placedFolder }
+	hoverRayParams.FilterDescendantsInstances = { placedFolder }
 
-	local hit = Workspace:Raycast(unitRay.Origin, unitRay.Direction * 240, rcParams)
+	local hit = Workspace:Raycast(unitRay.Origin, unitRay.Direction * 240, hoverRayParams)
 	if not hit or not hit.Instance then return nil, nil end
 
 	local cur: Instance? = hit.Instance
@@ -456,10 +489,14 @@ function HotbarController.Start(callbacks: {
 
 	-- LOCK RIGHT ARM STRAIGHT FORWARD every physics step while holding a Hero (works during Idle, Walk, AND Sprint on R15 & R6!)
 	RunService.Stepped:Connect(function()
+		local isHolding = (heldModel ~= nil and heldModel.Parent ~= nil)
+		local isPunching = (not isHolding and activeSlot == 1 and (os.clock() - lastPunchTime) < 0.22)
+		if not isHolding and not isPunching then return end
+
 		local char = localPlayer.Character
 		if not char then return end
 
-		if heldModel and heldModel.Parent then
+		if isHolding then
 			-- R15 Right Arm chain
 			local rUpper = char:FindFirstChild("RightUpperArm")
 			local rShoulder = if rUpper then rUpper:FindFirstChild("RightShoulder") else nil
@@ -570,6 +607,10 @@ function HotbarController.Start(callbacks: {
 	-- 2) Hovered deployed Troop under mouse cursor
 	-- 3) Currently clicked/selected deployed Troop
 	local lastPromptScan = 0
+	local lastHoverScan = 0
+	local cachedHoverMdl: Model? = nil
+	local cachedHoverId: string? = nil
+
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
 		if now - lastPromptScan > 0.35 then
@@ -614,10 +655,13 @@ function HotbarController.Start(callbacks: {
 			return
 		end
 
-		-- Priority 2: Hovering mouse over any deployed Troop on your plot!
-		local hoveredMdl, hoveredId = findHoveredPlacedTroop()
-		local targetMdl: Model? = hoveredMdl
-		local targetId: string? = hoveredId
+		-- Priority 2: Hovering mouse over any deployed Troop on your plot (throttled to 20Hz!)
+		if now - lastHoverScan >= 0.05 then
+			lastHoverScan = now
+			cachedHoverMdl, cachedHoverId = findHoveredPlacedTroop()
+		end
+		local targetMdl: Model? = if cachedHoverMdl and cachedHoverMdl.Parent then cachedHoverMdl else nil
+		local targetId: string? = if targetMdl then cachedHoverId else nil
 
 		-- Priority 3: Currently clicked/selected deployed Troop!
 		if not targetMdl and selectedPlacedId then

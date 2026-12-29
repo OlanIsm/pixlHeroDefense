@@ -81,6 +81,7 @@ local function makeStud(parent: Instance, name: string, size: Vector3, cf: CFram
 	p.Name = name
 	p.Anchored = true
 	p.CanCollide = if canCollide == nil then true else canCollide
+	p.CanTouch = false
 	p.CastShadow = false
 	p.Size = size
 	p.CFrame = cf

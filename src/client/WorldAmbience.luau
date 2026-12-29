@@ -215,6 +215,8 @@ function WorldAmbience.Start()
 	moteHost.Anchored = true
 	moteHost.CanCollide = false
 	moteHost.CanQuery = false
+	moteHost.CanTouch = false
+	moteHost.CastShadow = false
 	moteHost.Transparency = 1
 	moteHost.Size = Vector3.new(220, 26, 220)
 	moteHost.Position = Vector3.new(0, 56, 10)
@@ -222,10 +224,10 @@ function WorldAmbience.Start()
 
 	local motes = Instance.new("ParticleEmitter")
 	motes.Color = ColorSequence.new(Color3.fromRGB(255, 245, 168), Color3.fromRGB(160, 238, 255))
-	motes.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.4, 0.55), NumberSequenceKeypoint.new(1, 0) })
+	motes.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.4, 0.62), NumberSequenceKeypoint.new(1, 0) })
 	motes.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.3, 0.25), NumberSequenceKeypoint.new(1, 1) })
 	motes.Lifetime = NumberRange.new(4, 7)
-	motes.Rate = 18
+	motes.Rate = 12
 	motes.Speed = NumberRange.new(1.0, 2.6)
 	motes.SpreadAngle = Vector2.new(180, 180)
 	motes.LightEmission = 0.85
@@ -234,18 +236,26 @@ function WorldAmbience.Start()
 	-- Camera-Occlusion Semi-Transparency for Giant Sacred Tree Canopy Leaves!
 	local fadedLeaves: { [BasePart]: boolean } = {}
 	local camFadeAccum = 0
+	local windAccum = 0
+	local ambientAccum = 0
 	local localPlayer = Players.LocalPlayer
+
+	local WIND_RADIUS_SQ = 150 * 150 -- Smooth nearby breeze without moving 4,700 distant leaves!
+	local AMBIENT_RADIUS_SQ = 220 * 220
+	local MAX_WIND_MOVES_PER_TICK = 240
 
 	local startTime = os.clock()
 	local moveParts: { BasePart } = {}
 	local moveCFrames: { CFrame } = {}
 	RunService.RenderStepped:Connect(function(dt: number)
 		local t = os.clock() - startTime
-
-		-- Rolling breeze animation for ALL WindLeaf & WindVine tree foliage across the world!
 		local cam = Workspace.CurrentCamera
-		if cam and #windItems > 0 then
-			local camPos = cam.CFrame.Position
+		local camPos = if cam then cam.CFrame.Position else Vector3.zero
+
+		-- 30Hz distance-culled rolling breeze for nearby WindLeaf & WindVine foliage (zero shadow invalidation!)
+		windAccum += dt
+		if cam and #windItems > 0 and windAccum >= 0.033 then
+			windAccum = 0
 			table.clear(moveParts)
 			table.clear(moveCFrames)
 			local n = 0
@@ -256,20 +266,18 @@ function WorldAmbience.Start()
 					local dxCam = bp.X - camPos.X
 					local dyCam = bp.Y - camPos.Y
 					local dzCam = bp.Z - camPos.Z
-					if (dxCam * dxCam + dyCam * dyCam + dzCam * dzCam) <= 230400 then -- 480 studs radius
+					if (dxCam * dxCam + dyCam * dyCam + dzCam * dzCam) <= WIND_RADIUS_SQ then
 						local gust = 0.72 + 0.36 * math.sin(t * 0.45 + bp.X * 0.012)
 						local wave = math.sin(t * 1.75 + bp.X * 0.042 + bp.Z * 0.036 + w.Phase * 0.35)
 						local flutter = math.sin(t * 3.3 + w.Phase) * 0.28
 						n += 1
 						moveParts[n] = part
 						if w.IsVine then
-							-- Pendulum sway pivoted cleanly from the vine's top attachment point
 							local topPivot = w.BaseCF * CFrame.new(0, w.HalfH, 0)
 							local rz = math.rad((wave * 4.8 + flutter * 1.8) * w.Amp * gust)
 							local rx = math.rad((wave * 2.2 - flutter * 1.4) * w.Amp * gust)
 							moveCFrames[n] = topPivot * CFrame.Angles(rx, 0, rz) * CFrame.new(0, -w.HalfH, 0)
 						else
-							-- Natural tree canopy breeze rustle & sway
 							local amp = w.Amp * gust
 							local ox = (wave + flutter) * 0.34 * amp
 							local oz = (wave * 0.58 - flutter * 0.45) * 0.26 * amp
@@ -277,6 +285,9 @@ function WorldAmbience.Start()
 							local rx = math.rad((wave * 1.4 + flutter) * amp)
 							local rz = math.rad((-wave * 1.8 + flutter * 0.75) * amp)
 							moveCFrames[n] = w.BaseCF * CFrame.new(ox, oy, oz) * CFrame.Angles(rx, 0, rz)
+						end
+						if n >= MAX_WIND_MOVES_PER_TICK then
+							break
 						end
 					end
 				end
@@ -286,25 +297,28 @@ function WorldAmbience.Start()
 			end
 		end
 
-		-- Smoothly fade any SacredLeaf blocking the player's camera view!
+		-- Smoothly fade any SacredLeaf blocking the player's camera view (only when near Sacred Tree!)
 		camFadeAccum += dt
-		if camFadeAccum >= 0.08 then
+		if camFadeAccum >= 0.12 then
 			camFadeAccum = 0
-			local cam = Workspace.CurrentCamera
 			local char = localPlayer.Character
 			local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 			local currentlyBlocking: { [BasePart]: boolean } = {}
 
 			if cam and hrp and hrp:IsA("BasePart") then
-				local plaza = Lobby:FindFirstChild("CentralPlaza")
-				local sacred = if plaza then plaza:FindFirstChild("SacredWorldTree") else nil
-				local leavesFolder = if sacred then sacred:FindFirstChild("CanopyLeaves") else nil
-				if leavesFolder then
-					local castList = { hrp.Position, hrp.Position + Vector3.new(0, 3, 0) }
-					local hitParts = cam:GetPartsObscuringTarget(castList, { char })
-					for _, hp in ipairs(hitParts) do
-						if hp:IsA("BasePart") and hp:IsDescendantOf(leavesFolder) then
-							currentlyBlocking[hp] = true
+				-- SacredWorldTree sits near origin (0, 40, 0); skip expensive obscuring raycast when on outer plots!
+				local hp = hrp.Position
+				if (hp.X * hp.X + hp.Z * hp.Z) <= 13225 then -- 115 studs radius
+					local plaza = Lobby:FindFirstChild("CentralPlaza")
+					local sacred = if plaza then plaza:FindFirstChild("SacredWorldTree") else nil
+					local leavesFolder = if sacred then sacred:FindFirstChild("CanopyLeaves") else nil
+					if leavesFolder then
+						local castList = { hp, hp + Vector3.new(0, 3, 0) }
+						local hitParts = cam:GetPartsObscuringTarget(castList, { char })
+						for _, hitPart in ipairs(hitParts) do
+							if hitPart:IsA("BasePart") and hitPart:IsDescendantOf(leavesFolder) then
+								currentlyBlocking[hitPart] = true
+							end
 						end
 					end
 				end
@@ -331,27 +345,55 @@ function WorldAmbience.Start()
 				end
 			end
 		end
-		for _, item in ipairs(bobItems) do
-			if item.Model.Parent then
-				local dy = math.sin(t * item.Speed + item.Phase) * item.Amp
-				if item.Spin then
-					item.Model:PivotTo(item.BasePivot * CFrame.new(0, dy, 0) * CFrame.Angles(0, t * 0.65, 0))
-				else
-					item.Model:PivotTo(item.BasePivot + Vector3.new(0, dy, 0))
+
+		-- Distance-culled ambient bob / spin / glow pulse at 30Hz (batched BulkMoveTo for spinParts!)
+		ambientAccum += dt
+		if ambientAccum >= 0.033 then
+			ambientAccum = 0
+			for _, item in ipairs(bobItems) do
+				if item.Model.Parent then
+					local d = item.BasePivot.Position - camPos
+					if d.X * d.X + d.Y * d.Y + d.Z * d.Z <= AMBIENT_RADIUS_SQ then
+						local dy = math.sin(t * item.Speed + item.Phase) * item.Amp
+						if item.Spin then
+							item.Model:PivotTo(item.BasePivot * CFrame.new(0, dy, 0) * CFrame.Angles(0, t * 0.65, 0))
+						else
+							item.Model:PivotTo(item.BasePivot + Vector3.new(0, dy, 0))
+						end
+					end
+				end
+			end
+			if #spinParts > 0 then
+				table.clear(moveParts)
+				table.clear(moveCFrames)
+				local sn = 0
+				for _, sp in ipairs(spinParts) do
+					if sp.Part.Parent then
+						local bp = sp.BaseCF.Position
+						local dx, dy2, dz = bp.X - camPos.X, bp.Y - camPos.Y, bp.Z - camPos.Z
+						if dx * dx + dy2 * dy2 + dz * dz <= AMBIENT_RADIUS_SQ then
+							local dy = math.sin(t * 2.0 + sp.Phase) * 0.75
+							sn += 1
+							moveParts[sn] = sp.Part
+							moveCFrames[sn] = sp.BaseCF * CFrame.new(0, dy, 0) * CFrame.Angles(0, t * 1.1, 0)
+						end
+					end
+				end
+				if sn > 0 then
+					Workspace:BulkMoveTo(moveParts, moveCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+				end
+			end
+			for _, pl in ipairs(pulseParts) do
+				if pl.Part.Parent then
+					local bp = pl.Part.Position
+					local dx, dy2, dz = bp.X - camPos.X, bp.Y - camPos.Y, bp.Z - camPos.Z
+					if dx * dx + dy2 * dy2 + dz * dz <= AMBIENT_RADIUS_SQ then
+						pl.Part.Transparency = math.clamp(pl.BaseTransp + math.sin(t * 2.8 + pl.Phase) * 0.14, 0.02, 0.7)
+					end
 				end
 			end
 		end
-		for _, sp in ipairs(spinParts) do
-			if sp.Part.Parent then
-				local dy = math.sin(t * 2.0 + sp.Phase) * 0.75
-				sp.Part.CFrame = sp.BaseCF * CFrame.new(0, dy, 0) * CFrame.Angles(0, t * 1.1, 0)
-			end
-		end
-		for _, pl in ipairs(pulseParts) do
-			if pl.Part.Parent then
-				pl.Part.Transparency = math.clamp(pl.BaseTransp + math.sin(t * 2.8 + pl.Phase) * 0.14, 0.02, 0.7)
-			end
-		end
+
 		for _, st in ipairs(scrollTexes) do
 			if st.Tex.Parent then
 				st.Tex.OffsetStudsU = (st.Tex.OffsetStudsU + st.ScrollU * dt) % st.Tex.StudsPerTileU
