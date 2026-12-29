@@ -342,8 +342,14 @@ local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 	local hero = HeroModels.BuildCharacter(unitId, Vector3.zero)
 	hero.Name = "AvatarHeldUnit"
 	hero:SetAttribute("InstanceId", instanceId)
+	-- Strip nested Humanoid & Motor6Ds before attaching miniature hero inside the player's Character!
+	for _, d in ipairs(hero:GetDescendants()) do
+		if d:IsA("Humanoid") or d:IsA("Motor6D") or d:IsA("WeldConstraint") then
+			d:Destroy()
+		end
+	end
 	pcall(function()
-		hero:ScaleTo(0.48)
+		hero:ScaleTo(0.45)
 	end)
 
 	local root = hero.PrimaryPart
@@ -351,17 +357,20 @@ local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 		hero:Destroy()
 		return
 	end
-	-- Hide the square root plate on held miniature heroes too!
 	root.Transparency = 1
 
-	-- Exact upright local offset on top of the outstretched hand (counter-rotates the +90° ToolNone forward pitch!)
+	-- Compute exact pivot-to-feet height so the miniature hero stands upright cleanly ON TOP of the avatar's hand!
+	local bbCF, bbSize = hero:GetBoundingBox()
+	local bottomY = bbCF.Position.Y - bbSize.Y * 0.5
+	local pivotToFeet = math.clamp(hero:GetPivot().Position.Y - bottomY, 0.2, 2.2)
+
 	local holdC0: CFrame
 	if isR15 then
-		holdC0 = CFrame.new(0, -0.35, -0.52) * CFrame.Angles(math.rad(-90), 0, 0)
+		holdC0 = CFrame.new(0, -0.35, -0.52) * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, pivotToFeet, 0)
 	elseif isR6 then
-		holdC0 = CFrame.new(0, -1.05, -0.52) * CFrame.Angles(math.rad(-90), 0, 0)
+		holdC0 = CFrame.new(0, -1.05, -0.52) * CFrame.Angles(math.rad(-90), 0, 0) * CFrame.new(0, pivotToFeet, 0)
 	else
-		holdC0 = CFrame.new(1.3, 0.2, -2.0)
+		holdC0 = CFrame.new(1.3, 0.2 + pivotToFeet, -2.0)
 	end
 
 	-- 1) Pivot ENTIRE hero directly onto the hand BEFORE unanchoring or creating welds (never spawns at origin!)

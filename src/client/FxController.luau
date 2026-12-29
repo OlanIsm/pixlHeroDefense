@@ -38,6 +38,7 @@ local function getOrCacheHeroArms(heroModel: Model): HeroAnimCache?
 	local lParts: { ArmPartCache } = {}
 	local rootCF = root.CFrame
 
+	-- Support BOTH our new R6 Master HeroModels (ArmGroup="Right"/"Left" attribute!) AND legacy RightArmGroup/LeftArmGroup folders!
 	local rGroup = heroModel:FindFirstChild("RightArmGroup")
 	if rGroup then
 		for _, d in ipairs(rGroup:GetDescendants()) do
@@ -52,6 +53,19 @@ local function getOrCacheHeroArms(heroModel: Model): HeroAnimCache?
 		for _, d in ipairs(lGroup:GetDescendants()) do
 			if d:IsA("BasePart") then
 				table.insert(lParts, { Part = d, BaseOffset = rootCF:ToObjectSpace(d.CFrame) })
+			end
+		end
+	end
+
+	if #rParts == 0 and #lParts == 0 then
+		for _, d in ipairs(heroModel:GetDescendants()) do
+			if d:IsA("BasePart") then
+				local ag = d:GetAttribute("ArmGroup")
+				if ag == "Right" then
+					table.insert(rParts, { Part = d, BaseOffset = rootCF:ToObjectSpace(d.CFrame) })
+				elseif ag == "Left" then
+					table.insert(lParts, { Part = d, BaseOffset = rootCF:ToObjectSpace(d.CFrame) })
+				end
 			end
 		end
 	end

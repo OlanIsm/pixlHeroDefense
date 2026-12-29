@@ -1,1054 +1,740 @@
 --!strict
+-- HeroModels.luau
+-- Master 56-Hero Procedural Model Engine (Common -> Divine) built 100% on the Approved 7-Archetype HeroKit Standard!
+--  - All 7 Divine heroes use the exact approved Gold-Standard designs (DivineKnightGenerator, HeavensAegisGenerator, HeroClassArchetypes).
+--  - All 49 Common..Secret heroes match their individual 2D portrait profiles using the exact same 4x -> ScaleTo(0.25),
+--    0.25-stud PBR MaterialVariant, R6 Rig, 90°-oriented weapons, uniform height, & 150-300 part budget!
+--  - Zero-lag runtime spawning: clones pre-baked templates from ReplicatedStorage.HeroTemplates (or memoizes once per unitId).
 
--- All 56 Master-Crafted Classic Old-Roblox Stud Heroes (Common -> Divine)
--- Built at 4x Master Scale (~20 studs) with layered pauldrons, Robloxian rounded heads,
--- sunburst chest crests, gold-trimmed tabards, greaves/sabatons, curved horns, sunburst halos,
--- tiered wings & ornate multi-part weapons — then scaled down cleanly via ScaleTo() to 100% UNIFORM height!
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Units = require(script.Parent:WaitForChild("Units"))
-
-local HeroModels = {}
+local Units = require(script.Parent.Units)
+local HeroKit = require(script.Parent.HeroKit)
+local DivineKnightGenerator = require(script.Parent.DivineKnightGenerator)
+local HeavensAegisGenerator = require(script.Parent.HeavensAegisGenerator)
+local HeroClassArchetypes = require(script.Parent.HeroClassArchetypes)
 
 export type AttackAnimType = "Swing" | "Shoot" | "Cast"
 
-type HeroVisualSpec = {
+type ArchetypeRole = "KnightGS" | "Tank" | "KnightSS" | "Archer" | "Crossbow" | "Witch" | "Wizard"
+
+type HeroProfileSpec = {
+	Role: ArchetypeRole,
 	Anim: AttackAnimType,
-	Tier: number,         -- 1=Common .. 8=Divine (controls armor layering, sunbursts, halos & detail density!)
-	Primary: Color3,      -- Main armor / robe / tunic
-	Secondary: Color3,    -- Trim / cape / inner plastron / split-half color
-	Trim: Color3,         -- Gold / silver / leather / rune border
-	Boots: Color3,        -- Boots / greaves
-	WeaponCol: Color3,    -- Main weapon blade / crystal / bow color
-	WeaponCore: Color3?,  -- Contrasting center fuller / energy stripe on weapon!
-	WeaponGlow: boolean?,
-	Skin: Color3?,
-	EyeCol: Color3?,
-	EyeGlow: boolean?,
-	SplitHalf: boolean?,  -- Secret Yin-Yang half-white / half-black!
-	Robe: boolean?,
-	BareArms: boolean?,
-	FullHelm: boolean?,   -- Enclosed Crusader/Knight Greathelm with visor slit & breathers!
-	Pauldrons: "None" | "Small" | "Tiered2" | "Tiered3" | "Spiked3" | "Royal4" | "Infernal4" | "Divine4",
-	Headgear: "None" | "Hood" | "BandCap" | "FeatheredCap" | "KettleHelm" | "IronHelm" | "GreatHelm" | "PlumedHelm" | "WingedHelm" | "HornedHelm" | "CrownedHelm" | "WizardHat" | "WitchHat" | "HornedWizardHat" | "HornedHood",
-	HeadgearCol: Color3?,
-	HeadgearAccent: Color3?,
-	Hair: "None" | "BlackHair" | "WhiteBeard" | "BlackBeard" | "Goatee",
-	ChestCrest: "None" | "Diamond" | "Sunburst" | "Clock",
-	BackOrnament: "None" | "Cape" | "TornCape" | "Quiver" | "QuiverCape" | "AngelWings" | "GoldSunWings" | "BatWings" | "SplitWings" | "ClockArch" | "SunHalo",
-	BackCol: Color3?,
-	Halo: "None" | "Silver" | "Gold" | "Solar" | "Orbit",
-	Weapon: "Pitchfork" | "Club" | "ShortSword" | "Sword" | "Greatsword" | "Spear" | "Hammer" | "Bow" | "Crossbow" | "CrystalStaff" | "SunStaff" | "YinYangStaff" | "StarWand" | "Broom",
-	Offhand: "None" | "RoundShield" | "KiteShield" | "TowerShield" | "PotionFlask" | "MagicOrb",
-	OffhandCol: Color3?,
-	OffhandGlow: boolean?,
+	PaletteOverride: { Base: Color3?, Dark: Color3?, Accent: Color3?, Neon: Color3?, Skin: Color3? }?,
+	-- Headgear / Face
+	ClosedHelm: boolean?,
+	HelmHasCrown: boolean?,
+	HelmCrest: ("Plume" | "SideWings" | "Horns" | "HeavyFortress" | "None")?,
+	OpenHeadgear: ("IronCap" | "KettleHelm" | "BandanaCap" | "FeatheredCap" | "ArmoredHood" | "HornedHood" | "WingedSallet" | "PointedWitchHat" | "PointedWizardHat" | "HornedWizardHat")?,
+	Face: HeroKit.FaceStyle?,
+	HairCol: Color3?,
+	HeadHalo: boolean?,
+	-- Shoulders
+	ShoulderLayers: number?,
+	ShoulderOrnament: ("TwinSpikes" | "WingFins" | "HeavyRidge" | "None")?,
+	-- Weapons & Offhand
+	Weapon: ("Greatsword" | "Sword" | "Warhammer" | "Pitchfork" | "SpikedMace" | "Spear" | "Bow" | "Crossbow" | "Broom" | "StarWand" | "CrystalStaff" | "OrbStaff" | "PriestessStaff" | "SageStaff")?,
+	Offhand: ("None" | "RoundShield" | "KiteShield" | "TowerShield" | "PotionFlask")?,
+	PotionCol: Color3?,
+	-- Back Ornaments
+	BackStyle: ("None" | "ShortCape" | "QuiverCape" | "SolarHalo" | "SunWings" | "HaloAndWings" | "DemonWings" | "DharmaWheel")?,
 }
 
--- Curated Palettes matching all 56 Profiles + 5 High-Detail Reference Screenshots!
-local YELLOW_SKIN = Color3.fromRGB(255, 214, 52)
-local WHITE       = Color3.fromRGB(246, 246, 242)
-local IVORY       = Color3.fromRGB(242, 236, 214)
-local BLACK       = Color3.fromRGB(26, 24, 30)
-local CHARCOAL    = Color3.fromRGB(46, 44, 54)
-local STEEL       = Color3.fromRGB(168, 178, 194)
-local IRON_DARK   = Color3.fromRGB(106, 114, 128)
-local LEATHER     = Color3.fromRGB(136, 86, 48)
-local LEATHER_DK  = Color3.fromRGB(92, 58, 34)
-local BURLAP      = Color3.fromRGB(178, 146, 102)
-local WOOD        = Color3.fromRGB(118, 72, 38)
+local HeroModels = {}
 
-local GREEN_MID   = Color3.fromRGB(64, 148, 72)
-local GREEN_DK    = Color3.fromRGB(40, 96, 50)
-local GREEN_GLOW  = Color3.fromRGB(116, 255, 124)
-
-local BLUE_ICE    = Color3.fromRGB(142, 178, 214)
-local BLUE_MID    = Color3.fromRGB(48, 102, 192)
-local BLUE_DK     = Color3.fromRGB(28, 52, 112)
-local FROST_GLOW  = Color3.fromRGB(96, 224, 255)
-
-local PURP_MID    = Color3.fromRGB(114, 48, 178)
-local PURP_DK     = Color3.fromRGB(44, 30, 68)
-local PURP_GLOW   = Color3.fromRGB(204, 96, 255)
-
-local GOLD_BRIGHT = Color3.fromRGB(250, 204, 58)
-local GOLD_MID    = Color3.fromRGB(214, 160, 38)
-local GOLD_GLOW   = Color3.fromRGB(255, 228, 98)
-local CRIMSON     = Color3.fromRGB(186, 32, 42)
-local CRIMSON_DK  = Color3.fromRGB(94, 20, 28)
-local HELL_GLOW   = Color3.fromRGB(255, 56, 42)
-local SILVER_GLOW = Color3.fromRGB(234, 242, 255)
-
-local HERO_SPECS: { [string]: HeroVisualSpec } = {
-	-- ============================================================
-	-- COMMON (7)
-	-- ============================================================
+-- Exact 56-Hero Profile Spec Table matching every single 2D portrait across all 8 rarities!
+local HERO_PROFILES: { [string]: HeroProfileSpec } = {
+	-- ========================================================================
+	-- COMMON (7) — Grounded Steel, Burlap, Leather, Village Defenders (Tier 1)
+	-- ========================================================================
 	fork_guy = {
-		Anim = "Swing", Tier = 1,
-		Primary = BURLAP, Secondary = LEATHER_DK, Trim = LEATHER, Boots = LEATHER_DK,
-		WeaponCol = IRON_DARK, Pauldrons = "None", ChestCrest = "None",
-		Headgear = "Hood", HeadgearCol = LEATHER, Hair = "None", Halo = "None", BackOrnament = "None",
-		Weapon = "Pitchfork", Offhand = "None",
-	},
-	squire = {
-		Anim = "Swing", Tier = 1,
-		Primary = STEEL, Secondary = LEATHER, Trim = IRON_DARK, Boots = LEATHER_DK,
-		WeaponCol = Color3.fromRGB(218, 226, 238), WeaponCore = IRON_DARK, Pauldrons = "Small", ChestCrest = "Diamond",
-		Headgear = "IronHelm", HeadgearCol = STEEL, Hair = "None", Halo = "None", BackOrnament = "None",
-		Weapon = "ShortSword", Offhand = "RoundShield", OffhandCol = LEATHER,
-	},
-	hunter = {
-		Anim = "Shoot", Tier = 1,
-		Primary = LEATHER, Secondary = GREEN_MID, Trim = LEATHER_DK, Boots = LEATHER_DK,
-		WeaponCol = WOOD, Pauldrons = "None", ChestCrest = "None",
-		Headgear = "BandCap", HeadgearCol = LEATHER, HeadgearAccent = GREEN_MID, Hair = "None", Halo = "None", BackOrnament = "Quiver",
-		Weapon = "Bow", Offhand = "None",
+		Role = "KnightGS", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(168, 134, 92), Dark = Color3.fromRGB(98, 72, 48), Accent = Color3.fromRGB(152, 158, 168) },
+		OpenHeadgear = "ArmoredHood", Face = "Neutral",
+		ShoulderLayers = 2, ShoulderOrnament = "None",
+		Weapon = "Pitchfork", Offhand = "None", BackStyle = "None",
 	},
 	shield_recruit = {
-		Anim = "Swing", Tier = 1,
-		Primary = STEEL, Secondary = IRON_DARK, Trim = LEATHER, Boots = IRON_DARK,
-		WeaponCol = WOOD, FullHelm = true, Pauldrons = "Tiered2", ChestCrest = "Diamond",
-		Headgear = "GreatHelm", HeadgearCol = STEEL, HeadgearAccent = IRON_DARK, Hair = "None", Halo = "None", BackOrnament = "None",
-		Weapon = "Club", Offhand = "RoundShield", OffhandCol = LEATHER,
+		Role = "Tank", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(142, 148, 158), Dark = Color3.fromRGB(82, 64, 48), Accent = Color3.fromRGB(172, 128, 74) },
+		ClosedHelm = true, HelmHasCrown = false, HelmCrest = "None",
+		ShoulderLayers = 2, ShoulderOrnament = "None",
+		Weapon = "SpikedMace", Offhand = "RoundShield", BackStyle = "None",
 	},
-	herb_witch = {
-		Anim = "Cast", Tier = 1,
-		Primary = Color3.fromRGB(92, 74, 108), Secondary = Color3.fromRGB(64, 52, 78), Trim = LEATHER, Boots = LEATHER_DK,
-		WeaponCol = WOOD, Robe = true, Pauldrons = "None", ChestCrest = "None",
-		Headgear = "WitchHat", HeadgearCol = Color3.fromRGB(82, 66, 98), Hair = "BlackHair", Halo = "None", BackOrnament = "None",
-		Weapon = "Broom", Offhand = "PotionFlask", OffhandCol = PURP_GLOW, OffhandGlow = true,
+	squire = {
+		Role = "KnightSS", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(154, 160, 172), Dark = Color3.fromRGB(118, 74, 46), Accent = Color3.fromRGB(184, 142, 82) },
+		OpenHeadgear = "IronCap", Face = "Neutral",
+		ShoulderLayers = 2, ShoulderOrnament = "None",
+		Weapon = "Sword", Offhand = "RoundShield", BackStyle = "None",
 	},
-	apprentice_mage = {
-		Anim = "Cast", Tier = 1,
-		Primary = Color3.fromRGB(84, 110, 146), Secondary = LEATHER, Trim = Color3.fromRGB(132, 162, 202), Boots = LEATHER_DK,
-		WeaponCol = FROST_GLOW, WeaponGlow = true, Robe = true, Pauldrons = "None", ChestCrest = "Diamond",
-		Headgear = "WizardHat", HeadgearCol = Color3.fromRGB(92, 120, 158), Hair = "None", Halo = "None", BackOrnament = "None",
-		Weapon = "CrystalStaff", Offhand = "None",
+	hunter = {
+		Role = "Archer", Anim = "Shoot",
+		PaletteOverride = { Base = Color3.fromRGB(134, 92, 58), Dark = Color3.fromRGB(72, 108, 56), Accent = Color3.fromRGB(178, 132, 68) },
+		OpenHeadgear = "BandanaCap", Face = "Neutral",
+		ShoulderLayers = 2, ShoulderOrnament = "None",
+		Weapon = "Bow", Offhand = "None", BackStyle = "QuiverCape",
 	},
 	tailson = {
-		Anim = "Swing", Tier = 1,
-		Primary = LEATHER, Secondary = LEATHER_DK, Trim = IRON_DARK, Boots = LEATHER_DK,
-		WeaponCol = STEEL, WeaponCore = IRON_DARK, BareArms = true, Pauldrons = "None", ChestCrest = "None",
-		Headgear = "KettleHelm", HeadgearCol = STEEL, Hair = "None", Halo = "None", BackOrnament = "None",
-		Weapon = "Spear", Offhand = "RoundShield", OffhandCol = LEATHER,
+		Role = "KnightSS", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(144, 148, 158), Dark = Color3.fromRGB(112, 78, 52), Accent = Color3.fromRGB(178, 136, 78) },
+		OpenHeadgear = "KettleHelm", Face = "Neutral",
+		ShoulderLayers = 2, ShoulderOrnament = "None",
+		Weapon = "Spear", Offhand = "RoundShield", BackStyle = "None",
+	},
+	herb_witch = {
+		Role = "Witch", Anim = "Cast",
+		PaletteOverride = { Base = Color3.fromRGB(98, 78, 114), Dark = Color3.fromRGB(64, 48, 42), Accent = Color3.fromRGB(182, 144, 78), Neon = Color3.fromRGB(198, 108, 255) },
+		OpenHeadgear = "PointedWitchHat", Face = "Feminine",
+		ShoulderLayers = 2, ShoulderOrnament = "None",
+		Weapon = "Broom", Offhand = "PotionFlask", PotionCol = Color3.fromRGB(198, 92, 255), BackStyle = "None",
+	},
+	apprentice_mage = {
+		Role = "Wizard", Anim = "Cast",
+		PaletteOverride = { Base = Color3.fromRGB(92, 112, 148), Dark = Color3.fromRGB(54, 62, 82), Accent = Color3.fromRGB(168, 132, 82), Neon = Color3.fromRGB(108, 212, 255) },
+		OpenHeadgear = "PointedWizardHat", Face = "Neutral",
+		ShoulderLayers = 2, ShoulderOrnament = "None",
+		Weapon = "CrystalStaff", Offhand = "None", BackStyle = "None",
 	},
 
-	-- ============================================================
-	-- UNCOMMON (7) — Forest Emerald Green + Steel
-	-- ============================================================
-	ember_adept = {
-		Anim = "Cast", Tier = 2,
-		Primary = GREEN_MID, Secondary = GREEN_DK, Trim = GOLD_MID, Boots = LEATHER_DK,
-		WeaponCol = GREEN_GLOW, WeaponGlow = true, Robe = true, Pauldrons = "Small", ChestCrest = "Diamond",
-		Headgear = "WizardHat", HeadgearCol = GREEN_MID, HeadgearAccent = GOLD_MID, Hair = "Goatee", Halo = "None", BackOrnament = "Cape", BackCol = GREEN_DK,
-		Weapon = "CrystalStaff", Offhand = "MagicOrb", OffhandCol = GREEN_GLOW, OffhandGlow = true,
-	},
-	moss_witch = {
-		Anim = "Cast", Tier = 2,
-		Primary = GREEN_MID, Secondary = CHARCOAL, Trim = LEATHER, Boots = GREEN_DK,
-		WeaponCol = WOOD, Robe = true, Pauldrons = "None", ChestCrest = "Diamond",
-		Headgear = "WitchHat", HeadgearCol = GREEN_MID, HeadgearAccent = GREEN_GLOW, Hair = "BlackHair", Halo = "None", BackOrnament = "Cape", BackCol = GREEN_DK,
-		Weapon = "Broom", Offhand = "PotionFlask", OffhandCol = GREEN_GLOW, OffhandGlow = true,
+	-- ========================================================================
+	-- UNCOMMON (7) — Forest Green, Moss Steel & Bronze-Gold (Tier 2)
+	-- ========================================================================
+	swordbearer = {
+		Role = "KnightGS", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(132, 144, 138), Dark = Color3.fromRGB(48, 102, 54), Accent = Color3.fromRGB(188, 152, 74) },
+		OpenHeadgear = "IronCap", Face = "Neutral",
+		ShoulderLayers = 2, ShoulderOrnament = "None",
+		Weapon = "Greatsword", Offhand = "None", BackStyle = "ShortCape",
 	},
 	oak_defender = {
-		Anim = "Swing", Tier = 2,
-		Primary = Color3.fromRGB(82, 126, 76), Secondary = GREEN_DK, Trim = STEEL, Boots = Color3.fromRGB(68, 102, 64),
-		WeaponCol = STEEL, WeaponCore = GREEN_MID, FullHelm = true, Pauldrons = "Tiered2", ChestCrest = "Diamond",
-		Headgear = "GreatHelm", HeadgearCol = Color3.fromRGB(82, 126, 76), HeadgearAccent = STEEL, Hair = "None", Halo = "None", BackOrnament = "None",
-		Weapon = "Hammer", Offhand = "TowerShield", OffhandCol = Color3.fromRGB(88, 134, 80),
-	},
-	swordbearer = {
-		Anim = "Swing", Tier = 2,
-		Primary = STEEL, Secondary = GREEN_MID, Trim = IRON_DARK, Boots = IRON_DARK,
-		WeaponCol = Color3.fromRGB(228, 236, 246), WeaponCore = GREEN_MID, Pauldrons = "Tiered2", ChestCrest = "Diamond",
-		Headgear = "IronHelm", HeadgearCol = STEEL, HeadgearAccent = GREEN_MID, Hair = "None", Halo = "None", BackOrnament = "None",
-		Weapon = "Greatsword", Offhand = "None",
-	},
-	tower_archer = {
-		Anim = "Shoot", Tier = 2,
-		Primary = GREEN_MID, Secondary = GREEN_DK, Trim = LEATHER, Boots = LEATHER_DK,
-		WeaponCol = WOOD, WeaponCore = GOLD_MID, Pauldrons = "Small", ChestCrest = "None",
-		Headgear = "FeatheredCap", HeadgearCol = GREEN_MID, HeadgearAccent = GOLD_BRIGHT, Hair = "None", Halo = "None", BackOrnament = "Quiver",
-		Weapon = "Bow", Offhand = "None",
+		Role = "Tank", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(92, 134, 82), Dark = Color3.fromRGB(52, 68, 46), Accent = Color3.fromRGB(188, 154, 78) },
+		ClosedHelm = true, HelmHasCrown = false, HelmCrest = "HeavyFortress",
+		ShoulderLayers = 2, ShoulderOrnament = "HeavyRidge",
+		Weapon = "Warhammer", Offhand = "TowerShield", BackStyle = "None",
 	},
 	town_guard = {
-		Anim = "Swing", Tier = 2,
-		Primary = STEEL, Secondary = GREEN_MID, Trim = GOLD_MID, Boots = STEEL,
-		WeaponCol = Color3.fromRGB(228, 236, 248), WeaponCore = GREEN_MID, FullHelm = true, Pauldrons = "Tiered2", ChestCrest = "Diamond",
-		Headgear = "PlumedHelm", HeadgearCol = STEEL, HeadgearAccent = GREEN_MID, Hair = "None", Halo = "None", BackOrnament = "Cape", BackCol = GREEN_DK,
-		Weapon = "Sword", Offhand = "KiteShield", OffhandCol = GREEN_MID,
+		Role = "KnightSS", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(124, 154, 116), Dark = Color3.fromRGB(48, 86, 48), Accent = Color3.fromRGB(196, 162, 76) },
+		ClosedHelm = true, HelmHasCrown = false, HelmCrest = "Plume",
+		ShoulderLayers = 2, ShoulderOrnament = "WingFins",
+		Weapon = "Sword", Offhand = "KiteShield", BackStyle = "None",
+	},
+	tower_archer = {
+		Role = "Archer", Anim = "Shoot",
+		PaletteOverride = { Base = Color3.fromRGB(82, 138, 68), Dark = Color3.fromRGB(78, 56, 38), Accent = Color3.fromRGB(194, 154, 72) },
+		OpenHeadgear = "FeatheredCap", Face = "Neutral",
+		ShoulderLayers = 2, ShoulderOrnament = "None",
+		Weapon = "Bow", Offhand = "None", BackStyle = "QuiverCape",
 	},
 	trapper = {
-		Anim = "Shoot", Tier = 2,
-		Primary = Color3.fromRGB(98, 124, 72), Secondary = LEATHER, Trim = LEATHER_DK, Boots = LEATHER_DK,
-		WeaponCol = WOOD, WeaponCore = STEEL, Pauldrons = "Small", ChestCrest = "None",
-		Headgear = "Hood", HeadgearCol = Color3.fromRGB(92, 114, 66), Hair = "None", Halo = "None", BackOrnament = "Quiver",
-		Weapon = "Crossbow", Offhand = "None",
+		Role = "Crossbow", Anim = "Shoot",
+		PaletteOverride = { Base = Color3.fromRGB(94, 128, 72), Dark = Color3.fromRGB(86, 62, 42), Accent = Color3.fromRGB(188, 148, 70) },
+		OpenHeadgear = "ArmoredHood", Face = "Neutral",
+		ShoulderLayers = 2, ShoulderOrnament = "None",
+		Weapon = "Crossbow", Offhand = "None", BackStyle = "QuiverCape",
+	},
+	moss_witch = {
+		Role = "Witch", Anim = "Cast",
+		PaletteOverride = { Base = Color3.fromRGB(72, 132, 76), Dark = Color3.fromRGB(46, 68, 44), Accent = Color3.fromRGB(186, 148, 74), Neon = Color3.fromRGB(108, 255, 116) },
+		OpenHeadgear = "PointedWitchHat", Face = "Feminine",
+		ShoulderLayers = 2, ShoulderOrnament = "None",
+		Weapon = "Broom", Offhand = "PotionFlask", PotionCol = Color3.fromRGB(96, 255, 112), BackStyle = "None",
+	},
+	ember_adept = {
+		Role = "Wizard", Anim = "Cast",
+		PaletteOverride = { Base = Color3.fromRGB(68, 138, 74), Dark = Color3.fromRGB(42, 72, 44), Accent = Color3.fromRGB(196, 162, 78), Neon = Color3.fromRGB(112, 255, 124) },
+		OpenHeadgear = "PointedWizardHat", Face = "Goatee",
+		ShoulderLayers = 2, ShoulderOrnament = "None",
+		Weapon = "CrystalStaff", Offhand = "None", BackStyle = "None",
 	},
 
-	-- ============================================================
-	-- RARE (7) — Sapphire Ice-Blue + Gold Trim + Frost Glow
-	-- ============================================================
-	crossbowman = {
-		Anim = "Shoot", Tier = 3,
-		Primary = BLUE_MID, Secondary = BLUE_DK, Trim = STEEL, Boots = BLUE_DK,
-		WeaponCol = FROST_GLOW, WeaponCore = BLUE_MID, WeaponGlow = true, Pauldrons = "Tiered2", ChestCrest = "Diamond",
-		Headgear = "IronHelm", HeadgearCol = BLUE_MID, HeadgearAccent = STEEL, Hair = "None", Halo = "None", BackOrnament = "Quiver",
-		Weapon = "Crossbow", Offhand = "None",
-	},
-	forest_scout = {
-		Anim = "Shoot", Tier = 3,
-		Primary = LEATHER, Secondary = BLUE_MID, Trim = GOLD_MID, Boots = BLUE_DK,
-		WeaponCol = FROST_GLOW, WeaponGlow = true, Pauldrons = "Small", ChestCrest = "Diamond",
-		Headgear = "Hood", HeadgearCol = BLUE_MID, HeadgearAccent = GOLD_MID, Hair = "None", Halo = "None", BackOrnament = "QuiverCape", BackCol = BLUE_MID,
-		Weapon = "Bow", Offhand = "None",
-	},
-	frost_adept = {
-		Anim = "Cast", Tier = 3,
-		Primary = BLUE_MID, Secondary = BLUE_DK, Trim = GOLD_BRIGHT, Boots = BLUE_DK,
-		WeaponCol = FROST_GLOW, WeaponGlow = true, Robe = true, Pauldrons = "Tiered2", ChestCrest = "Clock",
-		Headgear = "WizardHat", HeadgearCol = BLUE_MID, HeadgearAccent = GOLD_BRIGHT, Hair = "Goatee", Halo = "None", BackOrnament = "ClockArch", BackCol = GOLD_BRIGHT,
-		Weapon = "CrystalStaff", Offhand = "MagicOrb", OffhandCol = FROST_GLOW, OffhandGlow = true,
+	-- ========================================================================
+	-- RARE (7) — Frost Steel-Blue, Royal Navy & Ice Cyan Neon (Tier 3)
+	-- ========================================================================
+	man_at_arms = {
+		Role = "KnightGS", Anim = "Swing",
+		OpenHeadgear = "WingedSallet", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Greatsword", Offhand = "None", BackStyle = "ShortCape",
 	},
 	iron_bulwark = {
-		Anim = "Swing", Tier = 3,
-		Primary = BLUE_ICE, Secondary = BLUE_DK, Trim = GOLD_BRIGHT, Boots = BLUE_ICE,
-		WeaponCol = WHITE, WeaponCore = BLUE_MID, FullHelm = true, Pauldrons = "Tiered3", ChestCrest = "Sunburst",
-		Headgear = "WingedHelm", HeadgearCol = BLUE_ICE, HeadgearAccent = GOLD_BRIGHT, Hair = "None", Halo = "None", BackOrnament = "Cape", BackCol = BLUE_DK,
-		Weapon = "Hammer", Offhand = "TowerShield", OffhandCol = BLUE_DK,
-	},
-	man_at_arms = {
-		Anim = "Swing", Tier = 3,
-		Primary = BLUE_DK, Secondary = CHARCOAL, Trim = FROST_GLOW, Boots = BLUE_DK,
-		WeaponCol = FROST_GLOW, WeaponCore = BLUE_MID, WeaponGlow = true, FullHelm = true, Pauldrons = "Tiered3", ChestCrest = "Sunburst",
-		Headgear = "WingedHelm", HeadgearCol = BLUE_DK, HeadgearAccent = FROST_GLOW, Hair = "None", Halo = "None", BackOrnament = "Cape", BackCol = BLUE_DK,
-		Weapon = "Greatsword", Offhand = "None",
+		Role = "Tank", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = false, HelmCrest = "SideWings",
+		ShoulderLayers = 3, ShoulderOrnament = "HeavyRidge",
+		Weapon = "Warhammer", Offhand = "TowerShield", BackStyle = "None",
 	},
 	sergeant = {
-		Anim = "Swing", Tier = 3,
-		Primary = BLUE_ICE, Secondary = BLUE_MID, Trim = GOLD_BRIGHT, Boots = BLUE_ICE,
-		WeaponCol = WHITE, WeaponCore = BLUE_MID, FullHelm = true, Pauldrons = "Tiered3", ChestCrest = "Sunburst",
-		Headgear = "PlumedHelm", HeadgearCol = BLUE_ICE, HeadgearAccent = BLUE_MID, Hair = "None", Halo = "None", BackOrnament = "Cape", BackCol = BLUE_MID,
-		Weapon = "Spear", Offhand = "TowerShield", OffhandCol = BLUE_DK,
+		Role = "KnightSS", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = false, HelmCrest = "Plume",
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Sword", Offhand = "KiteShield", BackStyle = "ShortCape",
+	},
+	forest_scout = {
+		Role = "Archer", Anim = "Shoot",
+		OpenHeadgear = "ArmoredHood", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Bow", Offhand = "None", BackStyle = "QuiverCape",
+	},
+	crossbowman = {
+		Role = "Crossbow", Anim = "Shoot",
+		OpenHeadgear = "IronCap", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Crossbow", Offhand = "None", BackStyle = "QuiverCape",
 	},
 	swamp_witch = {
-		Anim = "Cast", Tier = 3,
-		Primary = Color3.fromRGB(76, 84, 178), Secondary = BLUE_DK, Trim = FROST_GLOW, Boots = BLUE_DK,
-		WeaponCol = FROST_GLOW, WeaponGlow = true, Robe = true, Pauldrons = "Small", ChestCrest = "Diamond",
-		Headgear = "WitchHat", HeadgearCol = Color3.fromRGB(76, 84, 178), HeadgearAccent = SILVER_GLOW, Hair = "BlackHair", Halo = "None", BackOrnament = "Cape", BackCol = BLUE_DK,
-		Weapon = "CrystalStaff", Offhand = "PotionFlask", OffhandCol = FROST_GLOW, OffhandGlow = true,
+		Role = "Witch", Anim = "Cast",
+		OpenHeadgear = "PointedWitchHat", Face = "Feminine",
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "CrystalStaff", Offhand = "PotionFlask", PotionCol = Color3.fromRGB(92, 224, 255), BackStyle = "None",
+	},
+	frost_adept = {
+		Role = "Wizard", Anim = "Cast",
+		OpenHeadgear = "PointedWizardHat", Face = "Goatee",
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "CrystalStaff", Offhand = "None", BackStyle = "None",
 	},
 
-	-- ============================================================
-	-- EPIC (7) — Royal Amethyst Purple + Dark Obsidian + Gold Trim
-	-- ============================================================
-	falcon_marksman = {
-		Anim = "Shoot", Tier = 4,
-		Primary = PURP_DK, Secondary = PURP_MID, Trim = GOLD_BRIGHT, Boots = LEATHER_DK,
-		WeaponCol = PURP_GLOW, WeaponGlow = true, Pauldrons = "Tiered2", ChestCrest = "Diamond",
-		Headgear = "Hood", HeadgearCol = PURP_MID, HeadgearAccent = GOLD_BRIGHT, Hair = "None", Halo = "None", BackOrnament = "QuiverCape", BackCol = PURP_MID,
-		Weapon = "Bow", Offhand = "None",
-	},
-	hex_witch = {
-		Anim = "Cast", Tier = 4,
-		Primary = PURP_MID, Secondary = PURP_DK, Trim = GOLD_BRIGHT, Boots = PURP_DK,
-		WeaponCol = PURP_GLOW, WeaponGlow = true, Robe = true, Pauldrons = "Small", ChestCrest = "Diamond",
-		Headgear = "WitchHat", HeadgearCol = PURP_MID, HeadgearAccent = GOLD_BRIGHT, Hair = "BlackHair", Halo = "None", BackOrnament = "Cape", BackCol = PURP_DK,
-		Weapon = "CrystalStaff", Offhand = "PotionFlask", OffhandCol = PURP_GLOW, OffhandGlow = true,
-	},
+	-- ========================================================================
+	-- EPIC (7) — Royal Obsidian-Violet, Amethyst Neon & Gold Trim (Tier 4)
+	-- ========================================================================
 	iron_duelist = {
-		Anim = "Swing", Tier = 4,
-		Primary = PURP_DK, Secondary = BLACK, Trim = PURP_GLOW, Boots = PURP_DK,
-		WeaponCol = PURP_GLOW, WeaponCore = WHITE, WeaponGlow = true, EyeCol = PURP_GLOW, EyeGlow = true, FullHelm = true, Pauldrons = "Spiked3", ChestCrest = "Sunburst",
-		Headgear = "WingedHelm", HeadgearCol = PURP_DK, HeadgearAccent = PURP_GLOW, Hair = "None", Halo = "None", BackOrnament = "Cape", BackCol = PURP_MID,
-		Weapon = "Greatsword", Offhand = "None",
-	},
-	shadow_bowman = {
-		Anim = "Shoot", Tier = 4,
-		Primary = PURP_DK, Secondary = PURP_MID, Trim = PURP_GLOW, Boots = PURP_DK,
-		WeaponCol = PURP_GLOW, WeaponGlow = true, Pauldrons = "Spiked3", ChestCrest = "Diamond",
-		Headgear = "IronHelm", HeadgearCol = PURP_DK, HeadgearAccent = PURP_GLOW, Hair = "None", Halo = "None", BackOrnament = "Quiver",
-		Weapon = "Crossbow", Offhand = "None",
-	},
-	silver_vanguard = {
-		Anim = "Swing", Tier = 4,
-		Primary = PURP_DK, Secondary = PURP_MID, Trim = GOLD_BRIGHT, Boots = PURP_DK,
-		WeaponCol = PURP_GLOW, WeaponCore = WHITE, WeaponGlow = true, FullHelm = true, Pauldrons = "Spiked3", ChestCrest = "Sunburst",
-		Headgear = "HornedHelm", HeadgearCol = PURP_DK, HeadgearAccent = PURP_GLOW, Hair = "None", Halo = "None", BackOrnament = "Cape", BackCol = PURP_MID,
-		Weapon = "Sword", Offhand = "KiteShield", OffhandCol = PURP_DK,
+		Role = "KnightGS", Anim = "Swing",
+		OpenHeadgear = "WingedSallet", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Greatsword", Offhand = "None", BackStyle = "ShortCape",
 	},
 	stone_guardian = {
-		Anim = "Swing", Tier = 4,
-		Primary = PURP_DK, Secondary = PURP_MID, Trim = GOLD_BRIGHT, Boots = PURP_DK,
-		WeaponCol = PURP_GLOW, WeaponCore = GOLD_BRIGHT, WeaponGlow = true, FullHelm = true, Pauldrons = "Spiked3", ChestCrest = "Sunburst",
-		Headgear = "HornedHelm", HeadgearCol = PURP_DK, HeadgearAccent = PURP_GLOW, Hair = "None", Halo = "None", BackOrnament = "Cape", BackCol = PURP_DK,
-		Weapon = "Hammer", Offhand = "TowerShield", OffhandCol = PURP_DK,
+		Role = "Tank", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = false, HelmCrest = "Horns",
+		ShoulderLayers = 3, ShoulderOrnament = "HeavyRidge",
+		Weapon = "Warhammer", Offhand = "TowerShield", BackStyle = "None",
+	},
+	silver_vanguard = {
+		Role = "KnightSS", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = false, HelmCrest = "Horns",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Sword", Offhand = "KiteShield", BackStyle = "ShortCape",
+	},
+	falcon_marksman = {
+		Role = "Archer", Anim = "Shoot",
+		OpenHeadgear = "ArmoredHood", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Bow", Offhand = "None", BackStyle = "QuiverCape",
+	},
+	shadow_bowman = {
+		Role = "Crossbow", Anim = "Shoot",
+		OpenHeadgear = "IronCap", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Crossbow", Offhand = "None", BackStyle = "QuiverCape",
+	},
+	hex_witch = {
+		Role = "Witch", Anim = "Cast",
+		OpenHeadgear = "PointedWitchHat", Face = "Feminine",
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "CrystalStaff", Offhand = "PotionFlask", PotionCol = Color3.fromRGB(204, 102, 255), BackStyle = "None",
 	},
 	storm_mage = {
-		Anim = "Cast", Tier = 4,
-		Primary = PURP_MID, Secondary = PURP_DK, Trim = GOLD_BRIGHT, Boots = PURP_DK,
-		WeaponCol = PURP_GLOW, WeaponGlow = true, EyeCol = PURP_GLOW, EyeGlow = true, Robe = true, Pauldrons = "Tiered2", ChestCrest = "Sunburst",
-		Headgear = "WizardHat", HeadgearCol = PURP_MID, HeadgearAccent = GOLD_BRIGHT, Hair = "WhiteBeard", Halo = "None", BackOrnament = "ClockArch", BackCol = GOLD_BRIGHT,
-		Weapon = "CrystalStaff", Offhand = "MagicOrb", OffhandCol = PURP_GLOW, OffhandGlow = true,
+		Role = "Wizard", Anim = "Cast",
+		OpenHeadgear = "PointedWizardHat", Face = "WhiteBeard",
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "CrystalStaff", Offhand = "None", BackStyle = "None",
 	},
 
-	-- ============================================================
-	-- LEGENDARY (7) — Radiant Gold + Royal Crimson + Ivory White
-	-- ============================================================
-	blood_moon_witch = {
-		Anim = "Cast", Tier = 5,
-		Primary = CRIMSON, Secondary = CRIMSON_DK, Trim = GOLD_BRIGHT, Boots = GOLD_MID,
-		WeaponCol = GOLD_GLOW, WeaponGlow = true, Robe = true, Pauldrons = "Tiered2", ChestCrest = "Sunburst",
-		Headgear = "WitchHat", HeadgearCol = CRIMSON, HeadgearAccent = GOLD_BRIGHT, Hair = "BlackHair", Halo = "None", BackOrnament = "Cape", BackCol = CRIMSON_DK,
-		Weapon = "StarWand", Offhand = "PotionFlask", OffhandCol = GOLD_GLOW, OffhandGlow = true,
-	},
+	-- ========================================================================
+	-- LEGENDARY (7) — Burnished Royal Gold, Crimson & Solar Flame (Tier 5)
+	-- ========================================================================
 	dragonslayer = {
-		Anim = "Swing", Tier = 5,
-		Primary = IVORY, Secondary = CRIMSON, Trim = GOLD_BRIGHT, Boots = GOLD_MID,
-		WeaponCol = WHITE, WeaponCore = CRIMSON, FullHelm = true, Pauldrons = "Royal4", ChestCrest = "Sunburst",
-		Headgear = "CrownedHelm", HeadgearCol = IVORY, HeadgearAccent = GOLD_BRIGHT, Hair = "None", Halo = "None", BackOrnament = "Cape", BackCol = CRIMSON,
-		Weapon = "Greatsword", Offhand = "None",
-	},
-	eagle_eye = {
-		Anim = "Shoot", Tier = 5,
-		Primary = CRIMSON, Secondary = GOLD_BRIGHT, Trim = GOLD_MID, Boots = GOLD_MID,
-		WeaponCol = GOLD_GLOW, WeaponGlow = true, Pauldrons = "Tiered3", ChestCrest = "Sunburst",
-		Headgear = "Hood", HeadgearCol = CRIMSON, HeadgearAccent = GOLD_BRIGHT, Hair = "None", Halo = "None", BackOrnament = "GoldSunWings", BackCol = CRIMSON,
-		Weapon = "Bow", Offhand = "None",
-	},
-	flame_archer = {
-		Anim = "Shoot", Tier = 5,
-		Primary = GOLD_BRIGHT, Secondary = CRIMSON, Trim = GOLD_GLOW, Boots = GOLD_MID,
-		WeaponCol = Color3.fromRGB(255, 168, 42), WeaponGlow = true, Pauldrons = "Royal4", ChestCrest = "Sunburst",
-		Headgear = "PlumedHelm", HeadgearCol = GOLD_BRIGHT, HeadgearAccent = CRIMSON, Hair = "None", Halo = "None", BackOrnament = "QuiverCape", BackCol = CRIMSON,
-		Weapon = "Crossbow", Offhand = "None",
+		Role = "KnightGS", Anim = "Swing",
+		OpenHeadgear = "WingedSallet", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Greatsword", Offhand = "None", BackStyle = "SunWings",
 	},
 	golden_colossus = {
-		Anim = "Swing", Tier = 5,
-		Primary = GOLD_BRIGHT, Secondary = CRIMSON, Trim = GOLD_GLOW, Boots = GOLD_MID,
-		WeaponCol = GOLD_GLOW, WeaponCore = CRIMSON, WeaponGlow = true, FullHelm = true, Pauldrons = "Royal4", ChestCrest = "Sunburst",
-		Headgear = "CrownedHelm", HeadgearCol = GOLD_BRIGHT, HeadgearAccent = GOLD_GLOW, Hair = "None", Halo = "None", BackOrnament = "Cape", BackCol = CRIMSON,
-		Weapon = "Hammer", Offhand = "TowerShield", OffhandCol = GOLD_BRIGHT,
-	},
-	inferno_archmage = {
-		Anim = "Cast", Tier = 5,
-		Primary = IVORY, Secondary = GOLD_BRIGHT, Trim = GOLD_MID, Boots = GOLD_MID,
-		WeaponCol = GOLD_GLOW, WeaponGlow = true, Robe = true, Pauldrons = "Royal4", ChestCrest = "Clock",
-		Headgear = "WizardHat", HeadgearCol = GOLD_BRIGHT, HeadgearAccent = IVORY, Hair = "WhiteBeard", Halo = "None", BackOrnament = "ClockArch", BackCol = GOLD_BRIGHT,
-		Weapon = "SunStaff", Offhand = "MagicOrb", OffhandCol = GOLD_GLOW, OffhandGlow = true,
+		Role = "Tank", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = true, HelmCrest = "HeavyFortress",
+		ShoulderLayers = 3, ShoulderOrnament = "HeavyRidge",
+		Weapon = "Warhammer", Offhand = "TowerShield", BackStyle = "ShortCape",
 	},
 	lionheart_knight = {
-		Anim = "Swing", Tier = 5,
-		Primary = GOLD_BRIGHT, Secondary = CRIMSON, Trim = GOLD_GLOW, Boots = GOLD_MID,
-		WeaponCol = Color3.fromRGB(255, 188, 52), WeaponCore = CRIMSON, WeaponGlow = true, FullHelm = true, Pauldrons = "Royal4", ChestCrest = "Sunburst",
-		Headgear = "PlumedHelm", HeadgearCol = GOLD_BRIGHT, HeadgearAccent = CRIMSON, Hair = "None", Halo = "None", BackOrnament = "Cape", BackCol = CRIMSON,
-		Weapon = "Sword", Offhand = "KiteShield", OffhandCol = CRIMSON,
+		Role = "KnightSS", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = false, HelmCrest = "Plume",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Sword", Offhand = "KiteShield", BackStyle = "ShortCape",
+	},
+	eagle_eye = {
+		Role = "Archer", Anim = "Shoot",
+		PaletteOverride = { Base = Color3.fromRGB(168, 32, 38), Dark = Color3.fromRGB(98, 22, 26), Accent = Color3.fromRGB(255, 206, 54) },
+		OpenHeadgear = "ArmoredHood", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Bow", Offhand = "None", BackStyle = "SunWings",
+	},
+	flame_archer = {
+		Role = "Crossbow", Anim = "Shoot",
+		OpenHeadgear = "WingedSallet", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Crossbow", Offhand = "None", BackStyle = "QuiverCape",
+	},
+	blood_moon_witch = {
+		Role = "Witch", Anim = "Cast",
+		PaletteOverride = { Base = Color3.fromRGB(158, 28, 38), Dark = Color3.fromRGB(78, 16, 22), Accent = Color3.fromRGB(255, 204, 54) },
+		OpenHeadgear = "PointedWitchHat", Face = "Feminine",
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "StarWand", Offhand = "PotionFlask", PotionCol = Color3.fromRGB(255, 214, 72), BackStyle = "SolarHalo",
+	},
+	inferno_archmage = {
+		Role = "Wizard", Anim = "Cast",
+		PaletteOverride = { Base = Color3.fromRGB(244, 232, 198), Dark = Color3.fromRGB(142, 30, 34), Accent = Color3.fromRGB(255, 202, 48) },
+		OpenHeadgear = "PointedWizardHat", Face = "WhiteBeard",
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "PriestessStaff", Offhand = "None", BackStyle = "SolarHalo",
 	},
 
-	-- ============================================================
-	-- MYTHIC (7) — Infernal Obsidian Black + Blood Crimson + Molten Red (Ref #1 Style!)
-	-- ============================================================
-	astral_archon = {
-		Anim = "Cast", Tier = 6,
-		Primary = CRIMSON_DK, Secondary = BLACK, Trim = HELL_GLOW, Boots = BLACK,
-		WeaponCol = HELL_GLOW, WeaponGlow = true, EyeCol = HELL_GLOW, EyeGlow = true, Robe = true, Pauldrons = "Infernal4", ChestCrest = "Sunburst",
-		Headgear = "HornedWizardHat", HeadgearCol = CRIMSON_DK, HeadgearAccent = HELL_GLOW, Hair = "BlackBeard", Halo = "None", BackOrnament = "TornCape", BackCol = CRIMSON,
-		Weapon = "CrystalStaff", Offhand = "MagicOrb", OffhandCol = HELL_GLOW, OffhandGlow = true,
-	},
-	cosmic_hunter = {
-		Anim = "Shoot", Tier = 6,
-		Primary = CRIMSON_DK, Secondary = BLACK, Trim = HELL_GLOW, Boots = BLACK,
-		WeaponCol = HELL_GLOW, WeaponGlow = true, EyeCol = HELL_GLOW, EyeGlow = true, Pauldrons = "Infernal4", ChestCrest = "Sunburst",
-		Headgear = "HornedHood", HeadgearCol = CRIMSON_DK, HeadgearAccent = HELL_GLOW, Hair = "None", Halo = "None", BackOrnament = "QuiverCape", BackCol = CRIMSON,
-		Weapon = "Bow", Offhand = "None",
-	},
-	eclipse_matriarch = {
-		Anim = "Cast", Tier = 6,
-		Primary = CRIMSON_DK, Secondary = BLACK, Trim = CRIMSON, Boots = BLACK,
-		WeaponCol = HELL_GLOW, WeaponGlow = true, Robe = true, Pauldrons = "Spiked3", ChestCrest = "Sunburst",
-		Headgear = "WitchHat", HeadgearCol = CRIMSON_DK, HeadgearAccent = HELL_GLOW, Hair = "BlackHair", Halo = "None", BackOrnament = "BatWings", BackCol = CRIMSON_DK,
-		Weapon = "CrystalStaff", Offhand = "PotionFlask", OffhandCol = HELL_GLOW, OffhandGlow = true,
-	},
-	eternal_warlord = {
-		Anim = "Swing", Tier = 6,
-		Primary = BLACK, Secondary = CRIMSON_DK, Trim = HELL_GLOW, Boots = BLACK,
-		WeaponCol = HELL_GLOW, WeaponCore = WHITE, WeaponGlow = true, EyeCol = HELL_GLOW, EyeGlow = true, FullHelm = true, Pauldrons = "Infernal4", ChestCrest = "Sunburst",
-		Headgear = "HornedHelm", HeadgearCol = BLACK, HeadgearAccent = HELL_GLOW, Hair = "None", Halo = "None", BackOrnament = "TornCape", BackCol = CRIMSON,
-		Weapon = "Sword", Offhand = "KiteShield", OffhandCol = CRIMSON_DK,
-	},
+	-- ========================================================================
+	-- MYTHIC (7) — Volcanic Obsidian, Blood Crimson & Blazing Magma Horns/Wings (Tier 6)
+	-- ========================================================================
 	godslayer = {
-		Anim = "Swing", Tier = 6,
-		Primary = BLACK, Secondary = CRIMSON_DK, Trim = HELL_GLOW, Boots = BLACK,
-		WeaponCol = HELL_GLOW, WeaponCore = CRIMSON, WeaponGlow = true, FullHelm = true, Pauldrons = "Infernal4", ChestCrest = "Sunburst",
-		Headgear = "HornedHelm", HeadgearCol = BLACK, HeadgearAccent = HELL_GLOW, Hair = "None", Halo = "None", BackOrnament = "BatWings", BackCol = CRIMSON,
-		Weapon = "Greatsword", Offhand = "None",
-	},
-	infinity_bowman = {
-		Anim = "Shoot", Tier = 6,
-		Primary = CRIMSON_DK, Secondary = BLACK, Trim = HELL_GLOW, Boots = CRIMSON_DK,
-		WeaponCol = HELL_GLOW, WeaponGlow = true, Pauldrons = "Infernal4", ChestCrest = "Sunburst",
-		Headgear = "HornedHelm", HeadgearCol = CRIMSON_DK, HeadgearAccent = HELL_GLOW, Hair = "None", Halo = "None", BackOrnament = "Quiver",
-		Weapon = "Crossbow", Offhand = "None",
+		Role = "KnightGS", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = true, HelmCrest = "Horns",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Greatsword", Offhand = "None", BackStyle = "DemonWings",
 	},
 	world_bastion = {
-		Anim = "Swing", Tier = 6,
-		Primary = BLACK, Secondary = CRIMSON_DK, Trim = HELL_GLOW, Boots = BLACK,
-		WeaponCol = HELL_GLOW, WeaponCore = CRIMSON, WeaponGlow = true, EyeCol = HELL_GLOW, EyeGlow = true, FullHelm = true, Pauldrons = "Infernal4", ChestCrest = "Sunburst",
-		Headgear = "HornedHelm", HeadgearCol = BLACK, HeadgearAccent = HELL_GLOW, Hair = "None", Halo = "None", BackOrnament = "TornCape", BackCol = CRIMSON,
-		Weapon = "Hammer", Offhand = "None",
+		Role = "Tank", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = false, HelmCrest = "Horns",
+		ShoulderLayers = 3, ShoulderOrnament = "HeavyRidge",
+		Weapon = "Warhammer", Offhand = "TowerShield", BackStyle = "None",
+	},
+	eternal_warlord = {
+		Role = "KnightSS", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = false, HelmCrest = "Horns",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Sword", Offhand = "KiteShield", BackStyle = "ShortCape",
+	},
+	cosmic_hunter = {
+		Role = "Archer", Anim = "Shoot",
+		OpenHeadgear = "HornedHood", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Bow", Offhand = "None", BackStyle = "QuiverCape",
+	},
+	infinity_bowman = {
+		Role = "Crossbow", Anim = "Shoot",
+		ClosedHelm = true, HelmHasCrown = false, HelmCrest = "Horns",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Crossbow", Offhand = "None", BackStyle = "QuiverCape",
+	},
+	eclipse_matriarch = {
+		Role = "Witch", Anim = "Cast",
+		OpenHeadgear = "PointedWitchHat", Face = "Feminine",
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "OrbStaff", Offhand = "PotionFlask", PotionCol = Color3.fromRGB(255, 54, 62), BackStyle = "DemonWings",
+	},
+	astral_archon = {
+		Role = "Wizard", Anim = "Cast",
+		OpenHeadgear = "HornedWizardHat", Face = "DarkBeard",
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "CrystalStaff", Offhand = "None", BackStyle = "DemonWings",
 	},
 
-	-- ============================================================
-	-- SECRET (7) — Yin-Yang Eclipse White & Black + Silver Starlight
-	-- ============================================================
-	abyss_witch = {
-		Anim = "Cast", Tier = 7,
-		Primary = WHITE, Secondary = BLACK, Trim = SILVER_GLOW, Boots = BLACK,
-		WeaponCol = SILVER_GLOW, WeaponGlow = true, SplitHalf = true, Robe = true, Pauldrons = "Tiered3", ChestCrest = "Sunburst",
-		Headgear = "WitchHat", HeadgearCol = WHITE, HeadgearAccent = BLACK, Hair = "BlackHair", Halo = "Silver", BackOrnament = "SplitWings",
-		Weapon = "StarWand", Offhand = "PotionFlask", OffhandCol = Color3.fromRGB(168, 178, 212), OffhandGlow = true,
-	},
+	-- ========================================================================
+	-- SECRET (7) — Monochrome Yin-Yang White & Jet Obsidian + Silver-White Glow (Tier 7)
+	-- ========================================================================
 	nightfall_knight = {
-		Anim = "Swing", Tier = 7,
-		Primary = BLACK, Secondary = CHARCOAL, Trim = SILVER_GLOW, Boots = BLACK,
-		WeaponCol = SILVER_GLOW, WeaponCore = BLACK, WeaponGlow = true, FullHelm = true, Pauldrons = "Royal4", ChestCrest = "Sunburst",
-		Headgear = "WingedHelm", HeadgearCol = BLACK, HeadgearAccent = SILVER_GLOW, Hair = "None", Halo = "None", BackOrnament = "AngelWings", BackCol = BLACK,
-		Weapon = "Greatsword", Offhand = "None",
+		Role = "KnightGS", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(34, 36, 44), Dark = Color3.fromRGB(16, 18, 24), Accent = Color3.fromRGB(236, 242, 250) },
+		OpenHeadgear = "WingedSallet", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Greatsword", Offhand = "None", BackStyle = "SunWings",
 	},
 	obsidian_titan = {
-		Anim = "Swing", Tier = 7,
-		Primary = WHITE, Secondary = BLACK, Trim = SILVER_GLOW, Boots = BLACK,
-		WeaponCol = SILVER_GLOW, WeaponCore = BLACK, WeaponGlow = true, SplitHalf = true, FullHelm = true, Pauldrons = "Royal4", ChestCrest = "Sunburst",
-		Headgear = "CrownedHelm", HeadgearCol = WHITE, HeadgearAccent = BLACK, Hair = "None", Halo = "None", BackOrnament = "Cape", BackCol = BLACK,
-		Weapon = "Hammer", Offhand = "TowerShield", OffhandCol = WHITE,
-	},
-	phantom_archer = {
-		Anim = "Shoot", Tier = 7,
-		Primary = WHITE, Secondary = BLACK, Trim = SILVER_GLOW, Boots = WHITE,
-		WeaponCol = SILVER_GLOW, WeaponGlow = true, Pauldrons = "Tiered3", ChestCrest = "Sunburst",
-		Headgear = "Hood", HeadgearCol = WHITE, HeadgearAccent = BLACK, Hair = "None", Halo = "None", BackOrnament = "AngelWings", BackCol = WHITE,
-		Weapon = "Bow", Offhand = "None",
-	},
-	rune_sage = {
-		Anim = "Cast", Tier = 7,
-		Primary = WHITE, Secondary = BLACK, Trim = GOLD_BRIGHT, Boots = WHITE,
-		WeaponCol = SILVER_GLOW, WeaponGlow = true, SplitHalf = true, Robe = true, Pauldrons = "Royal4", ChestCrest = "Clock",
-		Headgear = "WizardHat", HeadgearCol = WHITE, HeadgearAccent = BLACK, Hair = "WhiteBeard", Halo = "Orbit", BackOrnament = "ClockArch", BackCol = SILVER_GLOW,
-		Weapon = "YinYangStaff", Offhand = "MagicOrb", OffhandCol = SILVER_GLOW, OffhandGlow = true,
-	},
-	star_piercer = {
-		Anim = "Shoot", Tier = 7,
-		Primary = BLACK, Secondary = CHARCOAL, Trim = SILVER_GLOW, Boots = BLACK,
-		WeaponCol = SILVER_GLOW, WeaponGlow = true, Pauldrons = "Tiered3", ChestCrest = "Sunburst",
-		Headgear = "WingedHelm", HeadgearCol = BLACK, HeadgearAccent = SILVER_GLOW, Hair = "None", Halo = "None", BackOrnament = "QuiverCape", BackCol = BLACK,
-		Weapon = "Crossbow", Offhand = "None",
+		Role = "Tank", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = true, HelmCrest = "HeavyFortress",
+		ShoulderLayers = 3, ShoulderOrnament = "HeavyRidge",
+		Weapon = "Warhammer", Offhand = "TowerShield", BackStyle = "None",
 	},
 	void_reaver = {
-		Anim = "Swing", Tier = 7,
-		Primary = WHITE, Secondary = BLACK, Trim = SILVER_GLOW, Boots = WHITE,
-		WeaponCol = SILVER_GLOW, WeaponCore = BLACK, WeaponGlow = true, FullHelm = true, Pauldrons = "Royal4", ChestCrest = "Sunburst",
-		Headgear = "WingedHelm", HeadgearCol = WHITE, HeadgearAccent = BLACK, Hair = "None", Halo = "Silver", BackOrnament = "Cape", BackCol = BLACK,
-		Weapon = "Sword", Offhand = "KiteShield", OffhandCol = WHITE,
+		Role = "KnightSS", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = false, HelmCrest = "SideWings", HeadHalo = true,
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Sword", Offhand = "KiteShield", BackStyle = "SolarHalo",
+	},
+	phantom_archer = {
+		Role = "Archer", Anim = "Shoot",
+		OpenHeadgear = "ArmoredHood", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Bow", Offhand = "None", BackStyle = "SunWings",
+	},
+	star_piercer = {
+		Role = "Crossbow", Anim = "Shoot",
+		PaletteOverride = { Base = Color3.fromRGB(34, 36, 44), Dark = Color3.fromRGB(16, 18, 24), Accent = Color3.fromRGB(236, 242, 250) },
+		OpenHeadgear = "WingedSallet", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Crossbow", Offhand = "None", BackStyle = "QuiverCape",
+	},
+	abyss_witch = {
+		Role = "Witch", Anim = "Cast",
+		OpenHeadgear = "PointedWitchHat", Face = "Feminine", HeadHalo = true,
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "StarWand", Offhand = "PotionFlask", PotionCol = Color3.fromRGB(242, 248, 255), BackStyle = "HaloAndWings",
+	},
+	rune_sage = {
+		Role = "Wizard", Anim = "Cast",
+		OpenHeadgear = "PointedWizardHat", Face = "WhiteBeard",
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "SageStaff", Offhand = "None", BackStyle = "DharmaWheel",
 	},
 
-	-- ============================================================
-	-- DIVINE (7) — Radiant Ivory-White & Solar Gold + Sunburst Halo Wings (Ref #3 Style!)
-	-- ============================================================
-	celestial_magus = {
-		Anim = "Cast", Tier = 8,
-		Primary = WHITE, Secondary = GOLD_BRIGHT, Trim = GOLD_GLOW, Boots = GOLD_BRIGHT,
-		WeaponCol = GOLD_GLOW, WeaponGlow = true, EyeCol = GOLD_GLOW, EyeGlow = true, Robe = true, Pauldrons = "Divine4", ChestCrest = "Sunburst",
-		Headgear = "WizardHat", HeadgearCol = GOLD_BRIGHT, HeadgearAccent = WHITE, Hair = "WhiteBeard", Halo = "Gold", BackOrnament = "SunHalo", BackCol = WHITE,
-		Weapon = "SunStaff", Offhand = "MagicOrb", OffhandCol = GOLD_GLOW, OffhandGlow = true,
-	},
-	dawn_enchantress = {
-		Anim = "Cast", Tier = 8,
-		Primary = WHITE, Secondary = GOLD_BRIGHT, Trim = GOLD_GLOW, Boots = GOLD_BRIGHT,
-		WeaponCol = GOLD_GLOW, WeaponGlow = true, Robe = true, Pauldrons = "Divine4", ChestCrest = "Sunburst",
-		Headgear = "WitchHat", HeadgearCol = WHITE, HeadgearAccent = GOLD_BRIGHT, Hair = "BlackHair", Halo = "Gold", BackOrnament = "GoldSunWings", BackCol = WHITE,
-		Weapon = "StarWand", Offhand = "PotionFlask", OffhandCol = GOLD_GLOW, OffhandGlow = true,
-	},
-	halo_ranger = {
-		Anim = "Shoot", Tier = 8,
-		Primary = WHITE, Secondary = GOLD_BRIGHT, Trim = GOLD_GLOW, Boots = GOLD_BRIGHT,
-		WeaponCol = GOLD_GLOW, WeaponGlow = true, Pauldrons = "Divine4", ChestCrest = "Sunburst",
-		Headgear = "WingedHelm", HeadgearCol = GOLD_BRIGHT, HeadgearAccent = WHITE, Hair = "None", Halo = "Gold", BackOrnament = "GoldSunWings", BackCol = WHITE,
-		Weapon = "Crossbow", Offhand = "None",
-	},
-	heavens_aegis = {
-		Anim = "Swing", Tier = 8,
-		Primary = WHITE, Secondary = GOLD_BRIGHT, Trim = GOLD_GLOW, Boots = GOLD_BRIGHT,
-		WeaponCol = GOLD_GLOW, WeaponCore = WHITE, WeaponGlow = true, FullHelm = true, Pauldrons = "Divine4", ChestCrest = "Sunburst",
-		Headgear = "CrownedHelm", HeadgearCol = GOLD_BRIGHT, HeadgearAccent = WHITE, Hair = "None", Halo = "Solar", BackOrnament = "SunHalo", BackCol = WHITE,
-		Weapon = "Hammer", Offhand = "TowerShield", OffhandCol = WHITE,
-	},
-	holy_crusader = {
-		Anim = "Swing", Tier = 8,
-		Primary = WHITE, Secondary = GOLD_BRIGHT, Trim = GOLD_GLOW, Boots = GOLD_BRIGHT,
-		WeaponCol = GOLD_GLOW, WeaponCore = WHITE, WeaponGlow = true, FullHelm = true, Pauldrons = "Divine4", ChestCrest = "Sunburst",
-		Headgear = "WingedHelm", HeadgearCol = GOLD_BRIGHT, HeadgearAccent = WHITE, Hair = "None", Halo = "Solar", BackOrnament = "GoldSunWings", BackCol = WHITE,
-		Weapon = "Sword", Offhand = "KiteShield", OffhandCol = WHITE,
-	},
-	seraph_archer = {
-		Anim = "Shoot", Tier = 8,
-		Primary = WHITE, Secondary = GOLD_BRIGHT, Trim = GOLD_GLOW, Boots = GOLD_BRIGHT,
-		WeaponCol = GOLD_GLOW, WeaponGlow = true, Pauldrons = "Divine4", ChestCrest = "Sunburst",
-		Headgear = "Hood", HeadgearCol = WHITE, HeadgearAccent = GOLD_BRIGHT, Hair = "None", Halo = "Gold", BackOrnament = "GoldSunWings", BackCol = WHITE,
-		Weapon = "Bow", Offhand = "None",
-	},
-	sunblade_paladin = {
-		Anim = "Swing", Tier = 8,
-		Primary = WHITE, Secondary = GOLD_BRIGHT, Trim = GOLD_GLOW, Boots = GOLD_BRIGHT,
-		WeaponCol = GOLD_GLOW, WeaponCore = WHITE, WeaponGlow = true, FullHelm = true, Pauldrons = "Divine4", ChestCrest = "Sunburst",
-		Headgear = "CrownedHelm", HeadgearCol = GOLD_BRIGHT, HeadgearAccent = WHITE, Hair = "None", Halo = "Solar", BackOrnament = "SunHalo", BackCol = WHITE,
-		Weapon = "Greatsword", Offhand = "None",
-	},
+	-- ========================================================================
+	-- DIVINE (7) — LOCKED TO THE 7 APPROVED GOLD-STANDARD GENERATORS! (Tier 8)
+	-- ========================================================================
+	sunblade_paladin = { Role = "KnightGS", Anim = "Swing" },
+	heavens_aegis    = { Role = "Tank",     Anim = "Swing" },
+	holy_crusader    = { Role = "KnightSS", Anim = "Swing" },
+	seraph_archer    = { Role = "Archer",   Anim = "Shoot" },
+	halo_ranger      = { Role = "Crossbow", Anim = "Shoot" },
+	dawn_enchantress = { Role = "Witch",    Anim = "Cast"  },
+	celestial_magus  = { Role = "Wizard",   Anim = "Cast"  },
 }
 
 function HeroModels.GetAttackAnimType(unitId: string): AttackAnimType
-	local sp = HERO_SPECS[unitId]
+	local sp = HERO_PROFILES[unitId]
 	return if sp then sp.Anim else "Swing"
 end
 
--- Master build scale = 4x (20 studs tall), then ScaleTo(0.265) -> exact 5.3-stud uniform playable height!
-local MASTER_SCALE = 0.265
-local MASTER_RIGHT_SHOULDER = Vector3.new(5.6, 13.0, 0)
-local MASTER_LEFT_SHOULDER  = Vector3.new(-5.6, 13.0, 0)
-
-local function makePart(size: Vector3, color: Color3, mat: Enum.Material?, castShadow: boolean?, isWedge: boolean?): BasePart
-	local p: BasePart = if isWedge then Instance.new("WedgePart") else Instance.new("Part")
-	p.Anchored = true
-	p.CanCollide = false
-	p.CanTouch = false
-	p.CastShadow = (castShadow == true)
-	p.Size = size
-	p.Color = color
-	p.Material = mat or Enum.Material.Plastic
-	if p.Material == Enum.Material.Plastic or p.Material == Enum.Material.SmoothPlastic or p.Material == Enum.Material.Metal then
-		p.TopSurface = Enum.SurfaceType.Studs
-		p.BottomSurface = Enum.SurfaceType.Inlet
-		p.FrontSurface = Enum.SurfaceType.Studs
-		p.BackSurface = Enum.SurfaceType.Studs
-		p.LeftSurface = Enum.SurfaceType.Studs
-		p.RightSurface = Enum.SurfaceType.Studs
-	end
-	return p
+-- Helper: Mystical Bell Cuff flare for Witches & Wizards (matches approved Priestess & Elder standards!)
+local function buildCasterBellCuff(ctx: HeroKit.RigContext, arm: BasePart, pal: HeroKit.RarityPalette, side: number)
+	local tag = if side < 0 then "L" else "R"
+	local ax = side * ctx.ArmX
+	ctx:Wedge(arm, "BellFlareOuter_" .. tag, Vector3.new(4.6, 4.0, 1.85), CFrame.new(ax + side * 2.55, 10.15, 0) * CFrame.Angles(0, math.rad(-side * 90), 0), pal.Base, false, true)
+	ctx:Wedge(arm, "BellFlareFront_" .. tag, Vector3.new(4.8, 4.0, 1.45), CFrame.new(ax + side * 0.25, 10.15, -2.35), pal.Base, false, true)
+	ctx:Wedge(arm, "BellFlareBack_" .. tag, Vector3.new(4.8, 4.0, 1.45), CFrame.new(ax + side * 0.25, 10.15, 2.35) * CFrame.Angles(0, math.rad(180), 0), pal.Base, false, true)
+	ctx:Block(arm, "BellGoldHem_" .. tag, Vector3.new(5.85, 0.52, 5.85), CFrame.new(ax + side * 0.45, 8.22, 0), pal.Accent, false, false)
+	ctx:Block(arm, "BellDarkTrim_" .. tag, Vector3.new(5.65, 0.42, 5.65), CFrame.new(ax + side * 0.45, 8.68, 0), pal.Dark, false, false)
 end
 
--- Builds a Master-Crafted 4x Classic-Stud Hero and cleanly scales down to 100% UNIFORM playable height!
+-- Helper: Mystical Layered Flared Robe Body for Witch & Wizard (identical structural craftsmanship to approved Witch/Wizard!)
+local function buildCasterRobeBody(ctx: HeroKit.RigContext, pal: HeroKit.RarityPalette, isWitch: boolean)
+	local torso = ctx.Torso
+	ctx:Cylinder(torso, "CasterGorget", 0.85, 5.5, 5.0, CFrame.new(0, 15.95, 0) * CFrame.Angles(0, 0, math.rad(90)), pal.Dark, false, false)
+	ctx:Cylinder(torso, "CasterGorgetTrim", 0.34, 5.8, 5.25, CFrame.new(0, 16.25, 0) * CFrame.Angles(0, 0, math.rad(90)), pal.Accent, false, false)
+	ctx:Block(torso, "CasterBodice", Vector3.new(7.8, 7.6, 4.45), CFrame.new(0, 12.15, 0), pal.Base, false, true)
+	ctx:Block(torso, "CasterSash", Vector3.new(8.45, 1.35, 4.78), CFrame.new(0, 8.65, 0), pal.Dark, false, false)
+	ctx:Block(torso, "CasterSashTrimT", Vector3.new(8.62, 0.28, 4.92), CFrame.new(0, 9.32, 0), pal.Accent, false, false)
+	ctx:Block(torso, "CasterSashTrimB", Vector3.new(8.62, 0.28, 4.92), CFrame.new(0, 7.98, 0), pal.Accent, false, false)
+	ctx:Block(torso, "CasterBeltBuckle", Vector3.new(1.85, 1.45, 0.58), CFrame.new(0, 8.65, -2.55), pal.Accent, false, false)
+	ctx:Block(torso, "CasterBeltGem", Vector3.new(0.85, 0.85, 0.66), CFrame.new(0, 8.65, -2.60) * CFrame.Angles(0, 0, math.rad(45)), pal.Neon, pal.Tier >= 3, false)
+
+	-- Gold-Bordered Ceremonial Stole + 3D Chest Sunburst + Hem Crest
+	ctx:Block(torso, "StoleUpper", Vector3.new(4.85, 5.4, 0.56), CFrame.new(0, 12.45, -2.35), pal.Dark, false, true)
+	ctx:Block(torso, "StoleLower", Vector3.new(4.15, 7.3, 0.48), CFrame.new(0, 5.25, -3.28) * CFrame.Angles(math.rad(13), 0, 0), pal.Dark, false, true)
+	for _, s in ipairs({ -1, 1 }) do
+		ctx:Block(torso, "StoleUpperTrim_" .. s, Vector3.new(0.36, 5.5, 0.64), CFrame.new(s * 2.48, 12.45, -2.38), pal.Accent, false, false)
+		ctx:Block(torso, "StoleLowerTrim_" .. s, Vector3.new(0.36, 7.3, 0.56), CFrame.new(s * 2.12, 5.25, -3.32) * CFrame.Angles(math.rad(13), 0, 0), pal.Accent, false, false)
+	end
+	ctx:PointedSpike(torso, "StoleTip", 4.45, 1.55, 0.50, CFrame.new(0, 1.72, -4.12) * CFrame.Angles(math.rad(13), 0, math.rad(180)), pal.Accent, false)
+	HeroKit.Emblem.BuildSunburst3D(ctx, torso, pal, CFrame.new(0, 13.15, -2.72), 0.88, "CasterChestSun", if pal.Tier >= 5 then 10 else 8)
+	if isWitch and pal.Tier >= 3 then
+		HeroKit.Emblem.BuildSunburst3D(ctx, torso, pal, CFrame.new(0, 4.95, -3.62) * CFrame.Angles(math.rad(13), 0, 0), 0.68, "CasterHemSun", 8)
+	end
+
+	-- Multi-Layered Flared Robe Skirt (Wedge + CornerWedge + Gold Seams + Peplum!)
+	local skirtW, skirtD, flareW, flareD = 7.6, 4.6, 1.80, 1.80
+	ctx:Block(torso, "RobeCoreSkirt", Vector3.new(skirtW, 7.8, skirtD), CFrame.new(0, 4.15, 0), pal.Dark, false, true)
+	ctx:Wedge(torso, "RobeFlareFront", Vector3.new(skirtW, 7.75, flareD), CFrame.new(0, 4.12, -(skirtD * 0.5 + flareD * 0.5)), pal.Base, false, true)
+	ctx:Wedge(torso, "RobeFlareBack", Vector3.new(skirtW, 7.75, flareD), CFrame.new(0, 4.12, (skirtD * 0.5 + flareD * 0.5)) * CFrame.Angles(0, math.rad(180), 0), pal.Base, false, true)
+	for _, s in ipairs({ -1, 1 }) do
+		local sx = s * (skirtW * 0.5 + flareW * 0.5)
+		local fz = -(skirtD * 0.5 + flareD * 0.5)
+		local bz = (skirtD * 0.5 + flareD * 0.5)
+		ctx:Wedge(torso, "RobeFlareSide_" .. s, Vector3.new(skirtD, 7.75, flareW), CFrame.new(sx, 4.12, 0) * CFrame.Angles(0, math.rad(-s * 90), 0), pal.Base, false, true)
+		ctx:CornerWedge(torso, "RobeCornerFront_" .. s, Vector3.new(flareW, 7.75, flareD), CFrame.new(sx, 4.12, fz) * CFrame.Angles(0, math.rad(if s < 0 then -90 else 180), 0), pal.Base, false, false)
+		ctx:CornerWedge(torso, "RobeCornerBack_" .. s, Vector3.new(flareW, 7.75, flareD), CFrame.new(sx, 4.12, bz) * CFrame.Angles(0, math.rad(if s < 0 then 0 else 90), 0), pal.Base, false, false)
+	end
+	local hemW, hemD = skirtW + flareW * 2 + 0.15, skirtD + flareD * 2 + 0.15
+	ctx:Block(torso, "RobeHemUnder", Vector3.new(hemW + 0.15, 0.36, hemD + 0.15), CFrame.new(0, 0.18, 0), pal.Dark, false, false)
+	ctx:Block(torso, "RobeGoldHemF", Vector3.new(hemW, 0.44, 0.44), CFrame.new(0, 0.54, -hemD * 0.5), pal.Accent, false, false)
+	ctx:Block(torso, "RobeGoldHemB", Vector3.new(hemW, 0.44, 0.44), CFrame.new(0, 0.54, hemD * 0.5), pal.Accent, false, false)
+	for _, s in ipairs({ -1, 1 }) do
+		ctx:Block(torso, "RobeGoldHemS_" .. s, Vector3.new(0.44, 0.44, hemD), CFrame.new(s * hemW * 0.5, 0.54, 0), pal.Accent, false, false)
+	end
+	ctx:Block(torso, "RobePeplumMid", Vector3.new(skirtW + 1.0, 2.2, skirtD + 0.8), CFrame.new(0, 6.95, 0), pal.Base, false, false)
+	ctx:Block(torso, "RobePeplumTrim", Vector3.new(skirtW + 1.18, 0.32, skirtD + 0.98), CFrame.new(0, 5.85, 0), pal.Accent, false, false)
+end
+
+-- Helper: Short Ranger Cape & Optional Quiver
+local function buildBackCapeOrQuiver(ctx: HeroKit.RigContext, pal: HeroKit.RarityPalette, withQuiver: boolean, isCrossbow: boolean)
+	local torso = ctx.Torso
+	local capeCF = CFrame.new(0, 10.6, 2.95 * ctx.DepthScale) * CFrame.Angles(math.rad(14), 0, 0)
+	ctx:Block(torso, "ShortCapeBody", Vector3.new(7.4 * ctx.WidthScale, 8.6, 0.36), capeCF, pal.Dark, false, true)
+	ctx:Block(torso, "ShortCapeTrimL", Vector3.new(0.36, 8.6, 0.44), capeCF * CFrame.new(-3.68 * ctx.WidthScale, 0, 0.04), pal.Accent, false, false)
+	ctx:Block(torso, "ShortCapeTrimR", Vector3.new(0.36, 8.6, 0.44), capeCF * CFrame.new(3.68 * ctx.WidthScale, 0, 0.04), pal.Accent, false, false)
+	ctx:Block(torso, "ShortCapeGoldHem", Vector3.new(7.7 * ctx.WidthScale, 0.36, 0.46), capeCF * CFrame.new(0, -4.25, 0.04), pal.Accent, false, false)
+
+	if withQuiver then
+		local qCF = CFrame.new(-1.35, 13.55, 3.65 * ctx.DepthScale) * CFrame.Angles(math.rad(14), 0, math.rad(-26))
+		local qLen = if isCrossbow then 5.4 else 6.8
+		ctx:Cylinder(torso, "QuiverTube", qLen, 2.25, 2.25, qCF * CFrame.Angles(0, 0, math.rad(90)), pal.Dark, false, true)
+		ctx:Cylinder(torso, "QuiverRimTop", 0.50, 2.52, 2.52, qCF * CFrame.new(0, qLen * 0.5 - 0.15, 0) * CFrame.Angles(0, 0, math.rad(90)), pal.Accent, false, false)
+		for aIdx, off in ipairs({ Vector2.new(-0.48, 0.42), Vector2.new(0.48, 0.42), Vector2.new(-0.48, -0.42), Vector2.new(0.48, -0.42) }) do
+			local aBase = qCF * CFrame.new(off.X, qLen * 0.5 + 1.15, off.Y)
+			ctx:Cylinder(torso, "QuiverArrowShaft_" .. aIdx, 2.6, 0.24, 0.24, aBase * CFrame.Angles(0, 0, math.rad(90)), pal.Accent, false, false)
+			ctx:Wedge(torso, "QuiverArrowFletch_" .. aIdx, Vector3.new(0.16, 1.15, 0.65), aBase * CFrame.new(0, 0.95, 0.22), pal.Base, false, false)
+		end
+	end
+end
+
+-- Builds a fresh 4x -> ScaleTo(0.25) Master Hero Model directly from our modular HeroKit (used for baking & cache fill!)
+function HeroModels.BuildFresh(unitId: string, basePos: Vector3?): Model
+	local def = Units.ById[unitId] or Units.List[1]
+	local spec = HERO_PROFILES[def.Id] or HERO_PROFILES.squire
+	local targetFloor = basePos or Vector3.zero
+
+	-- 1. LOCKED GOLD-STANDARD DIVINE GENERATORS (100% unchanged from user-approved showcase!)
+	if def.Id == "sunblade_paladin" then
+		local m = DivineKnightGenerator.Build({ ApplyScale025 = true, BasePosition = targetFloor })
+		m.Name = "Hero_" .. def.Id
+		m:SetAttribute("AttackAnim", "Swing")
+		m:SetAttribute("RightShoulderLocal", Vector3.new(6.3, 2.4, 0) * 0.25)
+		m:SetAttribute("LeftShoulderLocal", Vector3.new(-6.3, 2.4, 0) * 0.25)
+		-- Tag ArmGroup attributes for FxController
+		local rArm = m:FindFirstChild("Right Arm")
+		local lArm = m:FindFirstChild("Left Arm")
+		if rArm then rArm:SetAttribute("ArmGroup", "Right") end
+		if lArm then lArm:SetAttribute("ArmGroup", "Left") end
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("WeldConstraint") and d.Part1 then
+				if d.Part0 == rArm then d.Part1:SetAttribute("ArmGroup", "Right")
+				elseif d.Part0 == lArm then d.Part1:SetAttribute("ArmGroup", "Left") end
+			end
+		end
+		return m
+	elseif def.Id == "heavens_aegis" then
+		local m = HeavensAegisGenerator.Build({ ApplyScale025 = true, BasePosition = targetFloor })
+		m.Name = "Hero_" .. def.Id
+		return m
+	elseif def.Id == "holy_crusader" then
+		local m = HeroClassArchetypes.BuildKnightSwordShield({ Rarity = "Divine", ApplyScale025 = true, BasePosition = targetFloor })
+		m.Name = "Hero_" .. def.Id
+		return m
+	elseif def.Id == "seraph_archer" then
+		local m = HeroClassArchetypes.BuildArcherBow({ Rarity = "Divine", ApplyScale025 = true, BasePosition = targetFloor })
+		m.Name = "Hero_" .. def.Id
+		return m
+	elseif def.Id == "halo_ranger" then
+		local m = HeroClassArchetypes.BuildCrossbowArcher({ Rarity = "Divine", ApplyScale025 = true, BasePosition = targetFloor })
+		m.Name = "Hero_" .. def.Id
+		return m
+	elseif def.Id == "dawn_enchantress" then
+		local m = HeroClassArchetypes.BuildWitchPriestess({ Rarity = "Divine", ApplyScale025 = true, BasePosition = targetFloor })
+		m.Name = "Hero_" .. def.Id
+		return m
+	elseif def.Id == "celestial_magus" then
+		local m = HeroClassArchetypes.BuildWizardElder({ Rarity = "Divine", ApplyScale025 = true, BasePosition = targetFloor })
+		m.Name = "Hero_" .. def.Id
+		return m
+	end
+
+	-- 2. ALL 49 COMMON..SECRET HEROES BUILT ON THE EXACT SAME 7-ARCHETYPE HERO-KIT STANDARD!
+	local pal = HeroKit.Palettes.Override(def.Rarity, spec.PaletteOverride)
+	local isTank = (spec.Role == "Tank")
+	local isCaster = (spec.Role == "Witch" or spec.Role == "Wizard")
+	local isArcher = (spec.Role == "Archer")
+	local isCrossbow = (spec.Role == "Crossbow")
+
+	local ctx = HeroKit.Rig.CreateContext("Hero_" .. def.Id, pal.Dark, {
+		ApplyScale025 = true,
+		WidthScale = if isTank then 1.20 else 1.0,
+		DepthScale = if isTank then 1.16 else 1.0,
+		ArmX = if isTank then 7.45 else 6.3,
+		LegX = if isTank then 2.48 else 2.05,
+	})
+
+	-- A) BODY (Full Knight Base for Knight/Tank/Archer/Crossbow; Flared Mystical Robe for Witch/Wizard!)
+	if isCaster then
+		buildCasterRobeBody(ctx, pal, spec.Role == "Witch")
+	else
+		HeroKit.Body.BuildFullKnightBody(ctx, pal, {
+			FrontPlastronFramed = true,
+			HasTassets = true,
+			LegThicknessScale = if isTank then 1.18 else 1.0,
+		})
+		local sunScale = if isTank then 1.08 else 1.0
+		local sunZ = if isTank then (-2.0 * 1.16 - 1.05 * 1.16) else -3.02
+		local sunRays = if pal.Tier >= 5 then 12 elseif pal.Tier >= 3 then 10 else 8
+		HeroKit.Emblem.BuildSunburst3D(ctx, ctx.Torso, pal, CFrame.new(0, 13.35, sunZ), sunScale, "ChestSun", sunRays)
+	end
+
+	-- B) HELM / HEADGEAR (Closed Greathelm OR Open-Face Robloxian Head + Sculpted Hat/Hood/Sallet!)
+	if spec.ClosedHelm then
+		HeroKit.Helm.BuildGreathelm(ctx, pal, {
+			HasCrown = spec.HelmHasCrown == true,
+			Crest = spec.HelmCrest or "None",
+			EyeGlow = pal.Tier >= 3,
+		})
+		if spec.HeadHalo then
+			local hCF = CFrame.new(0, 23.8, 0)
+			local ho = Instance.new("Part"); ho.Shape = Enum.PartType.Cylinder; ho.Size = Vector3.new(0.32, 5.8, 5.8); ho.CFrame = hCF * CFrame.Angles(0, 0, math.rad(90))
+			local hc = Instance.new("Part"); hc.Shape = Enum.PartType.Cylinder; hc.Size = Vector3.new(1.0, 4.9, 4.9); hc.CFrame = hCF * CFrame.Angles(0, 0, math.rad(90))
+			ctx:CSGSubtract(ctx.Head, "HeadFloatHaloCSG", ho, { hc }, pal.Neon, true, false)
+		end
+	else
+		HeroKit.Helm.BuildOpenRobloxianHead(ctx, pal, spec.Face or "Neutral", spec.HairCol)
+		HeroKit.Helm.BuildOpenHeadgear(ctx, pal, spec.OpenHeadgear or "IronCap", spec.HeadHalo)
+	end
+
+	-- C) POSE ANGLES & COUNTER-LEVELED 3-TIER / 2-TIER CSG HALF-DOME SHOULDERS!
+	local rPitch, lPitch = 30, 12
+	local rYaw, lYaw = -4, 10
+	local rRoll, lRoll = 5, -6
+	if isArcher then
+		lPitch, rPitch = 72, 42
+		lYaw, rYaw = -4, 26
+		lRoll, rRoll = 4, -12
+	elseif isCrossbow then
+		rPitch, lPitch = 64, 52
+		rYaw, lYaw = -4, 28
+		rRoll, lRoll = -2, 8
+	elseif spec.Offhand == "KiteShield" or spec.Offhand == "TowerShield" or spec.Offhand == "RoundShield" then
+		rPitch, lPitch = if isTank then 26 else 32, if isTank then 22 else 24
+		lYaw = 14
+		lRoll = -8
+	elseif spec.Offhand == "PotionFlask" then
+		rPitch, lPitch = 28, 36
+		lYaw = 12
+	end
+
+	local shLayers = spec.ShoulderLayers or (if pal.Tier >= 3 then 3 else 2)
+	local shThick = if isTank then 1.22 else 1.0
+	local shOrn = spec.ShoulderOrnament or "None"
+
+	HeroKit.Shoulder.BuildPauldronAndGauntlet(ctx, pal, -1, {
+		CounterPitchDeg = -math.floor(lPitch * 0.85),
+		Layers = shLayers,
+		ThicknessScale = shThick,
+		Ornament = shOrn,
+	})
+	HeroKit.Shoulder.BuildPauldronAndGauntlet(ctx, pal, 1, {
+		CounterPitchDeg = -math.floor(rPitch * 0.85),
+		Layers = shLayers,
+		ThicknessScale = shThick,
+		Ornament = shOrn,
+	})
+	if isCaster then
+		buildCasterBellCuff(ctx, ctx.LeftArm, pal, -1)
+		buildCasterBellCuff(ctx, ctx.RightArm, pal, 1)
+	end
+
+	-- D) WEAPONS (ALL 90°-ROTATED FORWARD / AIMING STRAIGHT -Z!)
+	local wp = spec.Weapon or "Sword"
+	local rHandX = ctx.ArmX + (if isTank then 0.35 elseif isCaster then 0.65 else 0.05)
+	if wp == "Greatsword" then
+		HeroKit.Weapons.BuildKnightSword(ctx, ctx.RightArm, pal, CFrame.new(rHandX, 7.75, -1.15) * CFrame.Angles(math.rad(-44), 0, math.rad(-4)), 13.4)
+	elseif wp == "Sword" then
+		HeroKit.Weapons.BuildKnightSword(ctx, ctx.RightArm, pal, CFrame.new(rHandX, 7.75, -1.15) * CFrame.Angles(math.rad(-44), 0, math.rad(-4)), 11.2)
+	elseif wp == "Warhammer" then
+		HeroKit.Weapons.BuildWarhammer(ctx, ctx.RightArm, pal, CFrame.new(rHandX, 7.65, -1.25) * CFrame.Angles(math.rad(-38), math.rad(-6), math.rad(-6)), if isTank then 1.0 else 0.90)
+	elseif wp == "Pitchfork" then
+		HeroKit.Weapons.BuildPitchfork(ctx, ctx.RightArm, pal, CFrame.new(rHandX, 7.65, -1.15) * CFrame.Angles(math.rad(-38), 0, math.rad(-4)))
+	elseif wp == "SpikedMace" then
+		HeroKit.Weapons.BuildSpikedMace(ctx, ctx.RightArm, pal, CFrame.new(rHandX, 7.65, -1.15) * CFrame.Angles(math.rad(-40), 0, math.rad(-4)))
+	elseif wp == "Spear" then
+		HeroKit.Weapons.BuildSpear(ctx, ctx.RightArm, pal, CFrame.new(rHandX, 7.65, -1.15) * CFrame.Angles(math.rad(-38), 0, math.rad(-4)))
+	elseif wp == "Bow" then
+		HeroKit.Weapons.BuildRecurveBow(ctx, ctx.LeftArm, pal, CFrame.new(-ctx.ArmX - 0.15, 7.65, -1.75) * CFrame.Angles(math.rad(-72), 0, 0))
+	elseif wp == "Crossbow" then
+		HeroKit.Weapons.BuildHeavyCrossbow(ctx, ctx.RightArm, pal, CFrame.new(ctx.ArmX - 0.75, 7.65, -1.95) * CFrame.Angles(math.rad(-64), math.rad(4), 0))
+	elseif wp == "Broom" then
+		HeroKit.Weapons.BuildWitchBroom(ctx, ctx.RightArm, pal, CFrame.new(rHandX, 7.75, -1.05) * CFrame.Angles(math.rad(-32), 0, math.rad(-4)))
+	elseif wp == "StarWand" then
+		HeroKit.Weapons.BuildStarWand(ctx, ctx.RightArm, pal, CFrame.new(rHandX, 7.75, -1.05) * CFrame.Angles(math.rad(-32), 0, math.rad(-4)))
+	elseif wp == "CrystalStaff" then
+		HeroKit.Weapons.BuildCrystalStaff(ctx, ctx.RightArm, pal, CFrame.new(rHandX, 7.75, -1.05) * CFrame.Angles(math.rad(-28), 0, math.rad(-4)), false)
+	elseif wp == "OrbStaff" then
+		HeroKit.Weapons.BuildCrystalStaff(ctx, ctx.RightArm, pal, CFrame.new(rHandX, 7.75, -1.05) * CFrame.Angles(math.rad(-28), 0, math.rad(-4)), true)
+	elseif wp == "PriestessStaff" then
+		HeroKit.Weapons.BuildPriestessStaff(ctx, ctx.RightArm, pal, CFrame.new(rHandX, 7.75, -1.05) * CFrame.Angles(math.rad(-28), 0, math.rad(-4)))
+	elseif wp == "SageStaff" then
+		HeroKit.Weapons.BuildSageStaff(ctx, ctx.RightArm, pal, CFrame.new(rHandX + 0.25, 7.75, -1.15) * CFrame.Angles(math.rad(-26), 0, math.rad(-6)))
+	end
+
+	-- E) OFFHAND (Shields & Witch Potion Flasks!)
+	local oh = spec.Offhand or "None"
+	if oh == "RoundShield" then
+		HeroKit.Weapons.BuildRoundShield(ctx, ctx.LeftArm, pal, CFrame.new(-(ctx.ArmX + 1.15), 9.25, -2.45) * CFrame.Angles(math.rad(-20), math.rad(22), math.rad(4)))
+	elseif oh == "KiteShield" then
+		HeroKit.Weapons.BuildKnightKiteShield(ctx, ctx.LeftArm, pal, CFrame.new(-(ctx.ArmX + 1.15), 9.55, -2.45) * CFrame.Angles(math.rad(-22), math.rad(22), math.rad(4)))
+	elseif oh == "TowerShield" then
+		HeroKit.Weapons.BuildTowerShield(ctx, ctx.LeftArm, pal, CFrame.new(-(ctx.ArmX + 1.35), 9.25, -2.85) * CFrame.Angles(math.rad(-20), math.rad(22), math.rad(4)))
+	elseif oh == "PotionFlask" then
+		HeroKit.Weapons.BuildPotionFlask(ctx, ctx.LeftArm, pal, CFrame.new(-ctx.ArmX, 8.25, -2.45) * CFrame.Angles(math.rad(-32), 0, 0), spec.PotionCol)
+	end
+
+	-- F) BACK ORNAMENTS (NO body aura! Pure classic-stud capes, quivers, wings, halos, or Dharma wheels!)
+	local bk = spec.BackStyle or "None"
+	if bk == "ShortCape" then
+		buildBackCapeOrQuiver(ctx, pal, false, false)
+	elseif bk == "QuiverCape" then
+		buildBackCapeOrQuiver(ctx, pal, true, isCrossbow)
+	elseif bk == "SolarHalo" then
+		HeroKit.Emblem.BuildBackSolarHalo(ctx, pal, 7)
+	elseif bk == "SunWings" then
+		HeroKit.Emblem.BuildSunburstWings(ctx, pal, 4)
+	elseif bk == "HaloAndWings" then
+		HeroKit.Emblem.BuildBackSolarHalo(ctx, pal, 7)
+		HeroKit.Emblem.BuildSunburstWings(ctx, pal, 4)
+	elseif bk == "DemonWings" then
+		HeroKit.Emblem.BuildDemonWings(ctx, pal)
+	elseif bk == "DharmaWheel" then
+		HeroKit.Emblem.BuildDharmaWheel(ctx, pal, 17.6)
+		HeroKit.Emblem.BuildSunburstWings(ctx, pal, 3)
+	end
+
+	return ctx:Finalize({
+		RightShoulder = CFrame.Angles(math.rad(rPitch), math.rad(rYaw), math.rad(rRoll)),
+		LeftShoulder = CFrame.Angles(math.rad(lPitch), math.rad(lYaw), math.rad(lRoll)),
+		RightHip = CFrame.Angles(math.rad(-3), 0, math.rad(2)),
+		LeftHip = CFrame.Angles(math.rad(3), 0, math.rad(-2)),
+	}, targetFloor, 0, spec.Anim)
+end
+
+-- Zero-Lag Template Cache: Clones pre-baked templates from ReplicatedStorage.HeroTemplates (<0.5ms, 0 runtime CSG!)
+-- Falls back to lazy memoized BuildFresh if a template isn't pre-baked yet.
+local runtimeCache: { [string]: Model } = {}
+
 function HeroModels.BuildCharacter(unitId: string, basePos: Vector3): Model
 	local def = Units.ById[unitId] or Units.List[1]
-	local spec = HERO_SPECS[def.Id] or HERO_SPECS.squire
+	HeroKit.Rig.EnsureStudMaterials()
 
-	local model = Instance.new("Model")
-	model.Name = "Hero_" .. def.Id
-	model:SetAttribute("AttackAnim", spec.Anim)
-
-	-- Invisible root anchor at exact floor Y=0.00 (in 4x master coordinates: Y = 0.5, height 1.0 -> bottom at Y = 0.0)
-	local root = makePart(Vector3.new(12.0, 1.0, 12.0), STEEL, Enum.Material.Plastic, false, false)
-	root.Name = "Root"
-	root.Transparency = 1
-	root.CanQuery = false
-	root.CFrame = CFrame.new(0, 0.5, 0)
-	root.Parent = model
-	model.PrimaryPart = root
-
-	local rightArmFolder = Instance.new("Folder")
-	rightArmFolder.Name = "RightArmGroup"
-	rightArmFolder.Parent = model
-
-	local leftArmFolder = Instance.new("Folder")
-	leftArmFolder.Name = "LeftArmGroup"
-	leftArmFolder.Parent = model
-
-	local function add(parent: Instance, name: string, size: Vector3, pos: Vector3, color: Color3, mat: Enum.Material?, rotDeg: Vector3?, shadow: boolean?, isWedge: boolean?): BasePart
-		local p = makePart(size, color, mat, shadow, isWedge)
-		p.Name = name
-		local cf = CFrame.new(pos)
-		if rotDeg then
-			cf *= CFrame.Angles(math.rad(rotDeg.X), math.rad(rotDeg.Y), math.rad(rotDeg.Z))
-		end
-		p.CFrame = cf
-		p.Parent = parent
-		return p
-	end
-
-	local skin = spec.Skin or YELLOW_SKIN
-	local prim = spec.Primary
-	local sec = spec.Secondary
-	local trim = spec.Trim
-	local boots = spec.Boots
-	local wMat = if spec.WeaponGlow then Enum.Material.Neon else Enum.Material.Metal
-	local wCore = spec.WeaponCore or trim
-
-	-- ============================================================
-	-- 1. ARMORED SABATONS, GREAVES, KNEEGUARDS & LEGS (Y = 0.0 .. 6.8)
-	-- ============================================================
-	for _, side in ipairs({ -1, 1 }) do
-		local lx = side * 2.15
-		local legCol = if spec.SplitHalf then (if side < 0 then prim else sec) else boots
-		-- Armored Sabaton Boot base + protruding sloped toe guard (like Refs #1, #2, #5!)
-		add(model, if side < 0 then "LeftLeg" else "RightLeg", Vector3.new(3.6, 6.4, 3.8), Vector3.new(lx, 3.4, 0), legCol, nil, nil, true)
-		add(model, "BootSole", Vector3.new(4.1, 1.3, 4.9), Vector3.new(lx, 0.65, -0.55), legCol)
-		add(model, "ToeCap", Vector3.new(3.4, 1.1, 1.5), Vector3.new(lx, 1.15, -2.65), trim, Enum.Material.Metal, Vector3.new(0, 180, 0), false, true)
-		-- Shin Greave + Knee Guard
-		add(model, "Greave", Vector3.new(3.9, 2.8, 4.1), Vector3.new(lx, 2.5, -0.1), if spec.Tier >= 3 then prim else legCol)
-		add(model, "KneeCap", Vector3.new(2.2, 1.5, 0.8), Vector3.new(lx, 4.6, -2.1), trim, Enum.Material.Metal)
-	end
-
-	-- ============================================================
-	-- 2. LAYERED TORSO, BREASTPLATE, TABARD & SUNBURST CREST (Y = 6.6 .. 14.2)
-	-- ============================================================
-	if spec.SplitHalf then
-		add(model, "Torso", Vector3.new(4.1, 7.6, 4.4), Vector3.new(-2.05, 10.4, 0), prim, nil, nil, true)
-		add(model, "TorsoR", Vector3.new(4.1, 7.6, 4.4), Vector3.new(2.05, 10.4, 0), sec, nil, nil, true)
-	else
-		add(model, "Torso", Vector3.new(8.2, 7.6, 4.4), Vector3.new(0, 10.4, 0), prim, nil, nil, true)
-		-- Layered Chest Plastron (contrast recessed breastplate!)
-		add(model, "Plastron", Vector3.new(6.2, 5.2, 0.65), Vector3.new(0, 10.9, -2.25), sec)
-	end
-	-- Armored Collar Gorget framing the Robloxian Head!
-	add(model, "Gorget", Vector3.new(6.8, 1.0, 4.9), Vector3.new(0, 14.25, 0), trim, Enum.Material.Metal)
-
-	-- Belt + Gold Buckle + Layered Hanging Front & Back Tabard (Refs #1, #2, #5!)
-	add(model, "Belt", Vector3.new(8.7, 1.25, 4.9), Vector3.new(0, 7.25, 0), LEATHER_DK)
-	add(model, "BeltTrim", Vector3.new(8.85, 0.40, 5.05), Vector3.new(0, 7.25, 0), trim, Enum.Material.Metal)
-	add(model, "Buckle", Vector3.new(2.1, 1.5, 0.75), Vector3.new(0, 7.25, -2.55), trim, Enum.Material.Metal)
-
-	if spec.Robe then
-		-- Layered Mage/Witch Robe Skirt with front stole + trim!
-		if spec.SplitHalf then
-			add(model, "RobeL", Vector3.new(4.3, 5.4, 4.9), Vector3.new(-2.15, 4.1, 0), prim)
-			add(model, "RobeR", Vector3.new(4.3, 5.4, 4.9), Vector3.new(2.15, 4.1, 0), sec)
-		else
-			add(model, "RobeSkirt", Vector3.new(8.6, 5.4, 4.9), Vector3.new(0, 4.1, 0), prim)
-			add(model, "RobeStole", Vector3.new(2.8, 5.5, 5.15), Vector3.new(0, 4.1, -0.05), sec)
-			add(model, "RobeTrimL", Vector3.new(0.45, 5.55, 5.25), Vector3.new(-1.55, 4.1, -0.05), trim, Enum.Material.Metal)
-			add(model, "RobeTrimR", Vector3.new(0.45, 5.55, 5.25), Vector3.new(1.55, 4.1, -0.05), trim, Enum.Material.Metal)
-		end
-	elseif spec.Tier >= 2 then
-		-- Knight / Warrior Gold-Bordered Tabard Cloth hanging down front!
-		local tabCol = if spec.SplitHalf then sec else sec
-		add(model, "TabardCloth", Vector3.new(4.8, 4.8, 0.55), Vector3.new(0, 4.6, -2.35), tabCol)
-		add(model, "TabardBorderL", Vector3.new(0.42, 4.9, 0.65), Vector3.new(-2.45, 4.6, -2.35), trim, Enum.Material.Metal)
-		add(model, "TabardBorderR", Vector3.new(0.42, 4.9, 0.65), Vector3.new(2.45, 4.6, -2.35), trim, Enum.Material.Metal)
-		add(model, "TabardBorderB", Vector3.new(5.3, 0.45, 0.65), Vector3.new(0, 2.15, -2.35), trim, Enum.Material.Metal)
-		add(model, "TabardGem", Vector3.new(1.5, 1.5, 0.72), Vector3.new(0, 5.1, -2.42), trim, if spec.Tier >= 5 then Enum.Material.Neon else Enum.Material.Metal, Vector3.new(0, 0, 45))
-	end
-
-	-- Chest Crest: Diamond / Radiating Sunburst (Refs #1, #2, #3, #5!) / Golden Clock (Ref #4!)
-	if spec.ChestCrest == "Diamond" then
-		add(model, "ChestGem", Vector3.new(2.0, 2.0, 0.60), Vector3.new(0, 11.2, -2.55), trim, Enum.Material.Metal, Vector3.new(0, 0, 45))
-	elseif spec.ChestCrest == "Sunburst" then
-		local burstMat = if spec.Tier >= 5 then Enum.Material.Neon else Enum.Material.Metal
-		add(model, "BurstCore", Vector3.new(2.1, 2.1, 0.75), Vector3.new(0, 11.3, -2.62), trim, burstMat, Vector3.new(0, 0, 45))
-		for r = 0, 7 do
-			local ang = r * 45
-			local rad = math.rad(ang)
-			local rayLen = if r % 2 == 0 then 1.65 else 1.25
-			add(model, "BurstRay_" .. r, Vector3.new(0.36, rayLen, 0.42),
-				Vector3.new(math.sin(rad) * 1.95, 11.3 + math.cos(rad) * 1.95, -2.62),
-				trim, burstMat, Vector3.new(0, 0, -ang))
-		end
-	elseif spec.ChestCrest == "Clock" then
-		add(model, "ClockRim", Vector3.new(2.8, 2.8, 0.65), Vector3.new(0, 4.8, -2.65), GOLD_BRIGHT, Enum.Material.Metal, Vector3.new(0, 0, 45))
-		add(model, "ClockFace", Vector3.new(2.1, 2.1, 0.72), Vector3.new(0, 4.8, -2.68), IVORY, Enum.Material.SmoothPlastic)
-		add(model, "ClockHand1", Vector3.new(0.24, 1.0, 0.80), Vector3.new(0, 5.1, -2.72), GOLD_MID, Enum.Material.Metal)
-		add(model, "ClockHand2", Vector3.new(0.85, 0.24, 0.80), Vector3.new(0.3, 4.8, -2.72), GOLD_MID, Enum.Material.Metal)
-	end
-
-	-- ============================================================
-	-- 3. TRUE ROBLOXIAN ROUNDED HEAD (`SpecialMesh.MeshType.Head`) + FACE (Y = 14.6 .. 19.6)
-	-- ============================================================
-	local headPart = makePart(Vector3.new(5.0, 5.0, 5.0), skin, Enum.Material.SmoothPlastic, true, false)
-	headPart.Name = "Head"
-	headPart.CFrame = CFrame.new(0, 17.0, 0)
-	local headMesh = Instance.new("SpecialMesh")
-	headMesh.MeshType = Enum.MeshType.Head
-	headMesh.Scale = Vector3.new(1.18, 1.12, 1.18)
-	headMesh.Parent = headPart
-	headPart.Parent = model
-
-	if not spec.FullHelm then
-		local eyeCol = spec.EyeCol or Color3.fromRGB(18, 18, 24)
-		local eyeMat = if spec.EyeGlow then Enum.Material.Neon else Enum.Material.SmoothPlastic
-		add(model, "EyeL", Vector3.new(0.76, 0.90, 0.44), Vector3.new(-1.02, 17.35, -2.72), eyeCol, eyeMat)
-		add(model, "EyeR", Vector3.new(0.76, 0.90, 0.44), Vector3.new(1.02, 17.35, -2.72), eyeCol, eyeMat)
-		add(model, "BrowL", Vector3.new(1.22, 0.34, 0.44), Vector3.new(-1.02, 18.08, -2.76), Color3.fromRGB(32, 24, 20), nil, Vector3.new(0, 0, -12))
-		add(model, "BrowR", Vector3.new(1.22, 0.34, 0.44), Vector3.new(1.02, 18.08, -2.76), Color3.fromRGB(32, 24, 20), nil, Vector3.new(0, 0, 12))
-		add(model, "Mouth", Vector3.new(1.48, 0.34, 0.48), Vector3.new(0, 15.95, -2.84), Color3.fromRGB(30, 22, 22))
-	end
-
-	-- Sculpted Classic-Stud Hair & Layered Beards (Ref #4 Style!)
-	if spec.Hair == "BlackHair" then
-		add(model, "HairBack", Vector3.new(5.6, 5.2, 1.6), Vector3.new(0, 16.5, 2.2), BLACK)
-		add(model, "HairL", Vector3.new(1.1, 4.8, 3.0), Vector3.new(-2.85, 16.2, 0.6), BLACK)
-		add(model, "HairR", Vector3.new(1.1, 4.8, 3.0), Vector3.new(2.85, 16.2, 0.6), BLACK)
-	elseif spec.Hair == "WhiteBeard" or spec.Hair == "BlackBeard" then
-		local bCol = if spec.Hair == "WhiteBeard" then WHITE else BLACK
-		add(model, "BeardCheekL", Vector3.new(1.2, 2.4, 1.3), Vector3.new(-2.1, 16.0, -2.4), bCol)
-		add(model, "BeardCheekR", Vector3.new(1.2, 2.4, 1.3), Vector3.new(2.1, 16.0, -2.4), bCol)
-		add(model, "BeardMain", Vector3.new(4.6, 3.4, 1.8), Vector3.new(0, 14.3, -2.45), bCol)
-		add(model, "BeardLower", Vector3.new(3.2, 2.2, 1.5), Vector3.new(0, 12.1, -2.55), bCol)
-		add(model, "BeardClasp", Vector3.new(3.4, 0.48, 1.65), Vector3.new(0, 12.8, -2.55), GOLD_BRIGHT, Enum.Material.Metal)
-	elseif spec.Hair == "Goatee" then
-		add(model, "Goatee", Vector3.new(2.0, 1.6, 1.0), Vector3.new(0, 15.1, -2.55), Color3.fromRGB(168, 118, 48))
-	end
-
-	-- ============================================================
-	-- 4. ORNATE HELMETS, GREATHELMS, HOODS, HATS & CURVED HORNS
-	-- ============================================================
-	local hCol = spec.HeadgearCol or prim
-	local hAcc = spec.HeadgearAccent or trim
-	local hg = spec.Headgear
-
-	if spec.FullHelm then
-		-- Iconic Cylindrical Crusader Greathelm (Refs #1, #2, #5!)
-		local helmCyl = makePart(Vector3.new(5.6, 5.6, 5.6), hCol, Enum.Material.Plastic, true, false)
-		helmCyl.Name = "GreatHelmCyl"
-		helmCyl.CFrame = CFrame.new(0, 17.2, 0)
-		local hm = Instance.new("SpecialMesh")
-		hm.MeshType = Enum.MeshType.Head
-		hm.Scale = Vector3.new(1.16, 1.14, 1.16)
-		hm.Parent = helmCyl
-		helmCyl.Parent = model
-
-		-- Recessed dark visor slit + glowing/accent eye bar + gold/red vertical cross-bridge + breathers!
-		add(model, "VisorSlit", Vector3.new(4.3, 0.85, 0.65), Vector3.new(0, 17.35, -3.14), BLACK, Enum.Material.SmoothPlastic)
-		if spec.EyeGlow or spec.Tier >= 3 then
-			local glowEye = spec.EyeCol or hAcc
-			add(model, "VisorGlow", Vector3.new(3.5, 0.44, 0.72), Vector3.new(0, 17.35, -3.18), glowEye, Enum.Material.Neon)
-		end
-		add(model, "CrossVert", Vector3.new(0.74, 4.4, 0.74), Vector3.new(0, 17.2, -3.20), hAcc, if spec.Tier >= 6 then Enum.Material.Neon else Enum.Material.Metal)
-		add(model, "CrossHoriz", Vector3.new(4.5, 0.52, 0.68), Vector3.new(0, 17.95, -3.14), hAcc, Enum.Material.Metal)
-		local band = makePart(Vector3.new(6.1, 0.68, 6.1), hAcc, Enum.Material.Metal, true, false)
-		band.Name = "HelmBand"
-		band.CFrame = CFrame.new(0, 19.45, 0)
-		local bm = Instance.new("SpecialMesh")
-		bm.MeshType = Enum.MeshType.Head
-		bm.Scale = Vector3.new(1.12, 1.0, 1.12)
-		bm.Parent = band
-		band.Parent = model
-		-- Breather dots on left & right cheek of greathelm (Refs #1, #2, #5!)
-		for _, bx in ipairs({ -1.45, 1.45 }) do
-			for by = 0, 2 do
-				add(model, "Breather", Vector3.new(0.32, 0.30, 0.55), Vector3.new(bx, 15.6 + by * 0.52, -3.02), BLACK, Enum.Material.SmoothPlastic)
-			end
-		end
-
-		if hg == "CrownedHelm" then
-			for i = 0, 5 do
-				local a = math.rad(i * 60)
-				add(model, "CrownProng_" .. i, Vector3.new(0.72, 1.65, 0.72),
-					Vector3.new(math.sin(a) * 2.55, 20.6, math.cos(a) * 2.55), GOLD_BRIGHT, Enum.Material.Metal)
-			end
-		elseif hg == "PlumedHelm" then
-			add(model, "PlumeBase", Vector3.new(1.2, 1.4, 2.2), Vector3.new(0, 20.6, 0), hAcc)
-			add(model, "PlumeArch", Vector3.new(1.0, 2.2, 4.6), Vector3.new(0, 21.6, 1.0), hAcc, nil, Vector3.new(-16, 0, 0))
-		elseif hg == "WingedHelm" then
-			for _, s in ipairs({ -1, 1 }) do
-				add(model, "HWing1", Vector3.new(0.65, 2.2, 2.2), Vector3.new(s * 3.4, 18.8, 0.2), hAcc, nil, Vector3.new(14, s * 18, -s * 24))
-				add(model, "HWing2", Vector3.new(0.55, 1.6, 1.8), Vector3.new(s * 3.9, 20.4, 0.9), hAcc, nil, Vector3.new(18, s * 20, -s * 34))
-			end
-		elseif hg == "HornedHelm" then
-			-- 4-Segment Curving Demon Horns (Ref #1 Style!)
-			for _, s in ipairs({ -1, 1 }) do
-				add(model, "Horn1", Vector3.new(1.4, 1.0, 1.0), Vector3.new(s * 3.4, 18.8, 0), CHARCOAL, nil, Vector3.new(0, 0, s * 15))
-				add(model, "Horn2", Vector3.new(1.4, 0.85, 0.85), Vector3.new(s * 4.5, 19.4, -0.2), CHARCOAL, nil, Vector3.new(0, 0, s * 38))
-				add(model, "Horn3", Vector3.new(1.3, 0.72, 0.72), Vector3.new(s * 5.2, 20.4, -0.3), hAcc, Enum.Material.Neon, Vector3.new(0, 0, s * 64))
-				add(model, "Horn4", Vector3.new(1.1, 0.52, 0.52), Vector3.new(s * 5.4, 21.5, -0.3), hAcc, Enum.Material.Neon, Vector3.new(0, 0, s * 82))
-			end
-		end
-	elseif hg == "Hood" or hg == "HornedHood" then
-		-- Thick Sculpted Classic-Stud Arch Hood with Gold Trim (Ref #4 Style!)
-		add(model, "HoodTop", Vector3.new(6.4, 1.6, 6.4), Vector3.new(0, 19.8, 0.2), hCol)
-		add(model, "HoodBack", Vector3.new(6.4, 5.6, 1.8), Vector3.new(0, 17.0, 2.5), hCol)
-		add(model, "HoodL", Vector3.new(1.3, 5.6, 5.4), Vector3.new(-3.0, 17.0, 0.5), hCol)
-		add(model, "HoodR", Vector3.new(1.3, 5.6, 5.4), Vector3.new(3.0, 17.0, 0.5), hCol)
-		add(model, "HoodTrimTop", Vector3.new(6.6, 0.55, 0.65), Vector3.new(0, 19.6, -2.65), hAcc, Enum.Material.Metal)
-		add(model, "HoodTrimL", Vector3.new(0.55, 5.6, 0.65), Vector3.new(-3.1, 17.0, -2.25), hAcc, Enum.Material.Metal)
-		add(model, "HoodTrimR", Vector3.new(0.55, 5.6, 0.65), Vector3.new(3.1, 17.0, -2.25), hAcc, Enum.Material.Metal)
-		if hg == "HornedHood" then
-			for _, s in ipairs({ -1, 1 }) do
-				add(model, "HoodHorn1", Vector3.new(0.85, 2.0, 0.85), Vector3.new(s * 3.2, 20.6, -0.4), hAcc, Enum.Material.Neon, Vector3.new(14, 0, -s * 28))
-				add(model, "HoodHorn2", Vector3.new(0.60, 1.6, 0.60), Vector3.new(s * 3.9, 22.0, -0.5), hAcc, Enum.Material.Neon, Vector3.new(18, 0, -s * 16))
-			end
-		end
-	elseif hg == "BandCap" then
-		add(model, "CapDome", Vector3.new(5.8, 1.9, 5.8), Vector3.new(0, 19.7, 0), hCol)
-		add(model, "CapBand", Vector3.new(6.1, 0.9, 6.1), Vector3.new(0, 18.8, 0), hAcc)
-	elseif hg == "FeatheredCap" then
-		add(model, "CapMain", Vector3.new(6.2, 1.6, 6.8), Vector3.new(0, 19.7, -0.2), hCol)
-		add(model, "CapPeak", Vector3.new(4.2, 1.4, 4.6), Vector3.new(0, 20.9, 0.5), hCol, nil, Vector3.new(-10, 0, 0))
-		add(model, "Feather", Vector3.new(0.65, 3.0, 1.0), Vector3.new(2.9, 21.1, 0.6), hAcc, nil, Vector3.new(-12, 0, -22))
-	elseif hg == "KettleHelm" then
-		add(model, "KettleBrim", Vector3.new(7.8, 0.65, 7.8), Vector3.new(0, 19.0, 0), hCol, Enum.Material.Metal)
-		add(model, "KettleDome", Vector3.new(5.9, 2.3, 5.9), Vector3.new(0, 20.2, 0), hCol, Enum.Material.Metal)
-	elseif hg == "IronHelm" or hg == "PlumedHelm" or hg == "WingedHelm" or hg == "HornedHelm" then
-		add(model, "HelmDome", Vector3.new(6.1, 2.5, 6.1), Vector3.new(0, 19.8, 0), hCol, Enum.Material.Metal)
-		add(model, "HelmRidge", Vector3.new(1.0, 0.85, 6.3), Vector3.new(0, 21.2, 0), hAcc, Enum.Material.Metal)
-		add(model, "CheekL", Vector3.new(0.85, 3.0, 3.8), Vector3.new(-2.9, 17.3, 0.6), hCol, Enum.Material.Metal)
-		add(model, "CheekR", Vector3.new(0.85, 3.0, 3.8), Vector3.new(2.9, 17.3, 0.6), hCol, Enum.Material.Metal)
-		if hg == "PlumedHelm" then
-			add(model, "Plume", Vector3.new(1.1, 2.2, 4.6), Vector3.new(0, 21.8, 0.8), hAcc, nil, Vector3.new(-14, 0, 0))
-		elseif hg == "WingedHelm" then
-			for _, s in ipairs({ -1, 1 }) do
-				add(model, "HWing", Vector3.new(0.65, 2.6, 2.4), Vector3.new(s * 3.5, 20.2, 0.4), hAcc, nil, Vector3.new(14, s * 18, -s * 26))
-			end
-		elseif hg == "HornedHelm" then
-			for _, s in ipairs({ -1, 1 }) do
-				add(model, "Horn1", Vector3.new(1.1, 2.4, 1.1), Vector3.new(s * 3.3, 20.6, 0), hAcc, nil, Vector3.new(10, 0, -s * 30))
-			end
-		end
-	elseif hg == "WizardHat" or hg == "WitchHat" or hg == "HornedWizardHat" then
-		add(model, "HatBrim", Vector3.new(9.6, 0.72, 9.6), Vector3.new(0, 19.3, 0), hCol)
-		add(model, "HatBrimTrim", Vector3.new(9.9, 0.32, 9.9), Vector3.new(0, 19.05, 0), hAcc, Enum.Material.Metal)
-		if spec.SplitHalf then
-			add(model, "HatMidL", Vector3.new(2.9, 2.4, 5.6), Vector3.new(-1.45, 20.8, 0.2), hCol)
-			add(model, "HatMidR", Vector3.new(2.9, 2.4, 5.6), Vector3.new(1.45, 20.8, 0.2), hAcc)
-		else
-			add(model, "HatMid", Vector3.new(5.6, 2.4, 5.6), Vector3.new(0, 20.8, 0.2), hCol)
-		end
-		add(model, "HatBand", Vector3.new(6.0, 0.75, 6.0), Vector3.new(0, 19.95, 0.1), hAcc, if spec.Tier >= 4 then Enum.Material.Neon else Enum.Material.Metal)
-		add(model, "HatTip", Vector3.new(3.0, 2.2, 3.0), Vector3.new(0, 22.3, 0.9), hCol, nil, Vector3.new(20, 0, 0))
-		if hg == "HornedWizardHat" then
-			for _, s in ipairs({ -1, 1 }) do
-				add(model, "HatHorn", Vector3.new(0.9, 2.6, 0.9), Vector3.new(s * 3.4, 21.0, -0.2), hAcc, Enum.Material.Neon, Vector3.new(12, 0, -s * 32))
-			end
+	local tplFolder = ReplicatedStorage:FindFirstChild("HeroTemplates")
+	local sourceTpl: Model? = nil
+	if tplFolder then
+		local found = tplFolder:FindFirstChild(def.Id)
+		if found and found:IsA("Model") then
+			sourceTpl = found
 		end
 	end
 
-	-- Floating Celestial / Eclipse Halo Ring
-	if spec.Halo ~= "None" then
-		local haloCol = if (spec.Halo == "Silver" or spec.Halo == "Orbit") then SILVER_GLOW else GOLD_GLOW
-		local haloY = if (hg == "WizardHat" or hg == "WitchHat") then 23.4 else 22.6
-		for s = 0, 7 do
-			local ang = math.rad(s * 45)
-			add(model, "HaloSeg_" .. s, Vector3.new(2.3, 0.42, 0.55),
-				Vector3.new(math.sin(ang) * 2.85, haloY, math.cos(ang) * 2.85),
-				haloCol, Enum.Material.Neon, Vector3.new(0, s * 45, 0))
+	if not sourceTpl then
+		sourceTpl = runtimeCache[def.Id]
+		if not sourceTpl then
+			sourceTpl = HeroModels.BuildFresh(def.Id, Vector3.zero)
+			runtimeCache[def.Id] = sourceTpl
 		end
 	end
 
-	-- ============================================================
-	-- 5. EPIC BACK ORNAMENTS (Sunburst Halo Ref #3, Clockwork Arch Ref #4, Layered Wings!)
-	-- ============================================================
-	local backCol = spec.BackCol or sec
-	if spec.BackOrnament == "Cape" or spec.BackOrnament == "TornCape" or spec.BackOrnament == "QuiverCape" then
-		add(model, "CapeMain", Vector3.new(7.4, 9.6, 0.75), Vector3.new(0, 8.8, 2.85), backCol, nil, Vector3.new(8, 0, 0))
-		add(model, "CapeBorderL", Vector3.new(0.55, 9.6, 0.85), Vector3.new(-3.7, 8.8, 2.85), trim, Enum.Material.Metal, Vector3.new(8, 0, 0))
-		add(model, "CapeBorderR", Vector3.new(0.55, 9.6, 0.85), Vector3.new(3.7, 8.8, 2.85), trim, Enum.Material.Metal, Vector3.new(8, 0, 0))
-		if spec.BackOrnament == "TornCape" then
-			add(model, "CapeHem", Vector3.new(7.8, 0.9, 0.85), Vector3.new(0, 4.1, 3.55), trim, Enum.Material.Neon)
+	local clone = (sourceTpl :: Model):Clone()
+	clone.Name = "Hero_" .. def.Id
+	-- Ensure feet stand flush at basePos (HumanoidRootPart is 3.0 studs above floor on 0.25x R6!)
+	clone:PivotTo(CFrame.new(basePos + Vector3.new(0, 3.0, 0)))
+	for _, d in ipairs(clone:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Massless = true
+			d.CanCollide = false
 		end
 	end
-	if spec.BackOrnament == "Quiver" or spec.BackOrnament == "QuiverCape" then
-		add(model, "Quiver", Vector3.new(2.1, 6.0, 1.8), Vector3.new(1.8, 11.4, 3.1), LEATHER_DK, nil, Vector3.new(0, 0, -18))
-		add(model, "QuiverArrows", Vector3.new(1.9, 1.4, 1.6), Vector3.new(2.7, 14.5, 3.1), spec.WeaponCol, if spec.WeaponGlow then Enum.Material.Neon else Enum.Material.Plastic, Vector3.new(0, 0, -18))
-	end
-	if spec.BackOrnament == "ClockArch" then
-		-- Toothed Golden Clockwork Halo Arch behind shoulders (Ref #4!)
-		local archCol = backCol
-		for i = -4, 4 do
-			local a = math.rad(i * 22)
-			local rx, ry = math.sin(a) * 6.8, 14.5 + math.cos(a) * 6.2
-			add(model, "ArchSeg_" .. i, Vector3.new(2.4, 1.1, 0.8), Vector3.new(rx, ry, 2.9), archCol, Enum.Material.Metal, Vector3.new(0, 0, -i * 22))
-			add(model, "ArchTooth_" .. i, Vector3.new(0.95, 1.2, 0.8), Vector3.new(math.sin(a) * 7.9, 14.5 + math.cos(a) * 7.3, 2.9), archCol, Enum.Material.Metal, Vector3.new(0, 0, -i * 22))
-		end
-	elseif spec.BackOrnament == "SunHalo" or spec.BackOrnament == "GoldSunWings" then
-		-- Radiant Spiked Golden Sunburst Back Halo + Sun-Ray Wings (Ref #3!)
-		for i = -4, 4 do
-			local a = math.rad(i * 22)
-			add(model, "SunRing_" .. i, Vector3.new(2.4, 0.75, 0.55), Vector3.new(math.sin(a) * 6.4, 14.8 + math.cos(a) * 5.8, 3.0), GOLD_BRIGHT, Enum.Material.Neon, Vector3.new(0, 0, -i * 22))
-			add(model, "SunSpike_" .. i, Vector3.new(0.95, 2.6, 0.45), Vector3.new(math.sin(a) * 8.1, 14.8 + math.cos(a) * 7.5, 3.0), GOLD_GLOW, Enum.Material.Neon, Vector3.new(0, 0, -i * 22), false, true)
-		end
-		for _, s in ipairs({ -1, 1 }) do
-			for f = 1, 3 do
-				local fy = 15.8 - (f - 1) * 2.6
-				local flen = 8.4 - (f - 1) * 1.4
-				add(model, "SunFeather", Vector3.new(flen, 1.35, 0.42), Vector3.new(s * (4.4 + flen * 0.42), fy, 3.4), GOLD_GLOW, Enum.Material.Neon, Vector3.new(8, -s * 18, s * (26 - f * 12)))
-			end
-		end
-	elseif spec.BackOrnament == "AngelWings" or spec.BackOrnament == "SplitWings" or spec.BackOrnament == "BatWings" then
-		local wl = if spec.BackOrnament == "BatWings" then CRIMSON_DK else WHITE
-		local wr = if spec.BackOrnament == "SplitWings" then BLACK else wl
-		local mL = if spec.BackOrnament == "BatWings" then Enum.Material.Plastic else Enum.Material.Neon
-		local mR = if (spec.BackOrnament == "SplitWings" or spec.BackOrnament == "BatWings") then Enum.Material.Plastic else Enum.Material.Neon
-		for f = 1, 3 do
-			local fy = 15.5 - (f - 1) * 2.4
-			local flen = 7.4 - (f - 1) * 1.3
-			add(model, "WingL_" .. f, Vector3.new(flen, 1.5, 0.52), Vector3.new(-(3.8 + flen * 0.42), fy, 3.2), wl, mL, Vector3.new(10, 22, 24 - f * 10))
-			add(model, "WingR_" .. f, Vector3.new(flen, 1.5, 0.52), Vector3.new(3.8 + flen * 0.42, fy, 3.2), wr, mR, Vector3.new(10, -22, -(24 - f * 10)))
-		end
-	end
-
-	-- ============================================================
-	-- 6. LAYERED CURVED PAULDRONS & GAUNTLET ARMS (RightArmGroup & LeftArmGroup)
-	-- ============================================================
-	local rArmCol = if spec.BareArms then skin elseif spec.SplitHalf then sec else prim
-	local lArmCol = if spec.BareArms then skin else prim
-
-	-- Right Arm + Layered Gauntlet Cuff + Hand
-	add(rightArmFolder, "RightArm", Vector3.new(3.2, 6.8, 3.4), Vector3.new(5.6, 10.2, -0.5), rArmCol, nil, Vector3.new(18, 0, 0), true)
-	add(rightArmFolder, "RightCuff", Vector3.new(3.7, 1.6, 3.8), Vector3.new(5.6, 8.2, -1.2), trim, Enum.Material.Metal, Vector3.new(18, 0, 0))
-	add(rightArmFolder, "RightHand", Vector3.new(2.9, 1.8, 2.9), Vector3.new(5.6, 6.8, -1.7), skin, nil, Vector3.new(18, 0, 0))
-
-	-- Left Arm + Layered Gauntlet Cuff + Hand
-	add(leftArmFolder, "LeftArm", Vector3.new(3.2, 6.8, 3.4), Vector3.new(-5.6, 10.2, -0.4), lArmCol, nil, Vector3.new(15, 0, 0), true)
-	add(leftArmFolder, "LeftCuff", Vector3.new(3.7, 1.6, 3.8), Vector3.new(-5.6, 8.2, -1.0), trim, Enum.Material.Metal, Vector3.new(15, 0, 0))
-	add(leftArmFolder, "LeftHand", Vector3.new(2.9, 1.8, 2.9), Vector3.new(-5.6, 6.8, -1.4), skin, nil, Vector3.new(15, 0, 0))
-
-	-- Multi-Tiered Curved Pauldrons (Refs #1, #2, #3, #4, #5 Signature Look!)
-	local pStyle = spec.Pauldrons
-	if pStyle ~= "None" then
-		local tiers = if pStyle == "Small" then 1 elseif pStyle == "Tiered2" then 2 elseif (pStyle == "Tiered3" or pStyle == "Spiked3") then 3 else 4
-		for _, side in ipairs({ -1, 1 }) do
-			local grp = if side < 0 then leftArmFolder else rightArmFolder
-			local pCol = if spec.SplitHalf then (if side < 0 then prim else sec) else prim
-			for ti = 1, tiers do
-				local w = 4.2 + (ti - 1) * 0.65
-				local d = 4.4 + (ti - 1) * 0.55
-				local y = 14.3 - (ti - 1) * 0.95
-				local x = side * (5.6 + (ti - 1) * 0.35)
-				local col = if ti % 2 == 0 then sec else pCol
-				add(grp, "PauldronT" .. ti, Vector3.new(w, 1.0, d), Vector3.new(x, y, -0.1), col, nil, Vector3.new(0, 0, -side * (12 + ti * 6)), ti == 1)
-				-- Gold / glowing edge trim band between pauldron tiers!
-				if ti >= 2 then
-					add(grp, "PauldronTrim" .. ti, Vector3.new(w + 0.25, 0.34, d + 0.25), Vector3.new(x, y - 0.45, -0.1),
-						trim, if spec.Tier >= 6 then Enum.Material.Neon else Enum.Material.Metal, Vector3.new(0, 0, -side * (12 + ti * 6)))
-				end
-			end
-			-- Spikes or Royal Plates atop the Pauldrons!
-			if pStyle == "Spiked3" or pStyle == "Infernal4" then
-				add(grp, "PSpike1", Vector3.new(0.85, 2.2, 0.85), Vector3.new(side * 6.8, 15.6, -0.5), trim, if spec.Tier >= 6 then Enum.Material.Neon else Enum.Material.Metal, Vector3.new(0, 0, -side * 28), false, true)
-				add(grp, "PSpike2", Vector3.new(0.75, 1.8, 0.75), Vector3.new(side * 6.3, 15.8, 1.1), trim, if spec.Tier >= 6 then Enum.Material.Neon else Enum.Material.Metal, Vector3.new(12, 0, -side * 18), false, true)
-			elseif pStyle == "Royal4" or pStyle == "Divine4" then
-				add(grp, "PCrest", Vector3.new(1.1, 2.4, 2.2), Vector3.new(side * 6.2, 15.7, 0), GOLD_GLOW, if pStyle == "Divine4" then Enum.Material.Neon else Enum.Material.Metal, Vector3.new(0, 0, -side * 20), false, true)
-			end
-		end
-	end
-
-	-- ============================================================
-	-- 7. ORNATE MULTI-PART WEAPONS (Inside RightArmGroup!)
-	-- ============================================================
-	local wp = spec.Weapon
-	if wp == "Pitchfork" then
-		add(rightArmFolder, "Shaft", Vector3.new(0.85, 17.0, 0.85), Vector3.new(5.8, 12.2, -3.5), WOOD, nil, Vector3.new(-14, 0, 0))
-		add(rightArmFolder, "ForkCross", Vector3.new(4.2, 0.85, 0.85), Vector3.new(5.8, 19.8, -5.4), IRON_DARK, Enum.Material.Metal, Vector3.new(-14, 0, 0))
-		for _, fx in ipairs({ -1.65, 0, 1.65 }) do
-			add(rightArmFolder, "Prong", Vector3.new(0.55, 3.6, 0.55), Vector3.new(5.8 + fx, 21.6, -5.85), IRON_DARK, Enum.Material.Metal, Vector3.new(-14, 0, 0), false, true)
-		end
-	elseif wp == "Club" then
-		add(rightArmFolder, "Grip", Vector3.new(1.0, 5.4, 1.0), Vector3.new(5.8, 9.0, -3.2), WOOD, nil, Vector3.new(-16, 0, 0))
-		add(rightArmFolder, "Head", Vector3.new(2.5, 5.6, 2.5), Vector3.new(5.8, 13.4, -4.4), WOOD, nil, Vector3.new(-16, 0, 0))
-		add(rightArmFolder, "Band1", Vector3.new(2.85, 0.9, 2.85), Vector3.new(5.8, 14.8, -4.8), IRON_DARK, Enum.Material.Metal, Vector3.new(-16, 0, 0))
-		add(rightArmFolder, "Band2", Vector3.new(2.85, 0.9, 2.85), Vector3.new(5.8, 12.0, -4.0), IRON_DARK, Enum.Material.Metal, Vector3.new(-16, 0, 0))
-	elseif wp == "ShortSword" or wp == "Sword" or wp == "Greatsword" then
-		-- Ornate Multi-Part Sword with Pommel, Stepped Crossguard, Fuller Stripe & Wedge Tip (Ref #5!)
-		local bLen = if wp == "ShortSword" then 8.2 elseif wp == "Sword" then 11.4 else 15.2
-		local bW = if wp == "Greatsword" then 2.8 else 1.9
-		add(rightArmFolder, "Pommel", Vector3.new(1.3, 1.2, 1.3), Vector3.new(5.8, 5.6, -2.8), trim, Enum.Material.Metal, Vector3.new(0, 45, 0))
-		add(rightArmFolder, "Grip", Vector3.new(0.95, 3.0, 0.95), Vector3.new(5.8, 7.2, -3.1), LEATHER_DK)
-		add(rightArmFolder, "Crossguard", Vector3.new(4.4, 1.0, 1.35), Vector3.new(5.8, 8.7, -3.4), trim, Enum.Material.Metal)
-		add(rightArmFolder, "GuardGem", Vector3.new(1.1, 1.1, 1.55), Vector3.new(5.8, 8.7, -3.4), wCore, Enum.Material.Neon, Vector3.new(0, 0, 45))
-		add(rightArmFolder, "Blade", Vector3.new(0.75, bLen, bW), Vector3.new(5.8, 9.1 + bLen * 0.5, -3.9), spec.WeaponCol, wMat, Vector3.new(-10, 0, 0))
-		-- Glowing Center Fuller Stripe!
-		add(rightArmFolder, "BladeFuller", Vector3.new(0.92, bLen * 0.84, bW * 0.34), Vector3.new(5.8, 9.1 + bLen * 0.48, -3.9), wCore, Enum.Material.Neon, Vector3.new(-10, 0, 0))
-		add(rightArmFolder, "BladeTip", Vector3.new(0.75, 2.2, bW), Vector3.new(5.8, 9.1 + bLen + 1.0, -4.15 - bLen * 0.17), spec.WeaponCol, wMat, Vector3.new(-10, 0, 0), false, true)
-	elseif wp == "Spear" then
-		-- Ornate Halberd / Lance (Ref #2 Style!)
-		add(rightArmFolder, "Shaft", Vector3.new(0.90, 18.0, 0.90), Vector3.new(5.8, 11.4, -3.6), if spec.Tier >= 3 then WHITE else WOOD, nil, Vector3.new(-14, 0, 0))
-		add(rightArmFolder, "Collar", Vector3.new(1.65, 1.9, 1.65), Vector3.new(5.8, 18.2, -5.3), trim, Enum.Material.Metal, Vector3.new(-14, 0, 0))
-		add(rightArmFolder, "CrossWingL", Vector3.new(1.8, 1.2, 0.65), Vector3.new(4.3, 18.2, -5.3), trim, Enum.Material.Metal, Vector3.new(-14, 0, 28), false, true)
-		add(rightArmFolder, "CrossWingR", Vector3.new(1.8, 1.2, 0.65), Vector3.new(7.3, 18.2, -5.3), trim, Enum.Material.Metal, Vector3.new(-14, 0, -28), false, true)
-		add(rightArmFolder, "SpearBlade", Vector3.new(0.72, 6.2, 2.4), Vector3.new(5.8, 21.8, -6.2), spec.WeaponCol, wMat, Vector3.new(-14, 0, 0))
-		add(rightArmFolder, "SpearCore", Vector3.new(0.92, 5.2, 0.75), Vector3.new(5.8, 21.8, -6.2), wCore, Enum.Material.Neon, Vector3.new(-14, 0, 0))
-	elseif wp == "Hammer" then
-		add(rightArmFolder, "Shaft", Vector3.new(1.1, 14.2, 1.1), Vector3.new(5.8, 11.2, -3.6), WOOD, nil, Vector3.new(-12, 0, 0))
-		add(rightArmFolder, "ShaftRing", Vector3.new(1.5, 1.2, 1.5), Vector3.new(5.8, 14.8, -4.4), trim, Enum.Material.Metal, Vector3.new(-12, 0, 0))
-		add(rightArmFolder, "HeadCore", Vector3.new(4.4, 4.6, 7.6), Vector3.new(5.8, 17.6, -5.0), spec.WeaponCol, wMat, Vector3.new(-12, 0, 0))
-		add(rightArmFolder, "HeadBand", Vector3.new(4.8, 1.4, 8.0), Vector3.new(5.8, 17.6, -5.0), trim, Enum.Material.Metal, Vector3.new(-12, 0, 0))
-		add(rightArmFolder, "HeadFaceF", Vector3.new(3.8, 3.8, 0.6), Vector3.new(5.8, 18.4, -8.8), wCore, Enum.Material.Neon, Vector3.new(-12, 0, 0))
-		add(rightArmFolder, "HeadFaceB", Vector3.new(3.8, 3.8, 0.6), Vector3.new(5.8, 16.8, -1.2), wCore, Enum.Material.Neon, Vector3.new(-12, 0, 0))
-	elseif wp == "Bow" then
-		add(rightArmFolder, "BowGrip", Vector3.new(0.9, 2.2, 1.0), Vector3.new(5.6, 9.0, -4.2), LEATHER_DK)
-		add(rightArmFolder, "LimbTop1", Vector3.new(0.8, 4.8, 1.1), Vector3.new(5.6, 11.8, -4.8), spec.WeaponCol, wMat, Vector3.new(22, 0, 0))
-		add(rightArmFolder, "LimbTop2", Vector3.new(0.7, 3.0, 0.9), Vector3.new(5.6, 14.4, -3.6), trim, wMat, Vector3.new(-18, 0, 0))
-		add(rightArmFolder, "LimbBot1", Vector3.new(0.8, 4.8, 1.1), Vector3.new(5.6, 6.2, -4.8), spec.WeaponCol, wMat, Vector3.new(-22, 0, 0))
-		add(rightArmFolder, "LimbBot2", Vector3.new(0.7, 3.0, 0.9), Vector3.new(5.6, 3.6, -3.6), trim, wMat, Vector3.new(18, 0, 0))
-		add(rightArmFolder, "BowString", Vector3.new(0.22, 10.6, 0.22), Vector3.new(5.6, 9.0, -2.9), WHITE, Enum.Material.SmoothPlastic)
-		add(rightArmFolder, "Arrow", Vector3.new(0.50, 0.50, 8.8), Vector3.new(5.6, 9.0, -5.6), wCore, if spec.WeaponGlow then Enum.Material.Neon else Enum.Material.Metal)
-	elseif wp == "Crossbow" then
-		add(rightArmFolder, "Stock", Vector3.new(1.5, 1.5, 8.4), Vector3.new(5.2, 8.6, -5.2), LEATHER_DK)
-		add(rightArmFolder, "ProdL", Vector3.new(4.4, 0.95, 1.3), Vector3.new(3.2, 8.9, -7.6), spec.WeaponCol, wMat, Vector3.new(0, 18, 0))
-		add(rightArmFolder, "ProdR", Vector3.new(4.4, 0.95, 1.3), Vector3.new(7.2, 8.9, -7.6), spec.WeaponCol, wMat, Vector3.new(0, -18, 0))
-		add(rightArmFolder, "Bolt", Vector3.new(0.55, 0.55, 6.8), Vector3.new(5.2, 9.4, -6.4), wCore, if spec.WeaponGlow then Enum.Material.Neon else Enum.Material.Metal)
-	elseif wp == "CrystalStaff" or wp == "SunStaff" or wp == "YinYangStaff" then
-		-- Ornate Banded Wizard Staff with Astrolabe / Sun Ring Head (Refs #3, #4!)
-		add(rightArmFolder, "Shaft", Vector3.new(1.0, 17.6, 1.0), Vector3.new(5.8, 11.4, -3.6), if spec.Tier >= 5 then GOLD_MID else WOOD, nil, Vector3.new(-6, 0, 0))
-		for _, ry in ipairs({ 6.8, 12.2, 16.8 }) do
-			add(rightArmFolder, "StaffRing", Vector3.new(1.45, 0.85, 1.45), Vector3.new(5.8, ry, -3.6 - (ry - 11.4) * 0.1), trim, Enum.Material.Metal, Vector3.new(-6, 0, 0))
-		end
-		add(rightArmFolder, "CoreOrb", Vector3.new(3.0, 3.4, 3.0), Vector3.new(5.8, 20.6, -4.6), spec.WeaponCol, Enum.Material.Neon, Vector3.new(0, 45, 0))
-		if wp == "SunStaff" or spec.Tier >= 5 then
-			for s = 0, 7 do
-				local a = math.rad(s * 45)
-				add(rightArmFolder, "Astrolabe_" .. s, Vector3.new(1.6, 0.55, 0.55),
-					Vector3.new(5.8 + math.cos(a) * 2.6, 20.6 + math.sin(a) * 2.6, -4.6),
-					GOLD_GLOW, Enum.Material.Neon, Vector3.new(0, 0, s * 45))
-			end
-		elseif wp == "YinYangStaff" then
-			add(rightArmFolder, "YinHalf", Vector3.new(1.55, 3.5, 3.1), Vector3.new(6.6, 20.6, -4.6), BLACK)
-		end
-	elseif wp == "StarWand" then
-		add(rightArmFolder, "WandShaft", Vector3.new(0.75, 9.2, 0.75), Vector3.new(5.8, 10.6, -3.8), GOLD_MID, Enum.Material.Metal, Vector3.new(-16, 0, 0))
-		add(rightArmFolder, "StarA", Vector3.new(2.8, 2.8, 0.9), Vector3.new(5.8, 15.6, -5.2), spec.WeaponCol, Enum.Material.Neon, Vector3.new(0, 0, 45))
-		add(rightArmFolder, "StarB", Vector3.new(2.8, 2.8, 0.9), Vector3.new(5.8, 15.6, -5.2), spec.WeaponCol, Enum.Material.Neon)
-	elseif wp == "Broom" then
-		add(rightArmFolder, "BroomStick", Vector3.new(0.82, 16.5, 0.82), Vector3.new(5.6, 11.0, -3.4), WOOD, nil, Vector3.new(-26, 0, 0))
-		add(rightArmFolder, "BroomTie", Vector3.new(2.2, 0.9, 2.2), Vector3.new(5.6, 5.8, -0.8), trim, Enum.Material.Metal, Vector3.new(-26, 0, 0))
-		add(rightArmFolder, "BroomStraw", Vector3.new(3.4, 4.2, 3.4), Vector3.new(5.6, 4.0, 0.1), BURLAP, nil, Vector3.new(-26, 0, 0))
-	end
-
-	-- ============================================================
-	-- 8. ORNATE GOLD-FRAMED SHIELDS, FLASK & MAGIC ORB (LeftArmGroup!)
-	-- ============================================================
-	local oh = spec.Offhand
-	local ohCol = spec.OffhandCol or trim
-	if oh == "RoundShield" then
-		add(leftArmFolder, "ShieldBody", Vector3.new(1.1, 7.2, 7.2), Vector3.new(-7.2, 8.8, -2.5), ohCol)
-		add(leftArmFolder, "ShieldRim", Vector3.new(1.3, 7.8, 1.0), Vector3.new(-7.2, 8.8, -2.5), STEEL, Enum.Material.Metal)
-		add(leftArmFolder, "ShieldBoss", Vector3.new(1.5, 2.4, 2.4), Vector3.new(-7.4, 8.8, -2.5), trim, Enum.Material.Metal, Vector3.new(45, 0, 0))
-	elseif oh == "KiteShield" or oh == "TowerShield" then
-		-- Gold-Framed Studded Shield with Center Emblem (Ref #2 Style!)
-		local shH = if oh == "TowerShield" then 11.8 else 8.8
-		local shW = if oh == "TowerShield" then 7.2 else 6.2
-		add(leftArmFolder, "ShieldFace", Vector3.new(1.1, shH, shW), Vector3.new(-7.3, 8.6, -2.8), ohCol)
-		add(leftArmFolder, "FrameTop", Vector3.new(1.35, 0.85, shW + 0.8), Vector3.new(-7.3, 8.6 + shH * 0.5, -2.8), trim, Enum.Material.Metal)
-		add(leftArmFolder, "FrameBot", Vector3.new(1.35, 0.85, shW + 0.8), Vector3.new(-7.3, 8.6 - shH * 0.5, -2.8), trim, Enum.Material.Metal)
-		add(leftArmFolder, "FrameF", Vector3.new(1.35, shH + 0.8, 0.85), Vector3.new(-7.3, 8.6, -2.8 - shW * 0.5), trim, Enum.Material.Metal)
-		add(leftArmFolder, "FrameB", Vector3.new(1.35, shH + 0.8, 0.85), Vector3.new(-7.3, 8.6, -2.8 + shW * 0.5), trim, Enum.Material.Metal)
-		add(leftArmFolder, "ShieldGem", Vector3.new(1.55, 2.6, 2.6), Vector3.new(-7.5, 9.0, -2.8), wCore, if spec.Tier >= 3 then Enum.Material.Neon else Enum.Material.Metal, Vector3.new(45, 0, 0))
-	elseif oh == "PotionFlask" then
-		add(leftArmFolder, "FlaskBody", Vector3.new(2.5, 2.6, 2.5), Vector3.new(-5.8, 7.8, -3.2), ohCol, if spec.OffhandGlow then Enum.Material.Neon else Enum.Material.Glass)
-		add(leftArmFolder, "FlaskNeck", Vector3.new(1.0, 1.3, 1.0), Vector3.new(-5.8, 9.6, -3.2), WHITE, Enum.Material.Glass)
-		add(leftArmFolder, "FlaskCork", Vector3.new(0.9, 0.7, 0.9), Vector3.new(-5.8, 10.4, -3.2), WOOD)
-	elseif oh == "MagicOrb" then
-		add(leftArmFolder, "MagicOrb", Vector3.new(2.8, 2.8, 2.8), Vector3.new(-5.8, 8.2, -3.4), ohCol, Enum.Material.Neon, Vector3.new(0, 45, 45))
-	end
-
-	-- ============================================================
-	-- 9. SCALE DOWN FROM 4x MASTER TO EXACT UNIFORM PLAYABLE HEIGHT & PLACE AT basePos!
-	-- ============================================================
-	model:ScaleTo(MASTER_SCALE)
-	-- Store exact scaled shoulder pivot offsets so FxController animates Swing / Shoot / Cast with 0 drift!
-	model:SetAttribute("RightShoulderLocal", MASTER_RIGHT_SHOULDER * MASTER_SCALE)
-	model:SetAttribute("LeftShoulderLocal", MASTER_LEFT_SHOULDER * MASTER_SCALE)
-
-	-- Exact ground placement: Root bottom was Y=0.00 -> after ScaleTo(MASTER_SCALE), Root sits at Y = 0.5 * MASTER_SCALE!
-	local curPivot = model:GetPivot()
-	local shift = basePos - Vector3.new(0, 0, 0)
-	model:PivotTo(CFrame.new(shift) * curPivot)
-
-	return model
+	return clone
 end
 
 return HeroModels

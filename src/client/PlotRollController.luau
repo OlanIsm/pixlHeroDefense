@@ -163,10 +163,11 @@ local function spawnHeroOnSlot(
 			if isSilhouette and desc ~= root then
 				desc.Color = Color3.fromRGB(10, 10, 14)
 				desc.Material = Enum.Material.SmoothPlastic
+				desc.MaterialVariant = ""
 				desc.Reflectance = 0
 				desc.CastShadow = false
 			end
-		elseif isSilhouette and (desc:IsA("Fire") or desc:IsA("PointLight") or desc:IsA("ParticleEmitter")) then
+		elseif isSilhouette and (desc:IsA("Fire") or desc:IsA("PointLight") or desc:IsA("ParticleEmitter") or desc:IsA("Beam")) then
 			desc:Destroy()
 		end
 	end
@@ -182,7 +183,11 @@ local function spawnHeroOnSlot(
 		hl.Parent = hero
 	end
 
-	local targetCF = anchor.CFrame * CFrame.new(0, 0.225 + (yOffset or 0), 0)
+	-- Exact feet-on-pedestal alignment for our R6 Master HeroModels!
+	local bbCF, bbSize = hero:GetBoundingBox()
+	local bottomY = bbCF.Position.Y - bbSize.Y * 0.5
+	local pivotToFeet = math.max(0.225, hero:GetPivot().Position.Y - bottomY)
+	local targetCF = anchor.CFrame * CFrame.new(0, pivotToFeet + (yOffset or 0), 0)
 	hero:PivotTo(targetCF)
 	hero.Parent = displayFolder
 	return hero
