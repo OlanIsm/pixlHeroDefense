@@ -58,9 +58,9 @@ Biomes.List = {
 		PlateCount = 4,
 		Plates = {
 			Vector3.new(32, 0, -76),
-			Vector3.new(10, 0, -56),
-			Vector3.new(-20, 0, -76),
-			Vector3.new(-42, 0, -86),
+			Vector3.new(32, 0, -45),
+			Vector3.new(-8, 0, -76),
+			Vector3.new(-44, 0, -76),
 		},
 		Portals = {
 			{
