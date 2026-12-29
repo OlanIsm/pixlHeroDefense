@@ -8,11 +8,22 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Units = require(Shared:WaitForChild("Units"))
 
+export type PlacedUnitEntry = {
+	Id: string,
+	UnitId: string,
+	Level: number,
+	LocalPos: { number },
+	Yaw: number,
+}
+
 export type PlayerProfile = {
 	Gems: number,
 	Coins: number,
 	BossHearts: number,
 	Wins: number,
+	-- Weapon (Hotbar Slot 1)
+	WeaponId: string,
+	OwnedWeapons: { [string]: boolean },
 	-- Red Board (Battle)
 	BossLevel: number,
 	GameSpeedLevel: number,
@@ -25,7 +36,8 @@ export type PlayerProfile = {
 	OwnedUnits: { [string]: number },
 	UnitLevels: { [string]: number },
 	DiscoveredUnits: { [string]: boolean },
-	Party: { string },
+	Party: { string }, -- Equipped Units (Hotbar Slots 2..6, max 5)
+	PlacedUnits: { PlacedUnitEntry },
 }
 
 local DataManager = {}
@@ -57,6 +69,8 @@ local function createDefaultProfile(): PlayerProfile
 		Coins = Constants.STARTING_LOBBY_COINS,
 		BossHearts = Constants.STARTING_BOSS_HEARTS,
 		Wins = 0,
+		WeaponId = Constants.STARTER_WEAPON,
+		OwnedWeapons = { [Constants.STARTER_WEAPON] = true },
 		BossLevel = 1,
 		GameSpeedLevel = 1,
 		LuckLevel = 1,
@@ -67,6 +81,7 @@ local function createDefaultProfile(): PlayerProfile
 		UnitLevels = levels,
 		DiscoveredUnits = discovered,
 		Party = party,
+		PlacedUnits = {},
 	}
 end
 
@@ -89,6 +104,8 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		Coins = if type(raw.Coins) == "number" then math.max(0, math.floor(raw.Coins)) else def.Coins,
 		BossHearts = if type(raw.BossHearts) == "number" then math.max(0, math.floor(raw.BossHearts)) else def.BossHearts,
 		Wins = if type(raw.Wins) == "number" then math.max(0, math.floor(raw.Wins)) else 0,
+		WeaponId = if type(raw.WeaponId) == "string" and Constants.WEAPONS[raw.WeaponId] then raw.WeaponId else Constants.STARTER_WEAPON,
+		OwnedWeapons = { [Constants.STARTER_WEAPON] = true },
 		BossLevel = clampLevel(raw.BossLevel, "BossLevel"),
 		GameSpeedLevel = clampLevel(raw.GameSpeedLevel, "GameSpeed"),
 		LuckLevel = clampLevel(raw.LuckLevel, "Luck"),
@@ -99,7 +116,16 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		UnitLevels = {},
 		DiscoveredUnits = {},
 		Party = {},
+		PlacedUnits = {},
 	}
+
+	if type(raw.OwnedWeapons) == "table" then
+		for wId, flag in pairs(raw.OwnedWeapons) do
+			if Constants.WEAPONS[wId] and flag == true then
+				profile.OwnedWeapons[wId] = true
+			end
+		end
+	end
 
 	if type(raw.OwnedUnits) == "table" then
 		for unitId, count in pairs(raw.OwnedUnits) do
@@ -133,7 +159,24 @@ local function sanitizeProfile(raw: any): PlayerProfile
 			if type(unitId) == "string" and profile.OwnedUnits[unitId] and not seen[unitId] then
 				seen[unitId] = true
 				table.insert(profile.Party, unitId)
-				if #profile.Party >= Constants.MAX_PARTY_SIZE then
+				if #profile.Party >= Constants.MAX_EQUIPPED_UNITS then
+					break
+				end
+			end
+		end
+	end
+
+	if type(raw.PlacedUnits) == "table" then
+		for _, entry in ipairs(raw.PlacedUnits) do
+			if type(entry) == "table" and type(entry.UnitId) == "string" and Units.ById[entry.UnitId] and type(entry.LocalPos) == "table" and #entry.LocalPos == 3 then
+				table.insert(profile.PlacedUnits, {
+					Id = if type(entry.Id) == "string" then entry.Id else ("u_" .. tostring(#profile.PlacedUnits + 1)),
+					UnitId = entry.UnitId,
+					Level = if type(entry.Level) == "number" then math.max(1, math.floor(entry.Level)) else 1,
+					LocalPos = { entry.LocalPos[1], entry.LocalPos[2], entry.LocalPos[3] },
+					Yaw = if type(entry.Yaw) == "number" then entry.Yaw else 0,
+				})
+				if #profile.PlacedUnits >= Constants.MAX_PLACED_UNITS then
 					break
 				end
 			end

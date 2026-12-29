@@ -12,6 +12,7 @@ local SOUNDS = {
 	Close       = "rbxassetid://88442833509532",  -- ui-simple-button-click
 	CoinCollect = "rbxassetid://607665037",       -- coins_get
 	CoinDrop    = "rbxassetid://107132538017055", -- coins-sound-effect-1-full-pack
+	CoinBounce  = "rbxassetid://128870158953504", -- drop-coin (per jumping coin hitting ground!)
 	Buy         = "rbxassetid://130452529897520", -- Buy SFX
 	Error       = "rbxassetid://137327891291996", -- duolingo wrong
 	RngRoll     = "rbxassetid://70482547486758",  -- rng roll
@@ -26,6 +27,7 @@ local SFX_NAME_MAP: { [string]: string } = {
 	Close       = "ui-simple-button-click",
 	CoinCollect = "coins_get",
 	CoinDrop    = "coins-sound-effect-1-full-pack",
+	CoinBounce  = "drop-coin",
 	Buy         = "Buy SFX",
 	Error       = "duolingo wrong",
 	RngRoll     = "rng roll",
@@ -278,6 +280,15 @@ function SoundController.PlayCoinDrop(pitch: number?)
 	if now - lastCoinDropAt < 0.09 then return end -- Keep gentle & never spammy!
 	lastCoinDropAt = now
 	playOneShot(resolveSoundId("CoinDrop"), 0.07, pitch or 1.0)
+end
+
+-- Plays per jumping coin touching the ground (no throttle so every coin bounce sounds crisp!)
+function SoundController.PlayCoinBounce(pitch: number?)
+	playOneShot(resolveSoundId("CoinBounce"), 0.12, pitch or 1.0)
+end
+
+function SoundController.PlayPunch()
+	playOneShot(SOUNDS.Shoot, 0.20, 0.65 + math.random() * 0.12)
 end
 
 function SoundController.PlayRngRoll(pitch: number?)

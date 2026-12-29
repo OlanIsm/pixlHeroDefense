@@ -22,6 +22,8 @@ function StageManager.BuildClientState(player: Player)
 			Coins = profile.Coins,
 			BossHearts = profile.BossHearts or 0,
 			Wins = profile.Wins,
+			WeaponId = profile.WeaponId or Constants.STARTER_WEAPON,
+			OwnedWeapons = profile.OwnedWeapons or { [Constants.STARTER_WEAPON] = true },
 			BossLevel = profile.BossLevel or 1,
 			GameSpeedLevel = profile.GameSpeedLevel or 1,
 			LuckLevel = profile.LuckLevel or 1,
@@ -32,6 +34,8 @@ function StageManager.BuildClientState(player: Player)
 			UnitLevels = profile.UnitLevels or {},
 			DiscoveredUnits = profile.DiscoveredUnits or {},
 			Party = profile.Party,
+			EquippedUnits = profile.Party,
+			PlacedUnits = profile.PlacedUnits or {},
 		},
 		Match = {
 			Active = false,

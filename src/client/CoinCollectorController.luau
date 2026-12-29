@@ -554,7 +554,7 @@ function CoinCollectorController.SpawnItemPickupFx(
 							Scale = 1.0,
 						}):Play()
 						if isLocalOwner then
-							playCoinDropFx(0.95 + i * 0.03)
+							SoundController.PlayCoinBounce(0.95 + i * 0.04)
 						end
 					else
 						-- Settled on ground!

@@ -67,33 +67,42 @@ local function setSlotPlaque(
 	slotModel: Model,
 	visible: boolean,
 	topText: string?,
+	rarityText: string?,
 	botText: string?,
-	borderColor: Color3?,
+	rarityColor: Color3?,
 	priceColor: Color3?
 )
-	local plate = slotModel:FindFirstChild("PadPricePlate")
-	if not plate then return end
-	local sg = plate:FindFirstChild("SlotInfoGui")
-	if not sg or not sg:IsA("SurfaceGui") then return end
-	sg.Enabled = visible
-	if not visible then return end
-
-	local bg = sg:FindFirstChild("Bg")
-	if not bg then return end
-	local stroke = bg:FindFirstChild("Border")
-	if stroke and stroke:IsA("UIStroke") and borderColor then
-		stroke.Color = borderColor
-	end
-	local nameLbl = bg:FindFirstChild("HeroName")
-	if nameLbl and nameLbl:IsA("TextLabel") and topText then
-		nameLbl.Text = topText
-	end
-	local priceLbl = bg:FindFirstChild("HeroPrice")
-	if priceLbl and priceLbl:IsA("TextLabel") and botText then
-		priceLbl.Text = botText
-		if priceColor then
-			priceLbl.TextColor3 = priceColor
+	-- Drive the fixed-orientation world-space overhead marker above the rolled hero (does NOT follow camera!)
+	local sign = slotModel:FindFirstChild("SlotOverheadSign")
+	local sg = if sign then sign:FindFirstChild("OverheadInfoGui") else nil
+	if sg and sg:IsA("SurfaceGui") then
+		sg.Enabled = visible
+		if visible then
+			local bg = sg:FindFirstChild("Bg")
+			if bg then
+				local nameLbl = bg:FindFirstChild("HeroName")
+				if nameLbl and nameLbl:IsA("TextLabel") and topText then
+					nameLbl.Text = topText
+				end
+				local rarLbl = bg:FindFirstChild("HeroRarity")
+				if rarLbl and rarLbl:IsA("TextLabel") and rarityText then
+					rarLbl.Text = rarityText
+					if rarityColor then rarLbl.TextColor3 = rarityColor end
+				end
+				local priceLbl = bg:FindFirstChild("HeroPrice")
+				if priceLbl and priceLbl:IsA("TextLabel") and botText then
+					priceLbl.Text = botText
+					if priceColor then priceLbl.TextColor3 = priceColor end
+				end
+			end
 		end
+	end
+
+	-- Keep old floor plaque hidden so overhead marker stays super clean
+	local plate = slotModel:FindFirstChild("PadPricePlate")
+	local oldSg = if plate then plate:FindFirstChild("SlotInfoGui") else nil
+	if oldSg and oldSg:IsA("SurfaceGui") then
+		oldSg.Enabled = false
 	end
 end
 
@@ -331,7 +340,8 @@ local function playPlotRollSequence(plotId: number, offers: { { SlotIndex: numbe
 				slotModel,
 				true,
 				string.format("%s Lv.%d", def.Name, offer.Level),
-				string.format("%s COINS", Constants.FormatNumber(offer.Price)),
+				string.upper(def.Rarity),
+				string.format("%s Coins", Constants.FormatNumber(offer.Price)),
 				rarityColor,
 				Color3.fromRGB(255, 224, 72)
 			)
@@ -366,11 +376,7 @@ local function handleSlotClaimed(plotId: number, slotIndex: number)
 		setPadGlowColor(slotModel, Color3.fromRGB(82, 246, 118))
 		setSlotPlaque(
 			slotModel,
-			true,
-			"OWNED",
-			"CLAIMED!",
-			Color3.fromRGB(82, 246, 118),
-			Color3.fromRGB(128, 255, 148)
+			false
 		)
 		local anchor = slotModel:FindFirstChild("HeroAnchor")
 		if anchor and anchor:IsA("BasePart") then

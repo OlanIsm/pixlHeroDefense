@@ -11,6 +11,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local DataManager = require(script:WaitForChild("DataManager"))
 local StageManager = require(script:WaitForChild("StageManager"))
+local HeroModels = require(Shared:WaitForChild("HeroModels"))
 
 local RequestAction = Remotes.Get("RequestAction")
 local PlotRollFx = Remotes.Get("PlotRollFx")
@@ -153,8 +154,200 @@ local function releasePlot(player: Player)
 	PlotCoinUpdate:FireAllClients(id, 0, 0, 0)
 	setPlotClaimPromptsEnabled(id, nil, false)
 	local pf = getPlotFolder(id)
-	if pf then pf:SetAttribute("OwnerUserId", 0) end
+	if pf then
+		pf:SetAttribute("OwnerUserId", 0)
+		local placed = pf:FindFirstChild("PlacedUnits")
+		if placed then placed:ClearAllChildren() end
+	end
 	updatePlotSign(id, "PLOT " .. id)
+end
+
+-- ============================================================
+-- LIVE PLOT WAVE REWARD & EST. INCOME/SEC INFO BOARD + PLACED UNITS
+-- ============================================================
+local function updatePlotWaveInfoBoard(plotId: number, profile: DataManager.PlayerProfile)
+	local pf = getPlotFolder(plotId)
+	local board = if pf then pf:FindFirstChild("WaveInfoBoard") else nil
+	local face = if board then board:FindFirstChild("WaveInfoFace") else nil
+	local sg = if face then face:FindFirstChild("WaveInfoGui") else nil
+	if not sg then return end
+
+	local waveReward = Constants.GetWaveReward(profile.BossLevel or 1, profile.CoinLevel or 1)
+	local estPerSec = 0
+	for _, entry in ipairs(profile.PlacedUnits or {}) do
+		local stats = Units.GetStatsAtLevel(entry.UnitId, entry.Level or 1)
+		local dmgMult = 1 + ((profile.DamageLevel or 1) - 1) * 0.25
+		local dps = (stats.Damage * dmgMult) / math.max(stats.Cooldown, 0.15)
+		-- Estimated coin yield per second from creeps killed by placed defenders (0 if no defenders placed!)
+		estPerSec += dps * 0.35 * (profile.CoinLevel or 1)
+	end
+
+	local wVal = sg:FindFirstChild("WaveRewardVal", true)
+	if wVal and wVal:IsA("TextLabel") then
+		wVal.Text = Constants.FormatNumber(waveReward) .. " Coins / Wave"
+	end
+	local iVal = sg:FindFirstChild("IncomePerSecVal", true)
+	if iVal and iVal:IsA("TextLabel") then
+		iVal.Text = Constants.FormatNumber(math.floor(estPerSec + 0.5)) .. " Coins / sec"
+	end
+end
+
+local function getPlotRoadAnchorCF(plotId: number): CFrame?
+	local pf = getPlotFolder(plotId)
+	local road = if pf then pf:FindFirstChild("PlazaRoadNS", true) else nil
+	return if road and road:IsA("BasePart") then road.CFrame else nil
+end
+
+local handleRemovePlotUnit: (player: Player, placedId: string) -> ()
+
+local function spawnPlacedUnitModel(plotId: number, ownerUserId: number, entry: DataManager.PlacedUnitEntry)
+	local pf = getPlotFolder(plotId)
+	local roadCF = getPlotRoadAnchorCF(plotId)
+	if not pf or not roadCF then return end
+
+	local placedFolder = pf:FindFirstChild("PlacedUnits")
+	if not placedFolder then
+		local f = Instance.new("Folder")
+		f.Name = "PlacedUnits"
+		f.Parent = pf
+		placedFolder = f
+	end
+
+	local old = placedFolder:FindFirstChild(entry.Id)
+	if old then old:Destroy() end
+
+	local def = Units.ById[entry.UnitId]
+	if not def then return end
+
+	local worldPos = roadCF:PointToWorldSpace(Vector3.new(entry.LocalPos[1], entry.LocalPos[2], entry.LocalPos[3]))
+	local hero = HeroModels.BuildCharacter(entry.UnitId, Vector3.zero)
+	hero.Name = entry.Id
+
+	local root = hero.PrimaryPart
+	if root then
+		root.Transparency = 1
+		root.CanCollide = false
+	end
+	for _, d in ipairs(hero:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+		end
+	end
+	hero:PivotTo(CFrame.new(worldPos + Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, math.rad(entry.Yaw or 0), 0))
+
+	-- Subtle rarity-colored stud base disc under the placed unit
+	local baseDisc = Instance.new("Part")
+	baseDisc.Name = "UnitBaseRing"
+	baseDisc.Anchored = true; baseDisc.CanCollide = false; baseDisc.CastShadow = false
+	baseDisc.Size = Vector3.new(4.2, 0.35, 4.2)
+	baseDisc.Color = Units.RarityColors[def.Rarity] or Color3.fromRGB(255, 255, 255)
+	baseDisc.Material = Enum.Material.Plastic
+	baseDisc.TopSurface = Enum.SurfaceType.Studs
+	baseDisc.CFrame = CFrame.new(worldPos + Vector3.new(0, 0.18, 0)) * CFrame.Angles(0, math.rad(entry.Yaw or 0), 0)
+	baseDisc.Parent = hero
+
+	-- ProximityPrompt so owner can easily Pick Up / Remove their placed unit!
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.Name = "PickUpPrompt"
+	prompt.ActionText = "Pick Up"
+	prompt.ObjectText = string.format("%s Lv.%d", def.Name, entry.Level)
+	prompt.HoldDuration = 0.25
+	prompt.MaxActivationDistance = 12
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = baseDisc
+	prompt.Triggered:Connect(function(plr)
+		if plr.UserId == ownerUserId then
+			handleRemovePlotUnit(plr, entry.Id)
+		end
+	end)
+
+	hero.Parent = placedFolder
+end
+
+local function rebuildPlayerPlacedUnits(player: Player, plotId: number)
+	local pf = getPlotFolder(plotId)
+	if not pf then return end
+	local placedFolder = pf:FindFirstChild("PlacedUnits")
+	if placedFolder then placedFolder:ClearAllChildren() end
+	local profile = DataManager.Get(player)
+	for _, entry in ipairs(profile.PlacedUnits or {}) do
+		spawnPlacedUnitModel(plotId, player.UserId, entry)
+	end
+	updatePlotWaveInfoBoard(plotId, profile)
+end
+
+handleRemovePlotUnit = function(player: Player, placedId: string)
+	if type(placedId) ~= "string" then return end
+	local pid = playerPlots[player.UserId]
+	if not pid then return end
+	local profile = DataManager.Get(player)
+	local removedName: string? = nil
+	for idx, entry in ipairs(profile.PlacedUnits) do
+		if entry.Id == placedId then
+			local def = Units.ById[entry.UnitId]
+			removedName = if def then def.Name else entry.UnitId
+			table.remove(profile.PlacedUnits, idx)
+			break
+		end
+	end
+	if not removedName then return end
+
+	local pf = getPlotFolder(pid)
+	local placedFolder = if pf then pf:FindFirstChild("PlacedUnits") else nil
+	local mdl = if placedFolder then placedFolder:FindFirstChild(placedId) else nil
+	if mdl then mdl:Destroy() end
+
+	updatePlotWaveInfoBoard(pid, profile)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	ToastMessage:FireClient(player, "Picked up " .. removedName)
+end
+
+local function handlePlacePlotUnit(player: Player, unitId: any, worldPos: any, yawDeg: any)
+	if type(unitId) ~= "string" or not Units.ById[unitId] or typeof(worldPos) ~= "Vector3" then return end
+	local pid = playerPlots[player.UserId]
+	if not pid then return end
+	local roadCF = getPlotRoadAnchorCF(pid)
+	if not roadCF then return end
+
+	local profile = DataManager.Get(player)
+	if (profile.OwnedUnits[unitId] or 0) <= 0 then return end
+
+	if #profile.PlacedUnits >= Constants.MAX_PLACED_UNITS then
+		ToastMessage:FireClient(player, string.format("Max %d Units Placed", Constants.MAX_PLACED_UNITS))
+		return
+	end
+
+	-- Validate placement is in the Battle Arena half of this plot & not overlapping
+	local localPos = roadCF:PointToObjectSpace(worldPos)
+	if math.abs(localPos.X) > 78 or math.abs(localPos.Z) > 155 then return end
+
+	for _, existing in ipairs(profile.PlacedUnits) do
+		local dx = existing.LocalPos[1] - localPos.X
+		local dz = existing.LocalPos[3] - localPos.Z
+		if dx * dx + dz * dz < 3.4 * 3.4 then
+			return
+		end
+	end
+
+	local lvl = profile.UnitLevels[unitId] or 1
+	local entry: DataManager.PlacedUnitEntry = {
+		Id = string.format("U_%d_%d", math.floor(os.clock() * 1000), math.random(100, 999)),
+		UnitId = unitId,
+		Level = lvl,
+		LocalPos = { localPos.X, math.clamp(localPos.Y, -0.5, 2.5), localPos.Z },
+		Yaw = if type(yawDeg) == "number" then yawDeg else 0,
+	}
+	table.insert(profile.PlacedUnits, entry)
+	spawnPlacedUnitModel(pid, player.UserId, entry)
+	updatePlotWaveInfoBoard(pid, profile)
+
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+
+	local def = Units.ById[unitId]
+	ToastMessage:FireClient(player, "Placed " .. def.Name)
 end
 
 local function handleTeleportArea(player: Player, areaId: string)
@@ -196,8 +389,8 @@ local function handleToggleParty(player: Player, unitId: string)
 	if existingIdx then
 		table.remove(profile.Party, existingIdx)
 	else
-		if #profile.Party >= Constants.MAX_PARTY_SIZE then
-			ToastMessage:FireClient(player, "Party Full")
+		if #profile.Party >= Constants.MAX_EQUIPPED_UNITS then
+			ToastMessage:FireClient(player, "Max 5 Units Equipped")
 			return
 		end
 		table.insert(profile.Party, unitId)
@@ -237,7 +430,7 @@ local function handleEquipBest(player: Player)
 	end)
 
 	local newParty = {}
-	for i = 1, math.min(#owned, Constants.MAX_PARTY_SIZE) do
+	for i = 1, math.min(#owned, Constants.MAX_EQUIPPED_UNITS) do
 		table.insert(newParty, owned[i].Id)
 	end
 	profile.Party = newParty
@@ -323,6 +516,7 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 	local nextLvl = curLvl + 1
 	profile[meta.Field] = nextLvl
 
+	updatePlotWaveInfoBoard(pid, profile)
 	DataManager.UpdateLeaderstats(player)
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
@@ -425,7 +619,7 @@ local function handleClaimPlotHero(player: Player, plotId: number, slotIndex: nu
 	profile.UnitLevels[def.Id] = math.max(profile.UnitLevels[def.Id] or 0, offer.Level)
 	profile.DiscoveredUnits[def.Id] = true
 
-	if not table.find(profile.Party, def.Id) and #profile.Party < Constants.MAX_PARTY_SIZE then
+	if not table.find(profile.Party, def.Id) and #profile.Party < Constants.MAX_EQUIPPED_UNITS then
 		table.insert(profile.Party, def.Id)
 	end
 
@@ -570,14 +764,14 @@ task.spawn(function()
 	end
 end)
 
-RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any, arg2: any)
+RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any, arg2: any, arg3: any)
 	if action == "PullPlotLever" then
 		handlePullPlotLever(player, if type(arg1) == "number" then arg1 else nil)
 	elseif action == "ClaimPlotHero" then
 		if type(arg1) == "number" and type(arg2) == "number" then
 			handleClaimPlotHero(player, arg1, arg2)
 		end
-	elseif action == "ToggleParty" then
+	elseif action == "ToggleParty" or action == "ToggleEquipUnit" then
 		handleToggleParty(player, arg1)
 	elseif action == "EquipBest" then
 		handleEquipBest(player)
@@ -585,12 +779,19 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		handleBuyPlotUpgrade(player, arg1)
 	elseif action == "TeleportArea" then
 		handleTeleportArea(player, arg1)
+	elseif action == "PlacePlotUnit" then
+		handlePlacePlotUnit(player, arg1, arg2, arg3)
+	elseif action == "RemovePlotUnit" then
+		handleRemovePlotUnit(player, arg1)
 	end
 end)
 
 local function onPlayerAdded(player: Player)
 	DataManager.LoadPlayer(player)
 	local pid = assignPlot(player)
+	if pid then
+		rebuildPlayerPlacedUnits(player, pid)
+	end
 
 	local function moveCharacterToPlot(char: Model)
 		local assigned = playerPlots[player.UserId] or assignPlot(player)

@@ -11,8 +11,30 @@ local Constants = {
 	GACHA_SINGLE_COST = 100,
 	GACHA_MULTI_COST = 450,
 	GACHA_MULTI_COUNT = 5,
-	MAX_PARTY_SIZE = 6,
-	STARTER_UNITS = {} :: { string }, -- Start with empty 6-slot navbar; players roll for free & buy heroes!
+	MAX_PARTY_SIZE = 5,      -- Legacy alias (= MAX_EQUIPPED_UNITS: Hotbar Slots 2..6!)
+	MAX_EQUIPPED_UNITS = 5,  -- Hotbar Slot 1 is Weapon, Slots 2..6 are 5 Equipped Units!
+	MAX_PLACED_UNITS = 12,   -- Max defenders placed on your battle plot
+	STARTER_WEAPON = "Fist",
+	STARTER_UNITS = {} :: { string }, -- Start empty; players roll for free & buy heroes!
+
+	WEAPONS = {
+		Fist = {
+			Id = "Fist",
+			Name = "Fist",
+			Damage = 12,
+			Cooldown = 0.42,
+			Price = 0,
+			Icon = "rbxthumb://type=Asset&id=12277103040&w=150&h=150",
+		},
+		WoodenSword = {
+			Id = "WoodenSword",
+			Name = "Wood Sword",
+			Damage = 28,
+			Cooldown = 0.40,
+			Price = 300,
+			Icon = "rbxthumb://type=Asset&id=47433&w=150&h=150",
+		},
+	} :: { [string]: { Id: string, Name: string, Damage: number, Cooldown: number, Price: number, Icon: string } },
 
 	-- Plot TD Economy
 	STARTING_COINS = 150,
@@ -101,6 +123,12 @@ function Constants.GetUpgradeCost(kind: string, currentLevel: number): number
 		return SPEED_COSTS[lvl] or 100000
 	end
 	return STANDARD_COSTS[lvl] or math.floor(100 * (2.5 ^ (lvl - 1)))
+end
+
+function Constants.GetWaveReward(bossLevel: number, coinLevel: number): number
+	local bl = math.max(1, math.floor(bossLevel))
+	local cl = math.max(1, math.floor(coinLevel))
+	return math.floor((150 + (bl - 1) * 90) * cl)
 end
 
 function Constants.FormatNumber(n: number): string

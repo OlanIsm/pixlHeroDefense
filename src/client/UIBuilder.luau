@@ -459,6 +459,7 @@ local CARD_GRADIENTS: { [string]: { Color3 } } = {
 
 function UIBuilder.Create(callbacks: {
 	OnAction: (action: string, arg: any?) -> (),
+	OnHotbarSlotClick: ((slotIndex: number) -> ())?,
 })
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
@@ -887,7 +888,7 @@ function UIBuilder.Create(callbacks: {
 	pTitle.Position = UDim2.new(0, 18, 0, 10)
 	pTitle.BackgroundTransparency = 1
 	pTitle.Font = Enum.Font.FredokaOne
-	pTitle.Text = "MY UNITS & PARTY (Max 6)"
+	pTitle.Text = "MY UNITS (Equip up to 5)"
 	pTitle.TextColor3 = Color3.fromRGB(146, 224, 255)
 	pTitle.TextXAlignment = Enum.TextXAlignment.Left
 	pTitle.TextScaled = true
@@ -903,7 +904,7 @@ function UIBuilder.Create(callbacks: {
 	partyHint.Position = UDim2.new(0, 18, 0, 52)
 	partyHint.BackgroundTransparency = 1
 	partyHint.Font = Enum.Font.GothamBold
-	partyHint.Text = "Pull the FREE lever on your plot, buy heroes you want, and equip up to 6 here!"
+	partyHint.Text = "Click an owned unit to Equip / Unequip it to your Hotbar, then hold & place it in battle!"
 	partyHint.TextColor3 = Color3.fromRGB(255, 246, 214)
 	partyHint.TextXAlignment = Enum.TextXAlignment.Left
 	partyHint.TextScaled = true
@@ -1824,6 +1825,20 @@ function UIBuilder.Create(callbacks: {
 	end
 
 	local lastPartyKey = "__INIT__"
+	local hotbarSlotRefs: { [number]: { Btn: TextButton, Scale: UIScale, Stroke: UIStroke, BaseStrokeCol: Color3 } } = {}
+	local activeHotbarSlot: number? = nil
+
+	function api.SetActiveHotbarSlot(slotIndex: number?)
+		activeHotbarSlot = slotIndex
+		for idx, sref in pairs(hotbarSlotRefs) do
+			local isActive = (idx == slotIndex)
+			TweenService:Create(sref.Scale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+				Scale = if isActive then 1.09 else 1.0,
+			}):Play()
+			sref.Stroke.Color = if isActive then Color3.fromRGB(255, 255, 255) else sref.BaseStrokeCol
+			sref.Stroke.Thickness = if isActive then 4.5 else 3.2
+		end
+	end
 
 	function api.ReserveCurrencyPickup(currencyKey: string, amount: number)
 		local tr = trackersByKey[currencyKey]
@@ -1884,7 +1899,7 @@ function UIBuilder.Create(callbacks: {
 				end
 			end
 
-			-- Update Units/Party Modal cards
+			-- Update Units Inventory Modal cards (EQUIPPED vs UNEQUIPPED vs LOCKED — no Party system!)
 			local ref = unitCardRefs[unit.Id]
 			if ref then
 				local count = ownedMap[unit.Id] or 0
@@ -1897,8 +1912,8 @@ function UIBuilder.Create(callbacks: {
 					ref.Status.TextColor3 = Color3.fromRGB(118, 255, 138)
 				elseif count > 0 then
 					ref.Stroke.Color = Color3.fromRGB(16, 18, 26)
-					ref.Status.Text = string.format("Lv.%d • x%d", lvl, count)
-					ref.Status.TextColor3 = Color3.fromRGB(255, 255, 255)
+					ref.Status.Text = string.format("UNEQUIPPED • Lv.%d", lvl)
+					ref.Status.TextColor3 = Color3.fromRGB(235, 240, 255)
 				else
 					ref.Stroke.Color = Color3.fromRGB(16, 18, 26)
 					ref.Status.Text = "LOCKED"
@@ -1915,20 +1930,26 @@ function UIBuilder.Create(callbacks: {
 			qr.ProgLbl.Text = if cur >= qr.Goal then "COMPLETED!" else string.format("%d / %d", cur, qr.Goal)
 		end
 
-		-- Rebuild 6-slot bottom party navbar whenever party or unit levels change!
-		local keyParts = {}
+		-- Rebuild 6-slot bottom HOTBAR:
+		-- Slot 1 = Weapon (starts as Fist for punching Bosses, upgradeable in Shop!)
+		-- Slots 2..6 = 5 Equipped Units (click or press 2..6 to HOLD in hand & place in battle!)
+		local weaponId = profile.WeaponId or Constants.STARTER_WEAPON
+		local weaponDef = Constants.WEAPONS[weaponId] or Constants.WEAPONS.Fist
+		local keyParts = { "W:" .. weaponId }
 		for _, uid in ipairs(partyList) do
 			table.insert(keyParts, uid .. ":" .. tostring(levelsMap[uid] or 1))
 		end
 		local partyKey = table.concat(keyParts, ",")
 		if partyKey ~= lastPartyKey then
 			lastPartyKey = partyKey
+			table.clear(hotbarSlotRefs)
 			for _, child in ipairs(lobbyPartySlots:GetChildren()) do
 				if child:IsA("GuiObject") then child:Destroy() end
 			end
-			for i = 1, Constants.MAX_PARTY_SIZE do
-				local uid = partyList[i]
+
+			for slotIdx = 1, 6 do
 				local slot = Instance.new("TextButton")
+				slot.LayoutOrder = slotIdx
 				slot.Size = UDim2.fromOffset(76, 82)
 				slot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				slot.Text = ""
@@ -1937,72 +1958,135 @@ function UIBuilder.Create(callbacks: {
 				slot.Parent = lobbyPartySlots
 				corner(slot, 10)
 
+				local slotScale = Instance.new("UIScale")
+				slotScale.Scale = 1
+				slotScale.Parent = slot
+
 				local num = Instance.new("TextLabel")
 				num.Size = UDim2.fromOffset(18, 18)
 				num.Position = UDim2.new(0, 3, 0, 2)
 				num.BackgroundTransparency = 1
 				num.Font = Enum.Font.FredokaOne
-				num.Text = tostring(i)
+				num.Text = tostring(slotIdx)
 				num.TextColor3 = Color3.fromRGB(220, 234, 255)
 				num.TextScaled = true
 				num.ZIndex = 4
 				num.Parent = slot
 				textOutline(num, 1.5)
 
-				if uid and Units.ById[uid] then
-					local u = Units.ById[uid]
-					local cols = CARD_GRADIENTS[u.Rarity] or CARD_GRADIENTS.Common
-					addButtonGradient(slot, cols[1], cols[2])
+				local baseStrokeCol = Color3.fromRGB(72, 86, 112)
+				local slotStroke: UIStroke
+
+				if slotIdx == 1 then
+					-- SLOT 1: WEAPON (Fist -> upgradeable in Weapon Shop!)
+					addButtonGradient(slot, Color3.fromRGB(255, 198, 72), Color3.fromRGB(214, 118, 28))
 					addStudOverlay(slot, 16, 0.78, 10, Color3.fromRGB(0, 0, 0))
-					borderStroke(slot, Units.RarityColors[u.Rarity], 3.5)
+					baseStrokeCol = Color3.fromRGB(255, 224, 96)
+					slotStroke = Instance.new("UIStroke")
+					slotStroke.Color = baseStrokeCol
+					slotStroke.Thickness = 3.2
+					slotStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+					slotStroke.Parent = slot
 
-					local vp = createHeroViewport(slot, uid, UDim2.new(1, -4, 0, 56), UDim2.new(0, 2, 0, 2), false)
-					vp.ZIndex = 2
-
-					local lvlBadge = Instance.new("TextLabel")
-					lvlBadge.Size = UDim2.fromOffset(32, 16)
-					lvlBadge.Position = UDim2.new(1, -34, 0, 2)
-					lvlBadge.BackgroundColor3 = Color3.fromRGB(16, 20, 34)
-					lvlBadge.BackgroundTransparency = 0.25
-					lvlBadge.Font = Enum.Font.FredokaOne
-					lvlBadge.Text = "Lv." .. tostring(levelsMap[uid] or 1)
-					lvlBadge.TextColor3 = Color3.fromRGB(255, 232, 92)
-					lvlBadge.TextScaled = true
-					lvlBadge.ZIndex = 4
-					lvlBadge.Parent = slot
-					corner(lvlBadge, 4)
+					local wIco = Instance.new("ImageLabel")
+					wIco.Size = UDim2.fromOffset(48, 48)
+					wIco.Position = UDim2.new(0.5, -24, 0, 6)
+					wIco.BackgroundTransparency = 1
+					wIco.Image = weaponDef.Icon
+					wIco.ScaleType = Enum.ScaleType.Fit
+					wIco.ZIndex = 3
+					wIco.Parent = slot
 
 					local nm = Instance.new("TextLabel")
 					nm.Size = UDim2.new(1, -6, 0, 22)
 					nm.Position = UDim2.new(0, 3, 1, -24)
 					nm.BackgroundTransparency = 1
 					nm.Font = Enum.Font.FredokaOne
-					nm.Text = u.Name
+					nm.Text = weaponDef.Name
 					nm.TextColor3 = Color3.fromRGB(255, 255, 255)
 					nm.TextScaled = true
 					nm.ZIndex = 3
 					nm.Parent = slot
 					textOutline(nm, 2)
 				else
-					slot.BackgroundColor3 = Color3.fromRGB(38, 48, 70)
-					addStudOverlay(slot, 16, 0.86, 10, Color3.fromRGB(255, 255, 255))
-					borderStroke(slot, Color3.fromRGB(72, 86, 112), 2.5)
-					local emptyLbl = Instance.new("TextLabel")
-					emptyLbl.Size = UDim2.fromScale(1, 1)
-					emptyLbl.BackgroundTransparency = 1
-					emptyLbl.Font = Enum.Font.FredokaOne
-					emptyLbl.Text = "+"
-					emptyLbl.TextColor3 = Color3.fromRGB(118, 136, 168)
-					emptyLbl.TextScaled = true
-					emptyLbl.ZIndex = 3
-					emptyLbl.Parent = slot
+					-- SLOTS 2..6: EQUIPPED UNITS (Holdable & Placeable in Battle!)
+					local uid = partyList[slotIdx - 1]
+					if uid and Units.ById[uid] then
+						local u = Units.ById[uid]
+						local cols = CARD_GRADIENTS[u.Rarity] or CARD_GRADIENTS.Common
+						addButtonGradient(slot, cols[1], cols[2])
+						addStudOverlay(slot, 16, 0.78, 10, Color3.fromRGB(0, 0, 0))
+						baseStrokeCol = Units.RarityColors[u.Rarity]
+						slotStroke = Instance.new("UIStroke")
+						slotStroke.Color = baseStrokeCol
+						slotStroke.Thickness = 3.2
+						slotStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+						slotStroke.Parent = slot
+
+						local vp = createHeroViewport(slot, uid, UDim2.new(1, -4, 0, 56), UDim2.new(0, 2, 0, 2), false)
+						vp.ZIndex = 2
+
+						local lvlBadge = Instance.new("TextLabel")
+						lvlBadge.Size = UDim2.fromOffset(32, 16)
+						lvlBadge.Position = UDim2.new(1, -34, 0, 2)
+						lvlBadge.BackgroundColor3 = Color3.fromRGB(16, 20, 34)
+						lvlBadge.BackgroundTransparency = 0.25
+						lvlBadge.Font = Enum.Font.FredokaOne
+						lvlBadge.Text = "Lv." .. tostring(levelsMap[uid] or 1)
+						lvlBadge.TextColor3 = Color3.fromRGB(255, 232, 92)
+						lvlBadge.TextScaled = true
+						lvlBadge.ZIndex = 4
+						lvlBadge.Parent = slot
+						corner(lvlBadge, 4)
+
+						local nm = Instance.new("TextLabel")
+						nm.Size = UDim2.new(1, -6, 0, 22)
+						nm.Position = UDim2.new(0, 3, 1, -24)
+						nm.BackgroundTransparency = 1
+						nm.Font = Enum.Font.FredokaOne
+						nm.Text = u.Name
+						nm.TextColor3 = Color3.fromRGB(255, 255, 255)
+						nm.TextScaled = true
+						nm.ZIndex = 3
+						nm.Parent = slot
+						textOutline(nm, 2)
+					else
+						slot.BackgroundColor3 = Color3.fromRGB(38, 48, 70)
+						addStudOverlay(slot, 16, 0.86, 10, Color3.fromRGB(255, 255, 255))
+						slotStroke = Instance.new("UIStroke")
+						slotStroke.Color = baseStrokeCol
+						slotStroke.Thickness = 2.5
+						slotStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+						slotStroke.Parent = slot
+						local emptyLbl = Instance.new("TextLabel")
+						emptyLbl.Size = UDim2.fromScale(1, 1)
+						emptyLbl.BackgroundTransparency = 1
+						emptyLbl.Font = Enum.Font.FredokaOne
+						emptyLbl.Text = "+"
+						emptyLbl.TextColor3 = Color3.fromRGB(118, 136, 168)
+						emptyLbl.TextScaled = true
+						emptyLbl.ZIndex = 3
+						emptyLbl.Parent = slot
+					end
 				end
+
+				hotbarSlotRefs[slotIdx] = {
+					Btn = slot,
+					Scale = slotScale,
+					Stroke = slotStroke,
+					BaseStrokeCol = baseStrokeCol,
+				}
 
 				slot.MouseButton1Click:Connect(function()
 					SoundController.PlayClick()
-					api.OpenParty()
+					if slotIdx > 1 and not partyList[slotIdx - 1] then
+						api.OpenParty()
+					elseif callbacks.OnHotbarSlotClick then
+						callbacks.OnHotbarSlotClick(slotIdx)
+					end
 				end)
 			end
+			api.SetActiveHotbarSlot(activeHotbarSlot)
 		end
 	end
 

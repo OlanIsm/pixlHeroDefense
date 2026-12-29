@@ -15,6 +15,7 @@ local SoundController = require(script:WaitForChild("SoundController"))
 local PlotBoardController = require(script:WaitForChild("PlotBoardController"))
 local PlotRollController = require(script:WaitForChild("PlotRollController"))
 local CoinCollectorController = require(script:WaitForChild("CoinCollectorController"))
+local HotbarController = require(script:WaitForChild("HotbarController"))
 
 local RequestAction = Remotes.Get("RequestAction")
 local StateSync = Remotes.Get("StateSync")
@@ -31,11 +32,15 @@ ui = UIBuilder.Create({
 		end
 		RequestAction:FireServer(action, arg)
 	end,
+	OnHotbarSlotClick = function(slotIndex: number)
+		HotbarController.SelectSlot(slotIndex)
+	end,
 })
 
 StateSync.OnClientEvent:Connect(function(state)
 	ui.RenderState(state)
 	PlotBoardController.Render(state.Profile)
+	HotbarController.Render(state.Profile)
 end)
 
 ToastMessage.OnClientEvent:Connect(function(text, color)
@@ -77,6 +82,15 @@ PlotBoardController.Start(function(kind: string)
 	RequestAction:FireServer("BuyPlotUpgrade", kind)
 end)
 PlotRollController.Start()
+HotbarController.Start({
+	OnActiveSlotChanged = function(slotIndex: number?)
+		ui.SetActiveHotbarSlot(slotIndex)
+	end,
+	OnPlaceUnit = function(unitId: string, pos: Vector3, yawDeg: number)
+		SoundController.PlayBuy()
+		RequestAction:FireServer("PlacePlotUnit", unitId, pos, yawDeg)
+	end,
+})
 CoinCollectorController.Start({
 	ReserveCurrency = ui.ReserveCurrencyPickup,
 	DeliverCurrency = ui.DeliverCurrencyChunk,
