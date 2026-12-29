@@ -604,8 +604,8 @@ local function ensureArenaWaveSign(plotId: number): BasePart?
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Transparency = 1
-	part.Size = Vector3.new(28, 7.5, 0.2)
-	-- Centered high above the Battle Arena (local X=0, Y=26, Z=-80), fixed facing the plaza/player!
+	part.Size = Vector3.new(36, 7.5, 0.2)
+	-- Centered high above the Battle Arena (local X=0, Y=26.5, Z=-80), fixed facing the plaza/player!
 	part.CFrame = groundCF * CFrame.new(0, 26.5, -80) * CFrame.Angles(0, math.rad(180), 0)
 	part.Parent = arena
 
@@ -614,24 +614,49 @@ local function ensureArenaWaveSign(plotId: number): BasePart?
 		sg.Name = "WaveTextGui_" .. face.Name
 		sg.Face = face
 		sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-		sg.CanvasSize = Vector2.new(640, 180)
+		sg.CanvasSize = Vector2.new(860, 180)
 		sg.LightInfluence = 0
 		sg.Brightness = 1.15
 		sg.MaxDistance = 500
 		sg.Parent = part
 
+		local row = Instance.new("Frame")
+		row.Name = "Row"
+		row.Size = UDim2.fromScale(1, 1)
+		row.BackgroundTransparency = 1
+		row.Parent = sg
+
+		local ll = Instance.new("UIListLayout")
+		ll.FillDirection = Enum.FillDirection.Horizontal
+		ll.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		ll.VerticalAlignment = Enum.VerticalAlignment.Center
+		ll.Padding = UDim.new(0, 18)
+		ll.Parent = row
+
+		local icon = Instance.new("ImageLabel")
+		icon.Name = "WaveIcon"
+		icon.Size = UDim2.fromOffset(128, 128)
+		icon.BackgroundTransparency = 1
+		icon.Image = "rbxassetid://17368093079" -- DevJoob Skull / Battle Wave icon
+		icon.ScaleType = Enum.ScaleType.Fit
+		icon.LayoutOrder = 1
+		icon.Parent = row
+
 		local lbl = Instance.new("TextLabel")
 		lbl.Name = "WaveText"
-		lbl.Size = UDim2.fromScale(1, 1)
+		lbl.Size = UDim2.fromOffset(0, 148)
+		lbl.AutomaticSize = Enum.AutomaticSize.X
 		lbl.BackgroundTransparency = 1
 		lbl.FontFace = Constants.GAME_FONT
-		lbl.Text = "1/10"
+		lbl.Text = "WAVE 1/10"
 		lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-		lbl.TextScaled = true
-		lbl.Parent = sg
+		lbl.TextSize = 132
+		lbl.LayoutOrder = 2
+		lbl.Parent = row
+
 		local st = Instance.new("UIStroke")
 		st.Color = Color3.fromRGB(12, 14, 20)
-		st.Thickness = 8
+		st.Thickness = 9
 		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 		st.Parent = lbl
 	end
@@ -642,7 +667,7 @@ end
 local function updateArenaWaveSign(plotId: number, wave: number)
 	local sign = ensureArenaWaveSign(plotId)
 	if not sign then return end
-	local txt = string.format("%d/10", math.clamp(math.floor(wave), 1, 10))
+	local txt = string.format("WAVE %d/10", math.clamp(math.floor(wave), 1, 10))
 	for _, sg in ipairs(sign:GetChildren()) do
 		if sg:IsA("SurfaceGui") then
 			local lbl = sg:FindFirstChild("WaveText", true)
