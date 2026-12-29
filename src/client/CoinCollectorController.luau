@@ -303,15 +303,23 @@ local function updateCounterUI(collector: Model, pendingAmount: number, tier: nu
 
 	local floatGui = anchor:FindFirstChild("CoinFloatGui")
 	if floatGui and floatGui:IsA("BillboardGui") then
-		local targetY = if tier == 0 then 2.3 elseif tier == 1 then 2.8 elseif tier == 2 then 3.5 else 4.9
+		floatGui.Size = UDim2.fromScale(5.6, 1.85)
+		floatGui.StudsOffset = Vector3.zero
+		floatGui.MaxDistance = 140
+
+		local targetY = if tier == 0 then 4.4 elseif tier == 1 then 5.0 elseif tier == 2 then 5.7 else 7.0
 		TweenService:Create(floatGui, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			StudsOffsetWorldSpace = Vector3.new(0, targetY, 0),
 		}):Play()
 
 		local lbl = floatGui:FindFirstChild("AmountText", true)
 		if lbl and lbl:IsA("TextLabel") then
-			lbl.Text = Constants.FormatNumber(pendingAmount)
+			local formatted = Constants.FormatNumber(pendingAmount)
+			lbl.Text = formatted
 			lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+			lbl.AutomaticSize = Enum.AutomaticSize.None
+			lbl.TextScaled = true
+			lbl.Size = UDim2.fromScale(math.clamp(math.max(1, #formatted) * 0.14 + 0.06, 0.22, 0.66), 0.92)
 		end
 	end
 
