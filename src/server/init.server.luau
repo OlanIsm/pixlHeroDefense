@@ -238,44 +238,42 @@ local function spawnPlacedUnitModel(plotId: number, ownerUserId: number, entry: 
 	if root then
 		root.Transparency = 1
 		root.CanCollide = false
+		root.CanQuery = false
 	end
 	for _, d in ipairs(hero:GetDescendants()) do
 		if d:IsA("BasePart") then
 			d.Anchored = true
 			d.CanCollide = false
+			-- Keep torso/limbs queryable so mouse hover & click detect placed troops cleanly!
+			d.CanQuery = (d ~= root)
 		end
 	end
-	-- Exact 0.00-stud ground placement: compute exact bottom of hero boots from bounding box!
+	-- Exact 0.00-stud ground placement: compute exact bottom of hero boots from bounding box (NO square plate!)
 	local bbCF, bbSize = hero:GetBoundingBox()
 	local bottomY = bbCF.Position.Y - bbSize.Y * 0.5
 	local pivotToFeet = hero:GetPivot().Position.Y - bottomY
 	hero:PivotTo(CFrame.new(worldPos.X, worldPos.Y + pivotToFeet, worldPos.Z) * CFrame.Angles(0, math.rad(entry.Yaw or 0), 0))
+	hero:SetAttribute("UnitId", entry.UnitId)
+	hero:SetAttribute("Level", entry.Level)
+	hero:SetAttribute("OwnerUserId", ownerUserId)
 
-	-- Subtle rarity-colored stud base ring flush right under the boots
-	local baseDisc = Instance.new("Part")
-	baseDisc.Name = "UnitBaseRing"
-	baseDisc.Anchored = true; baseDisc.CanCollide = false; baseDisc.CastShadow = false
-	baseDisc.Size = Vector3.new(4.2, 0.16, 4.2)
-	baseDisc.Color = Units.RarityColors[def.Rarity] or Color3.fromRGB(255, 255, 255)
-	baseDisc.Material = Enum.Material.Plastic
-	baseDisc.TopSurface = Enum.SurfaceType.Studs
-	baseDisc.CFrame = CFrame.new(worldPos.X, worldPos.Y + 0.08, worldPos.Z) * CFrame.Angles(0, math.rad(entry.Yaw or 0), 0)
-	baseDisc.Parent = hero
-
-	-- ProximityPrompt so owner can easily Pick Up / Remove their placed unit!
-	local prompt = Instance.new("ProximityPrompt")
-	prompt.Name = "PickUpPrompt"
-	prompt.ActionText = "Pick Up"
-	prompt.ObjectText = string.format("%s Lv.%d", def.Name, entry.Level)
-	prompt.HoldDuration = 0.25
-	prompt.MaxActivationDistance = 12
-	prompt.RequiresLineOfSight = false
-	prompt.Parent = baseDisc
-	prompt.Triggered:Connect(function(plr)
-		if plr.UserId == ownerUserId then
-			handleRemovePlotUnit(plr, entry.Id)
-		end
-	end)
+	-- ProximityPrompt attached to Torso so owner can easily Pick Up their placed unit (NO square plate!)
+	local promptHost = hero:FindFirstChild("Torso") or root
+	if promptHost and promptHost:IsA("BasePart") then
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "PickUpPrompt"
+		prompt.ActionText = "Pick Up"
+		prompt.ObjectText = string.format("%s Lv.%d", def.Name, entry.Level)
+		prompt.HoldDuration = 0.30
+		prompt.MaxActivationDistance = 11
+		prompt.RequiresLineOfSight = false
+		prompt.Parent = promptHost
+		prompt.Triggered:Connect(function(plr)
+			if plr.UserId == ownerUserId then
+				handleRemovePlotUnit(plr, entry.Id)
+			end
+		end)
+	end
 
 	hero.Parent = placedFolder
 end
@@ -452,6 +450,61 @@ local function handlePlaceOnPlate(player: Player, instanceId: any, plateIndex: a
 	ToastMessage:FireClient(player, "Deployed " .. (if def then def.Name else foundInst.UnitId))
 end
 
+-- Upgrade a Placed Troop directly from the Right-Side Troop Inspector!
+local function handleUpgradePlacedUnit(player: Player, placedId: any)
+	if type(placedId) ~= "string" then return end
+	local pid = playerPlots[player.UserId]
+	if not pid then return end
+	local profile = DataManager.Get(player)
+
+	local targetEntry: DataManager.PlacedUnitEntry? = nil
+	for _, entry in ipairs(profile.PlacedUnits) do
+		if entry.Id == placedId then
+			targetEntry = entry
+			break
+		end
+	end
+	if not targetEntry then return end
+
+	local curLvl = targetEntry.Level or 1
+	if curLvl >= Constants.MAX_TOWER_LEVEL then
+		PlotUpgradeFx:FireClient(player, pid, "__TroopMax", false, nil, "MAX LEVEL", player.UserId)
+		return
+	end
+
+	local stats = Units.GetStatsAtLevel(targetEntry.UnitId, curLvl)
+	local cost = stats.UpgradeCost
+	if profile.Coins < cost then
+		PlotUpgradeFx:FireClient(player, pid, "__CoinsFail", false, "Coins", nil, player.UserId)
+		return
+	end
+
+	profile.Coins -= cost
+	targetEntry.Level = curLvl + 1
+	profile.UnitLevels[targetEntry.UnitId] = math.max(profile.UnitLevels[targetEntry.UnitId] or 1, targetEntry.Level)
+
+	-- Update placed 3D model's Level attribute & PickUpPrompt text!
+	local pf = getPlotFolder(pid)
+	local placedFolder = if pf then pf:FindFirstChild("PlacedUnits") else nil
+	local mdl = if placedFolder then placedFolder:FindFirstChild(placedId) else nil
+	local def = Units.ById[targetEntry.UnitId] or Units.List[1]
+	if mdl and mdl:IsA("Model") then
+		mdl:SetAttribute("Level", targetEntry.Level)
+		local prompt = mdl:FindFirstChild("PickUpPrompt", true)
+		if prompt and prompt:IsA("ProximityPrompt") then
+			prompt.ObjectText = string.format("%s Lv.%d", def.Name, targetEntry.Level)
+		end
+	end
+
+	updatePlotWaveInfoBoard(pid, profile)
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+
+	local msg = string.format("%s Lv.%d -> Lv.%d", def.Name, curLvl, targetEntry.Level)
+	PlotUpgradeFx:FireClient(player, pid, "__TroopUpgrade", true, nil, msg, player.UserId)
+end
+
 -- True 1-to-1 placement: consumes the exact InstanceId from InventoryUnits & HotbarIds -> moves it to PlacedUnits!
 local function handlePlacePlotUnit(player: Player, instanceId: any, worldPos: any, yawDeg: any)
 	if type(instanceId) ~= "string" or typeof(worldPos) ~= "Vector3" then return end
@@ -512,6 +565,61 @@ local function handlePlacePlotUnit(player: Player, instanceId: any, worldPos: an
 
 	local def = Units.ById[foundInst.UnitId]
 	ToastMessage:FireClient(player, "Deployed " .. (if def then def.Name else foundInst.UnitId))
+end
+
+-- Upgrade a Placed Troop directly from the Right-Side Troop Inspector!
+local function handleUpgradePlacedUnit(player: Player, placedId: any)
+	if type(placedId) ~= "string" then return end
+	local pid = playerPlots[player.UserId]
+	if not pid then return end
+	local profile = DataManager.Get(player)
+
+	local targetEntry: DataManager.PlacedUnitEntry? = nil
+	for _, entry in ipairs(profile.PlacedUnits) do
+		if entry.Id == placedId then
+			targetEntry = entry
+			break
+		end
+	end
+	if not targetEntry then return end
+
+	local curLvl = targetEntry.Level or 1
+	if curLvl >= Constants.MAX_TOWER_LEVEL then
+		PlotUpgradeFx:FireClient(player, pid, "__TroopMax", false, nil, "MAX LEVEL", player.UserId)
+		return
+	end
+
+	local stats = Units.GetStatsAtLevel(targetEntry.UnitId, curLvl)
+	local cost = stats.UpgradeCost
+	if profile.Coins < cost then
+		PlotUpgradeFx:FireClient(player, pid, "__CoinsFail", false, "Coins", nil, player.UserId)
+		return
+	end
+
+	profile.Coins -= cost
+	targetEntry.Level = curLvl + 1
+	profile.UnitLevels[targetEntry.UnitId] = math.max(profile.UnitLevels[targetEntry.UnitId] or 1, targetEntry.Level)
+
+	-- Update placed 3D model's Level attribute & PickUpPrompt text!
+	local pf = getPlotFolder(pid)
+	local placedFolder = if pf then pf:FindFirstChild("PlacedUnits") else nil
+	local mdl = if placedFolder then placedFolder:FindFirstChild(placedId) else nil
+	local def = Units.ById[targetEntry.UnitId] or Units.List[1]
+	if mdl and mdl:IsA("Model") then
+		mdl:SetAttribute("Level", targetEntry.Level)
+		local prompt = mdl:FindFirstChild("PickUpPrompt", true)
+		if prompt and prompt:IsA("ProximityPrompt") then
+			prompt.ObjectText = string.format("%s Lv.%d", def.Name, targetEntry.Level)
+		end
+	end
+
+	updatePlotWaveInfoBoard(pid, profile)
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+
+	local msg = string.format("%s Lv.%d -> Lv.%d", def.Name, curLvl, targetEntry.Level)
+	PlotUpgradeFx:FireClient(player, pid, "__TroopUpgrade", true, nil, msg, player.UserId)
 end
 
 local function handleTeleportArea(player: Player, areaId: string)
@@ -956,6 +1064,8 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		handlePlacePlotUnit(player, arg1, arg2, arg3)
 	elseif action == "RemovePlotUnit" then
 		handleRemovePlotUnit(player, arg1)
+	elseif action == "UpgradePlacedUnit" then
+		handleUpgradePlacedUnit(player, arg1)
 	elseif action == "PickUpAllUnits" then
 		handlePickUpAllUnits(player)
 	elseif action == "MeleeAttack" then

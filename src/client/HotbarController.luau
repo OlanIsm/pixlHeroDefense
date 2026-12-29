@@ -18,20 +18,157 @@ local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local HotbarController = {}
 
 local localPlayer = Players.LocalPlayer
+local mouse = localPlayer:GetMouse()
 
 local currentProfile: any = nil
 local activeSlot: number? = nil -- nil = none, 1 = Weapon (Fist), 2..6 = Hotbar Unit Instance
 local lastPunchTime = 0
 
 local heldModel: Model? = nil
-local savedShoulderMotor: Motor6D? = nil
-local savedShoulderC0: CFrame? = nil
-local rangeDisc: Part? = nil
+local selectedPlacedId: string? = nil
 
 local onActiveSlotChanged: ((number?) -> ())? = nil
 local onPlaceOnPlateCallback: ((instanceId: string, plateIndex: number) -> ())? = nil
 local onMeleeAttackCallback: (() -> ())? = nil
+local onSelectPlacedTroopCallback: ((placedId: string?) -> ())? = nil
 
+-- ============================================================
+-- GORGEOUS DASHED-PERIMETER ATTACK RADIUS RING (1:1 Reference!)
+-- Translucent blue-grey filled circle + crisp bright white dashed border + inner foot ring!
+-- ============================================================
+type RadiusRingRig = {
+	Folder: Folder,
+	FillDisc: Part,
+	InnerRingParts: { Part },
+	DashParts: { Part },
+	Visible: boolean,
+	Radius: number,
+	Center: Vector3,
+}
+
+local DASH_COUNT = 20
+local INNER_SEG_COUNT = 16
+
+local function createRadiusRingRig(): RadiusRingRig
+	local folder = Instance.new("Folder")
+	folder.Name = "TroopRadiusRingFX"
+	folder.Parent = Workspace
+
+	local fill = Instance.new("Part")
+	fill.Name = "RadiusFill"
+	fill.Shape = Enum.PartType.Cylinder
+	fill.Anchored = true
+	fill.CanCollide = false
+	fill.CanQuery = false
+	fill.CanTouch = false
+	fill.CastShadow = false
+	fill.Material = Enum.Material.SmoothPlastic
+	fill.Color = Color3.fromRGB(168, 206, 232)
+	fill.Transparency = 0.62
+	fill.Size = Vector3.new(0.08, 20, 20)
+	fill.CFrame = CFrame.new(0, -500, 0) * CFrame.Angles(0, 0, math.rad(90))
+	fill.Parent = folder
+
+	local dashes: { Part } = {}
+	for i = 1, DASH_COUNT do
+		local d = Instance.new("Part")
+		d.Name = "Dash_" .. tostring(i)
+		d.Anchored = true
+		d.CanCollide = false
+		d.CanQuery = false
+		d.CanTouch = false
+		d.CastShadow = false
+		d.Material = Enum.Material.Neon
+		d.Color = Color3.fromRGB(255, 255, 255)
+		d.Transparency = 0.08
+		d.Size = Vector3.new(2.2, 0.14, 0.42)
+		d.CFrame = CFrame.new(0, -500, 0)
+		d.Parent = folder
+		table.insert(dashes, d)
+	end
+
+	local inner: { Part } = {}
+	for i = 1, INNER_SEG_COUNT do
+		local seg = Instance.new("Part")
+		seg.Name = "InnerSeg_" .. tostring(i)
+		seg.Anchored = true
+		seg.CanCollide = false
+		seg.CanQuery = false
+		seg.CanTouch = false
+		seg.CastShadow = false
+		seg.Material = Enum.Material.Neon
+		seg.Color = Color3.fromRGB(255, 255, 255)
+		seg.Transparency = 0.12
+		seg.Size = Vector3.new(1.0, 0.12, 0.22)
+		seg.CFrame = CFrame.new(0, -500, 0)
+		seg.Parent = folder
+		table.insert(inner, seg)
+	end
+
+	return {
+		Folder = folder,
+		FillDisc = fill,
+		InnerRingParts = inner,
+		DashParts = dashes,
+		Visible = false,
+		Radius = 0,
+		Center = Vector3.new(0, -500, 0),
+	}
+end
+
+local radiusRig: RadiusRingRig? = nil
+
+local function hideRadiusRing()
+	if not radiusRig or not radiusRig.Visible then return end
+	radiusRig.Visible = false
+	local off = CFrame.new(0, -500, 0)
+	radiusRig.FillDisc.CFrame = off * CFrame.Angles(0, 0, math.rad(90))
+	for _, d in ipairs(radiusRig.DashParts) do d.CFrame = off end
+	for _, s in ipairs(radiusRig.InnerRingParts) do s.CFrame = off end
+end
+
+local function updateRadiusRing(center: Vector3, radius: number, spinRad: number)
+	if not radiusRig then
+		radiusRig = createRadiusRingRig()
+	end
+	local rig = radiusRig :: RadiusRingRig
+	rig.Visible = true
+	rig.Radius = radius
+	rig.Center = center
+
+	local y = center.Y + 0.10
+	local diam = radius * 2
+	rig.FillDisc.Size = Vector3.new(0.08, diam, diam)
+	rig.FillDisc.CFrame = CFrame.new(center.X, y, center.Z) * CFrame.Angles(0, 0, math.rad(90))
+
+	-- Crisp bright white dashed segments tracing the exact outer perimeter!
+	local circumference = 2 * math.pi * radius
+	local dashLen = math.clamp((circumference / DASH_COUNT) * 0.56, 1.4, 5.2)
+	local dashThick = math.clamp(radius * 0.024, 0.34, 0.65)
+	for i, d in ipairs(rig.DashParts) do
+		local ang = spinRad + ((i - 1) / DASH_COUNT) * math.pi * 2
+		local px = center.X + math.cos(ang) * radius
+		local pz = center.Z + math.sin(ang) * radius
+		d.Size = Vector3.new(dashLen, 0.14, dashThick)
+		-- Tangent orientation along circle perimeter
+		d.CFrame = CFrame.new(px, y + 0.05, pz) * CFrame.Angles(0, -ang + math.pi * 0.5, 0)
+	end
+
+	-- Crisp subtle white inner circle right around the unit's feet (radius 2.4)
+	local innerR = 2.4
+	local innerSegLen = (2 * math.pi * innerR) / INNER_SEG_COUNT + 0.06
+	for i, s in ipairs(rig.InnerRingParts) do
+		local ang = ((i - 1) / INNER_SEG_COUNT) * math.pi * 2
+		local px = center.X + math.cos(ang) * innerR
+		local pz = center.Z + math.sin(ang) * innerR
+		s.Size = Vector3.new(innerSegLen, 0.12, 0.22)
+		s.CFrame = CFrame.new(px, y + 0.06, pz) * CFrame.Angles(0, -ang + math.pi * 0.5, 0)
+	end
+end
+
+-- ============================================================
+-- HELPERS
+-- ============================================================
 local function getMyPlot(): Folder?
 	local pid = localPlayer:GetAttribute("AssignedPlotId")
 	if type(pid) ~= "number" then return nil end
@@ -52,12 +189,26 @@ local function lookupInventoryInstance(instanceId: string): { InstanceId: string
 	return nil
 end
 
+local function lookupPlacedEntry(placedId: string): any?
+	if not currentProfile or type(currentProfile.PlacedUnits) ~= "table" then return nil end
+	for _, pe in ipairs(currentProfile.PlacedUnits) do
+		if pe.Id == placedId then
+			return pe
+		end
+	end
+	return nil
+end
+
 function HotbarController.GetSelectedInstance(): { InstanceId: string, UnitId: string, Level: number }?
 	if not activeSlot or activeSlot <= 1 or not currentProfile then return nil end
 	local hbIds = currentProfile.HotbarIds or {}
 	local iid = hbIds[activeSlot - 1]
 	if type(iid) ~= "string" then return nil end
 	return lookupInventoryInstance(iid)
+end
+
+function HotbarController.ClearSelectedPlacedTroop()
+	selectedPlacedId = nil
 end
 
 local function getOccupiedPlateSet(): { [number]: boolean }
@@ -72,28 +223,10 @@ local function getOccupiedPlateSet(): { [number]: boolean }
 	return set
 end
 
-local function restoreShoulderPose()
-	if savedShoulderMotor and savedShoulderMotor.Parent and savedShoulderC0 then
-		TweenService:Create(savedShoulderMotor, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			C0 = savedShoulderC0,
-		}):Play()
-	end
-	savedShoulderMotor = nil
-	savedShoulderC0 = nil
-end
-
 local function clearHeldVisual()
 	if heldModel then
 		heldModel:Destroy()
 		heldModel = nil
-	end
-	restoreShoulderPose()
-end
-
-local function clearRangeDisc()
-	if rangeDisc then
-		rangeDisc:Destroy()
-		rangeDisc = nil
 	end
 end
 
@@ -126,7 +259,7 @@ local function refreshPlatePrompts()
 	end
 end
 
--- Avatar physically holds the 3D miniature classic-stud hero in its outstretched Right Hand!
+-- Avatar holds the 3D miniature classic-stud hero cleanly out in front with right arm LOCKED forward!
 local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 	clearHeldVisual()
 	local char = localPlayer.Character
@@ -134,20 +267,11 @@ local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm") or char:FindFirstChild("HumanoidRootPart")
 	if not hand or not hand:IsA("BasePart") then return end
 
-	local shoulder = char:FindFirstChild("RightShoulder", true) or char:FindFirstChild("Right Shoulder", true)
-	if shoulder and shoulder:IsA("Motor6D") then
-		savedShoulderMotor = shoulder
-		savedShoulderC0 = shoulder.C0
-		TweenService:Create(shoulder, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			C0 = shoulder.C0 * CFrame.Angles(math.rad(68), 0, math.rad(10)),
-		}):Play()
-	end
-
 	local hero = HeroModels.BuildCharacter(unitId, Vector3.zero)
 	hero.Name = "AvatarHeldUnit"
 	hero:SetAttribute("InstanceId", instanceId)
 	pcall(function()
-		hero:ScaleTo(0.50)
+		hero:ScaleTo(0.46)
 	end)
 
 	local root = hero.PrimaryPart
@@ -155,18 +279,19 @@ local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 		hero:Destroy()
 		return
 	end
+	-- Hide the square root plate on held miniature heroes too!
+	root.Transparency = 1
 
-	local bbCF, bbSize = hero:GetBoundingBox()
-	local bottomY = bbCF.Position.Y - bbSize.Y * 0.5
-	local pivotToFeet = hero:GetPivot().Position.Y - bottomY
-
-	local gripCF = if hand.Name == "RightHand"
-		then hand.CFrame * CFrame.new(0, 0.25 + pivotToFeet, -0.35) * CFrame.Angles(0, math.rad(180), 0)
-		elseif hand.Name == "Right Arm"
-		then hand.CFrame * CFrame.new(0, -0.75 + pivotToFeet, -0.45) * CFrame.Angles(math.rad(-68), math.rad(180), 0)
-		else hand.CFrame * CFrame.new(1.3, 0.1 + pivotToFeet, -1.8) * CFrame.Angles(0, math.rad(180), 0)
-
-	hero:PivotTo(gripCF)
+	-- Position mini hero cleanly upright on top of the outstretched hand using exact Weld.C0!
+	-- When Stepped pitches arm +86° around X (hanging -Y -> forward -Z), Rx(-86°) keeps hero 100% upright facing forward!
+	local weldC0: CFrame
+	if hand.Name == "RightHand" then
+		weldC0 = CFrame.new(0, -0.55, -0.35) * CFrame.Angles(math.rad(-86), 0, 0)
+	elseif hand.Name == "Right Arm" then
+		weldC0 = CFrame.new(0, -1.25, -0.35) * CFrame.Angles(math.rad(-88), 0, 0)
+	else
+		weldC0 = CFrame.new(1.3, 0.2, -2.0)
+	end
 
 	for _, d in ipairs(hero:GetDescendants()) do
 		if d:IsA("BasePart") then
@@ -185,34 +310,15 @@ local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 		end
 	end
 
-	local handWeld = Instance.new("WeldConstraint")
+	local handWeld = Instance.new("Weld")
+	handWeld.Name = "HeroHandWeld"
 	handWeld.Part0 = hand
 	handWeld.Part1 = root
+	handWeld.C0 = weldC0
 	handWeld.Parent = root
 
 	hero.Parent = char
 	heldModel = hero
-end
-
-local function createRangeDisc(unitId: string, level: number)
-	clearRangeDisc()
-	local stats = Units.GetStatsAtLevel(unitId, level)
-	local rd = Instance.new("Part")
-	rd.Name = "PlateRangePreview"
-	rd.Shape = Enum.PartType.Cylinder
-	rd.Anchored = true
-	rd.CanCollide = false
-	rd.CanQuery = false
-	rd.CanTouch = false
-	rd.CastShadow = false
-	rd.Material = Enum.Material.SmoothPlastic
-	rd.Color = Color3.fromRGB(92, 246, 108)
-	rd.Transparency = 0.78
-	local diam = stats.Range * 2
-	rd.Size = Vector3.new(0.14, diam, diam)
-	rd.CFrame = CFrame.new(0, -500, 0) * CFrame.Angles(0, 0, math.rad(90))
-	rd.Parent = Workspace
-	rangeDisc = rd
 end
 
 local function playFistPunch()
@@ -228,21 +334,6 @@ local function playFistPunch()
 	local char = localPlayer.Character
 	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	if not char or not hrp or not hrp:IsA("BasePart") then return end
-
-	local shoulder = char:FindFirstChild("RightShoulder", true) or char:FindFirstChild("Right Shoulder", true)
-	if shoulder and shoulder:IsA("Motor6D") then
-		local origC0 = shoulder.C0
-		TweenService:Create(shoulder, TweenInfo.new(0.10, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			C0 = origC0 * CFrame.Angles(math.rad(95), 0, math.rad(-12)),
-		}):Play()
-		task.delay(0.12, function()
-			if shoulder.Parent then
-				TweenService:Create(shoulder, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-					C0 = origC0,
-				}):Play()
-			end
-		end)
-	end
 
 	local hitPos = hrp.Position + hrp.CFrame.LookVector * 3.8 + Vector3.new(0, 0.5, 0)
 	local burst = Instance.new("Part")
@@ -263,6 +354,33 @@ local function playFistPunch()
 	Debris:AddItem(burst, 0.22)
 end
 
+-- Raycast mouse against player's PlacedUnits to detect hover / click on deployed troops!
+local function findHoveredPlacedTroop(): (Model?, string?)
+	local plot = getMyPlot()
+	if not plot then return nil, nil end
+	local placedFolder = plot:FindFirstChild("PlacedUnits")
+	if not placedFolder or #placedFolder:GetChildren() == 0 then return nil, nil end
+	local cam = Workspace.CurrentCamera
+	if not cam then return nil, nil end
+
+	local unitRay = cam:ScreenPointToRay(mouse.X, mouse.Y)
+	local rcParams = RaycastParams.new()
+	rcParams.FilterType = Enum.RaycastFilterType.Include
+	rcParams.FilterDescendantsInstances = { placedFolder }
+
+	local hit = Workspace:Raycast(unitRay.Origin, unitRay.Direction * 240, rcParams)
+	if not hit or not hit.Instance then return nil, nil end
+
+	local cur: Instance? = hit.Instance
+	while cur and cur.Parent ~= placedFolder do
+		cur = cur.Parent
+	end
+	if cur and cur:IsA("Model") then
+		return cur, cur.Name
+	end
+	return nil, nil
+end
+
 function HotbarController.SelectSlot(slotIndex: number?)
 	if slotIndex ~= nil and slotIndex == activeSlot then
 		slotIndex = nil
@@ -278,13 +396,16 @@ function HotbarController.SelectSlot(slotIndex: number?)
 
 	activeSlot = slotIndex
 	clearHeldVisual()
-	clearRangeDisc()
 
 	if activeSlot and activeSlot > 1 then
+		-- Close troop inspector when switching to hold a hero
+		if selectedPlacedId then
+			selectedPlacedId = nil
+			if onSelectPlacedTroopCallback then onSelectPlacedTroopCallback(nil) end
+		end
 		local inst = HotbarController.GetSelectedInstance()
 		if inst then
 			attachHeldUnitToAvatar(inst.UnitId, inst.InstanceId)
-			createRangeDisc(inst.UnitId, inst.Level or 1)
 		end
 	end
 
@@ -302,8 +423,11 @@ function HotbarController.Render(profile: any)
 			HotbarController.SelectSlot(nil)
 		elseif not heldModel or heldModel:GetAttribute("InstanceId") ~= inst.InstanceId then
 			attachHeldUnitToAvatar(inst.UnitId, inst.InstanceId)
-			createRangeDisc(inst.UnitId, inst.Level or 1)
 		end
+	end
+	if selectedPlacedId and not lookupPlacedEntry(selectedPlacedId) then
+		selectedPlacedId = nil
+		if onSelectPlacedTroopCallback then onSelectPlacedTroopCallback(nil) end
 	end
 	refreshPlatePrompts()
 end
@@ -312,16 +436,65 @@ function HotbarController.Start(callbacks: {
 	OnActiveSlotChanged: ((number?) -> ())?,
 	OnPlaceOnPlate: ((instanceId: string, plateIndex: number) -> ())?,
 	OnMeleeAttack: (() -> ())?,
+	OnSelectPlacedTroop: ((placedId: string?) -> ())?,
 })
 	onActiveSlotChanged = callbacks.OnActiveSlotChanged
 	onPlaceOnPlateCallback = callbacks.OnPlaceOnPlate
 	onMeleeAttackCallback = callbacks.OnMeleeAttack
+	onSelectPlacedTroopCallback = callbacks.OnSelectPlacedTroop
 
 	localPlayer.CharacterAdded:Connect(function()
 		task.wait(0.25)
 		local inst = HotbarController.GetSelectedInstance()
 		if inst then
 			attachHeldUnitToAvatar(inst.UnitId, inst.InstanceId)
+		end
+	end)
+
+	-- LOCK RIGHT ARM STRAIGHT FORWARD every physics step while holding a Hero (works during Idle, Walk, AND Sprint on R15 & R6!)
+	RunService.Stepped:Connect(function()
+		local char = localPlayer.Character
+		if not char then return end
+
+		if heldModel and heldModel.Parent then
+			-- R15 Right Arm chain
+			local rUpper = char:FindFirstChild("RightUpperArm")
+			local rShoulder = if rUpper then rUpper:FindFirstChild("RightShoulder") else nil
+			if rShoulder and rShoulder:IsA("Motor6D") then
+				rShoulder.Transform = CFrame.Angles(math.rad(86), 0, math.rad(-4))
+				local rLower = char:FindFirstChild("RightLowerArm")
+				local rElbow = if rLower then rLower:FindFirstChild("RightElbow") else nil
+				if rElbow and rElbow:IsA("Motor6D") then
+					rElbow.Transform = CFrame.Angles(math.rad(8), 0, 0)
+				end
+				local rHand = char:FindFirstChild("RightHand")
+				local rWrist = if rHand then rHand:FindFirstChild("RightWrist") else nil
+				if rWrist and rWrist:IsA("Motor6D") then
+					rWrist.Transform = CFrame.identity
+				end
+			else
+				-- R6 Right Shoulder
+				local torso = char:FindFirstChild("Torso")
+				local r6Shoulder = if torso then torso:FindFirstChild("Right Shoulder") else nil
+				if r6Shoulder and r6Shoulder:IsA("Motor6D") then
+					r6Shoulder.Transform = CFrame.Angles(0, 0, math.rad(88))
+				end
+			end
+		elseif activeSlot == 1 and (os.clock() - lastPunchTime) < 0.22 then
+			-- Crisp forward punch animation on Fist click!
+			local a = (os.clock() - lastPunchTime) / 0.22
+			local pitch = math.sin(a * math.pi) * 98
+			local rUpper = char:FindFirstChild("RightUpperArm")
+			local rShoulder = if rUpper then rUpper:FindFirstChild("RightShoulder") else nil
+			if rShoulder and rShoulder:IsA("Motor6D") then
+				rShoulder.Transform = CFrame.Angles(math.rad(pitch), 0, 0)
+			else
+				local torso = char:FindFirstChild("Torso")
+				local r6Shoulder = if torso then torso:FindFirstChild("Right Shoulder") else nil
+				if r6Shoulder and r6Shoulder:IsA("Motor6D") then
+					r6Shoulder.Transform = CFrame.Angles(0, 0, math.rad(pitch))
+				end
+			end
 		end
 	end)
 
@@ -365,11 +538,29 @@ function HotbarController.Start(callbacks: {
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			if activeSlot == 1 then
 				playFistPunch()
+			elseif activeSlot == nil then
+				-- Click any deployed troop to open Right-Side Stats & Upgrade Inspector!
+				local _, hoveredId = findHoveredPlacedTroop()
+				if hoveredId then
+					SoundController.PlayClick()
+					selectedPlacedId = hoveredId
+					if onSelectPlacedTroopCallback then
+						onSelectPlacedTroopCallback(hoveredId)
+					end
+				elseif selectedPlacedId then
+					selectedPlacedId = nil
+					if onSelectPlacedTroopCallback then
+						onSelectPlacedTroopCallback(nil)
+					end
+				end
 			end
 		end
 	end)
 
-	-- Show crisp Range Ring centered on the nearest empty Bright-Green Plate as you walk near it!
+	-- RenderStepped: Drive the gorgeous Dashed-Perimeter Attack Radius Ring for:
+	-- 1) Nearest empty Green Plate while holding a Hero
+	-- 2) Hovered deployed Troop under mouse cursor
+	-- 3) Currently clicked/selected deployed Troop
 	local lastPromptScan = 0
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
@@ -378,41 +569,73 @@ function HotbarController.Start(callbacks: {
 			refreshPlatePrompts()
 		end
 
-		if not rangeDisc then return end
-		local plot = getMyPlot()
-		local char = localPlayer.Character
-		local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
-		if not plot or not hrp or not hrp:IsA("BasePart") then
-			rangeDisc.CFrame = CFrame.new(0, -500, 0) * CFrame.Angles(0, 0, math.rad(90))
+		local spinRad = now * 0.28
+
+		-- Priority 1: Holding a Hero near an empty Bright-Green Plate!
+		local heldInst = HotbarController.GetSelectedInstance()
+		if heldInst then
+			local plot = getMyPlot()
+			local char = localPlayer.Character
+			local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
+			local tdArena = if plot then plot:FindFirstChild("TDArena") else nil
+			local pads = if tdArena then tdArena:FindFirstChild("TowerPads") else nil
+			if plot and hrp and hrp:IsA("BasePart") and pads then
+				local occupied = getOccupiedPlateSet()
+				local bestPos: Vector3? = nil
+				local bestDist = 24.0
+				for _, pad in ipairs(pads:GetChildren()) do
+					local pIdx = pad:GetAttribute("PlateIndex")
+					if type(pIdx) == "number" and not occupied[pIdx] then
+						local core = pad:FindFirstChild("PadCore")
+						if core and core:IsA("BasePart") then
+							local d = (core.Position - hrp.Position).Magnitude
+							if d < bestDist then
+								bestDist = d
+								bestPos = Vector3.new(core.Position.X, core.Position.Y + core.Size.Y * 0.5, core.Position.Z)
+							end
+						end
+					end
+				end
+				if bestPos then
+					local stats = Units.GetStatsAtLevel(heldInst.UnitId, heldInst.Level or 1)
+					updateRadiusRing(bestPos, stats.Range, spinRad)
+					return
+				end
+			end
+			hideRadiusRing()
 			return
 		end
 
-		local tdArena = plot:FindFirstChild("TDArena")
-		local pads = if tdArena then tdArena:FindFirstChild("TowerPads") else nil
-		if not pads then return end
+		-- Priority 2: Hovering mouse over any deployed Troop on your plot!
+		local hoveredMdl, hoveredId = findHoveredPlacedTroop()
+		local targetMdl: Model? = hoveredMdl
+		local targetId: string? = hoveredId
 
-		local occupied = getOccupiedPlateSet()
-		local bestPos: Vector3? = nil
-		local bestDist = 22.0
-		for _, pad in ipairs(pads:GetChildren()) do
-			local pIdx = pad:GetAttribute("PlateIndex")
-			if type(pIdx) == "number" and not occupied[pIdx] then
-				local core = pad:FindFirstChild("PadCore")
-				if core and core:IsA("BasePart") then
-					local d = (core.Position - hrp.Position).Magnitude
-					if d < bestDist then
-						bestDist = d
-						bestPos = Vector3.new(core.Position.X, core.Position.Y + core.Size.Y * 0.5 + 0.08, core.Position.Z)
-					end
-				end
+		-- Priority 3: Currently clicked/selected deployed Troop!
+		if not targetMdl and selectedPlacedId then
+			local plot = getMyPlot()
+			local pf = if plot then plot:FindFirstChild("PlacedUnits") else nil
+			local found = if pf then pf:FindFirstChild(selectedPlacedId) else nil
+			if found and found:IsA("Model") then
+				targetMdl = found
+				targetId = selectedPlacedId
 			end
 		end
 
-		if bestPos then
-			rangeDisc.CFrame = CFrame.new(bestPos) * CFrame.Angles(0, 0, math.rad(90))
-		else
-			rangeDisc.CFrame = CFrame.new(0, -500, 0) * CFrame.Angles(0, 0, math.rad(90))
+		if targetMdl and targetId then
+			local entry = lookupPlacedEntry(targetId)
+			local uId = (if entry then entry.UnitId else targetMdl:GetAttribute("UnitId")) :: string?
+			local uLvl = (if entry then entry.Level else targetMdl:GetAttribute("Level")) :: number?
+			if type(uId) == "string" then
+				local stats = Units.GetStatsAtLevel(uId, uLvl or 1)
+				local bbCF, bbSize = targetMdl:GetBoundingBox()
+				local groundPos = Vector3.new(bbCF.Position.X, bbCF.Position.Y - bbSize.Y * 0.5, bbCF.Position.Z)
+				updateRadiusRing(groundPos, stats.Range, spinRad)
+				return
+			end
 		end
+
+		hideRadiusRing()
 	end)
 end
 

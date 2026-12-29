@@ -472,6 +472,7 @@ local CARD_GRADIENTS: { [string]: { Color3 } } = {
 function UIBuilder.Create(callbacks: {
 	OnAction: (action: string, arg: any?) -> (),
 	OnHotbarSlotClick: ((slotIndex: number) -> ())?,
+	OnCloseRightInspector: (() -> ())?,
 })
 	local player = Players.LocalPlayer
 	local playerGui = player:WaitForChild("PlayerGui")
@@ -1796,6 +1797,233 @@ function UIBuilder.Create(callbacks: {
 	end)
 
 	-- ============================================================
+	-- RIGHT-SIDE DEPLOYED TROOP INSPECTOR & UPGRADE POPUP (Click any placed troop!)
+	-- ============================================================
+	local troopRightPanel = Instance.new("Frame")
+	troopRightPanel.Name = "TroopRightInspector"
+	troopRightPanel.AnchorPoint = Vector2.new(1, 0.5)
+	troopRightPanel.Size = UDim2.fromOffset(264, 380)
+	troopRightPanel.Position = UDim2.new(1, -16, 0.5, 0)
+	troopRightPanel.BackgroundColor3 = Color3.fromRGB(22, 26, 38)
+	troopRightPanel.Visible = false
+	troopRightPanel.ZIndex = 8
+	troopRightPanel.Parent = gui
+	corner(troopRightPanel, 14)
+	borderStroke(troopRightPanel, Color3.fromRGB(10, 12, 18), 4.2)
+	addStudOverlay(troopRightPanel, 18, 0.88, 14, Color3.fromRGB(255, 255, 255))
+	local trScale = ensureModalScale(troopRightPanel)
+
+	local trHeader = Instance.new("Frame")
+	trHeader.Size = UDim2.new(1, 0, 0, 52)
+	trHeader.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	trHeader.ClipsDescendants = true
+	trHeader.ZIndex = 9
+	trHeader.Parent = troopRightPanel
+	corner(trHeader, 12)
+	local trHeaderGrad = Instance.new("UIGradient")
+	trHeaderGrad.Color = ColorSequence.new(Color3.fromRGB(76, 178, 255), Color3.fromRGB(36, 108, 224))
+	trHeaderGrad.Rotation = 90
+	trHeaderGrad.Parent = trHeader
+	addStudOverlay(trHeader, 16, 0.78, 12, Color3.fromRGB(0, 0, 0))
+
+	local trNameLbl = Instance.new("TextLabel")
+	trNameLbl.Size = UDim2.new(1, -56, 0, 26)
+	trNameLbl.Position = UDim2.new(0, 12, 0, 4)
+	trNameLbl.BackgroundTransparency = 1
+	trNameLbl.FontFace = Constants.GAME_FONT
+	trNameLbl.Text = "Squire"
+	trNameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	trNameLbl.TextXAlignment = Enum.TextXAlignment.Left
+	trNameLbl.TextScaled = true
+	trNameLbl.ZIndex = 10
+	trNameLbl.Parent = trHeader
+	textOutline(trNameLbl, 2.8)
+
+	local trRarityLbl = Instance.new("TextLabel")
+	trRarityLbl.Size = UDim2.new(1, -56, 0, 18)
+	trRarityLbl.Position = UDim2.new(0, 12, 0, 30)
+	trRarityLbl.BackgroundTransparency = 1
+	trRarityLbl.FontFace = Constants.GAME_FONT
+	trRarityLbl.Text = "Common"
+	trRarityLbl.TextColor3 = Color3.fromRGB(220, 226, 236)
+	trRarityLbl.TextXAlignment = Enum.TextXAlignment.Left
+	trRarityLbl.TextScaled = true
+	trRarityLbl.ZIndex = 10
+	trRarityLbl.Parent = trHeader
+	textOutline(trRarityLbl, 2.2)
+
+	local trCloseBtn = makeButton({
+		Name = "CloseRightTroop",
+		Text = "X",
+		Size = UDim2.fromOffset(34, 34),
+		Position = UDim2.new(1, -42, 0.5, -17),
+		Color = Color3.fromRGB(246, 78, 86),
+		Parent = trHeader,
+	})
+	trCloseBtn.ZIndex = 11
+
+	local trPortraitBox = Instance.new("Frame")
+	trPortraitBox.Size = UDim2.fromOffset(112, 112)
+	trPortraitBox.AnchorPoint = Vector2.new(0.5, 0)
+	trPortraitBox.Position = UDim2.new(0.5, 0, 0, 62)
+	trPortraitBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	trPortraitBox.ClipsDescendants = true
+	trPortraitBox.ZIndex = 9
+	trPortraitBox.Parent = troopRightPanel
+	corner(trPortraitBox, 10)
+	borderStroke(trPortraitBox, Color3.fromRGB(12, 14, 20), 3.4)
+	local trPortGrad = Instance.new("UIGradient")
+	trPortGrad.Rotation = 90
+	trPortGrad.Parent = trPortraitBox
+	addStudOverlay(trPortraitBox, 16, 0.80, 10, Color3.fromRGB(0, 0, 0))
+
+	local trPortraitImg = Instance.new("ImageLabel")
+	trPortraitImg.Size = UDim2.new(1, -10, 1, -10)
+	trPortraitImg.Position = UDim2.new(0, 5, 0, 5)
+	trPortraitImg.BackgroundTransparency = 1
+	trPortraitImg.ScaleType = Enum.ScaleType.Fit
+	trPortraitImg.ZIndex = 10
+	trPortraitImg.Parent = trPortraitBox
+
+	local trLvlBadge = Instance.new("TextLabel")
+	trLvlBadge.Size = UDim2.new(1, -24, 0, 26)
+	trLvlBadge.Position = UDim2.new(0, 12, 0, 178)
+	trLvlBadge.BackgroundTransparency = 1
+	trLvlBadge.FontFace = Constants.GAME_FONT
+	trLvlBadge.Text = "Level 1  →  Level 2"
+	trLvlBadge.TextColor3 = Color3.fromRGB(255, 234, 102)
+	trLvlBadge.TextScaled = true
+	trLvlBadge.ZIndex = 10
+	trLvlBadge.Parent = troopRightPanel
+	textOutline(trLvlBadge, 2.6)
+
+	local trStatsCard = Instance.new("Frame")
+	trStatsCard.Size = UDim2.new(1, -24, 0, 74)
+	trStatsCard.Position = UDim2.new(0, 12, 0, 208)
+	trStatsCard.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
+	trStatsCard.ZIndex = 9
+	trStatsCard.Parent = troopRightPanel
+	corner(trStatsCard, 10)
+	borderStroke(trStatsCard, Color3.fromRGB(48, 58, 82), 2.5)
+
+	local trStatsLbl = Instance.new("TextLabel")
+	trStatsLbl.Size = UDim2.new(1, -14, 1, -10)
+	trStatsLbl.Position = UDim2.new(0, 7, 0, 5)
+	trStatsLbl.BackgroundTransparency = 1
+	trStatsLbl.FontFace = Constants.GAME_FONT
+	trStatsLbl.Text = "DMG: 20 → 31\nRNG: 15 → 17  •  CD: 0.82s"
+	trStatsLbl.TextColor3 = Color3.fromRGB(242, 248, 255)
+	trStatsLbl.TextScaled = true
+	trStatsLbl.ZIndex = 10
+	trStatsLbl.Parent = trStatsCard
+	textOutline(trStatsLbl, 2.2)
+
+	local trUpgradeBtn = makeButton({
+		Name = "RightTroopUpgradeBtn",
+		Text = "UPGRADE (100)",
+		Size = UDim2.new(1, -24, 0, 44),
+		Position = UDim2.new(0, 12, 1, -92),
+		Color = Color3.fromRGB(88, 236, 98),
+		BottomColor = Color3.fromRGB(34, 168, 48),
+		OutlineColor = Color3.fromRGB(12, 26, 16),
+		Parent = troopRightPanel,
+	})
+	trUpgradeBtn.ZIndex = 10
+
+	local trPickUpBtn = makeButton({
+		Name = "RightTroopPickUpBtn",
+		Text = "PICK UP",
+		Size = UDim2.new(1, -24, 0, 34),
+		Position = UDim2.new(0, 12, 1, -42),
+		Color = Color3.fromRGB(72, 178, 255),
+		BottomColor = Color3.fromRGB(30, 106, 224),
+		OutlineColor = Color3.fromRGB(14, 24, 46),
+		Parent = troopRightPanel,
+	})
+	trPickUpBtn.ZIndex = 10
+
+	local inspectedWorldTroopId: string? = nil
+	local lastKnownProfile: any = nil
+
+	local function refreshRightTroopPanel()
+		if not inspectedWorldTroopId or not lastKnownProfile then
+			troopRightPanel.Visible = false
+			return
+		end
+		local foundEntry: any = nil
+		for _, pe in ipairs(lastKnownProfile.PlacedUnits or {}) do
+			if pe.Id == inspectedWorldTroopId then
+				foundEntry = pe
+				break
+			end
+		end
+		if not foundEntry or not Units.ById[foundEntry.UnitId] then
+			inspectedWorldTroopId = nil
+			troopRightPanel.Visible = false
+			return
+		end
+
+		local u = Units.ById[foundEntry.UnitId]
+		local pal = Units.RarityCardPalettes[u.Rarity] or Units.RarityCardPalettes.Common
+		local curLvl = foundEntry.Level or 1
+		local isMax = curLvl >= Constants.MAX_TOWER_LEVEL
+		local curSt = Units.GetStatsAtLevel(foundEntry.UnitId, curLvl)
+		local nextSt = Units.GetStatsAtLevel(foundEntry.UnitId, curLvl + 1)
+
+		trHeaderGrad.Color = ColorSequence.new(pal.Top, pal.Bottom)
+		trPortGrad.Color = ColorSequence.new(pal.Top, pal.Bottom)
+		trNameLbl.Text = u.Name
+		trRarityLbl.Text = u.Rarity
+		trRarityLbl.TextColor3 = Units.RarityColors[u.Rarity] or Color3.fromRGB(255, 255, 255)
+		trPortraitImg.Image = u.Icon
+
+		if isMax then
+			trLvlBadge.Text = string.format("Level %d (MAX)", curLvl)
+			trStatsLbl.Text = string.format("DMG: %s  •  RNG: %d\nSPD: %.2fs", Constants.FormatNumber(curSt.Damage), math.floor(curSt.Range), curSt.Cooldown)
+			trUpgradeBtn.Text = "MAX LEVEL"
+			addButtonGradient(trUpgradeBtn, Color3.fromRGB(168, 176, 192), Color3.fromRGB(108, 116, 132))
+		else
+			local cost = curSt.UpgradeCost
+			local canAfford = (lastKnownProfile.Coins or 0) >= cost
+			trLvlBadge.Text = string.format("Lv.%d  →  Lv.%d", curLvl, curLvl + 1)
+			trStatsLbl.Text = string.format("DMG: %s → %s\nRNG: %d → %d  •  %.2fs",
+				Constants.FormatNumber(curSt.Damage), Constants.FormatNumber(nextSt.Damage),
+				math.floor(curSt.Range), math.floor(nextSt.Range), nextSt.Cooldown)
+			trUpgradeBtn.Text = "UPGRADE  " .. Constants.FormatNumber(cost) .. " C"
+			if canAfford then
+				addButtonGradient(trUpgradeBtn, Color3.fromRGB(88, 236, 98), Color3.fromRGB(34, 168, 48))
+			else
+				addButtonGradient(trUpgradeBtn, Color3.fromRGB(158, 166, 182), Color3.fromRGB(102, 110, 126))
+			end
+		end
+	end
+
+	trCloseBtn.MouseButton1Click:Connect(function()
+		SoundController.PlayClose()
+		inspectedWorldTroopId = nil
+		troopRightPanel.Visible = false
+		if callbacks.OnCloseRightInspector then
+			callbacks.OnCloseRightInspector()
+		end
+	end)
+	trUpgradeBtn.MouseButton1Click:Connect(function()
+		if inspectedWorldTroopId then
+			callbacks.OnAction("UpgradePlacedUnit", inspectedWorldTroopId)
+		end
+	end)
+	trPickUpBtn.MouseButton1Click:Connect(function()
+		if inspectedWorldTroopId then
+			local id = inspectedWorldTroopId
+			inspectedWorldTroopId = nil
+			troopRightPanel.Visible = false
+			if callbacks.OnCloseRightInspector then
+				callbacks.OnCloseRightInspector()
+			end
+			callbacks.OnAction("RemovePlotUnit", id)
+		end
+	end)
+
+	-- ============================================================
 	-- CENTER-POP SPRING MODAL ANIMATOR (Every modal pops from dead center!)
 	-- ============================================================
 	local allModals = { indexModal, questsModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
@@ -2315,9 +2543,27 @@ function UIBuilder.Create(callbacks: {
 		-- Castle HP is rendered cleanly in-world above BaseCastle (no top HUD hologram!)
 	end
 
+	function api.SelectWorldTroop(placedId: string?)
+		inspectedWorldTroopId = placedId
+		if placedId then
+			refreshRightTroopPanel()
+			if not troopRightPanel.Visible then
+				trScale.Scale = 0.80
+				troopRightPanel.Visible = true
+				TweenService:Create(trScale, TweenInfo.new(0.20, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+			end
+		else
+			troopRightPanel.Visible = false
+		end
+	end
+
 	function api.RenderState(state: any)
 		local profile = state.Profile
 		if not profile then return end
+		lastKnownProfile = profile
+		if inspectedWorldTroopId then
+			refreshRightTroopPanel()
+		end
 
 		local char = player.Character
 		local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil

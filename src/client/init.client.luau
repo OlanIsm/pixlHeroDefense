@@ -36,6 +36,9 @@ ui = UIBuilder.Create({
 	OnHotbarSlotClick = function(slotIndex: number)
 		HotbarController.SelectSlot(slotIndex)
 	end,
+	OnCloseRightInspector = function()
+		HotbarController.ClearSelectedPlacedTroop()
+	end,
 })
 
 StateSync.OnClientEvent:Connect(function(state)
@@ -49,7 +52,7 @@ ToastMessage.OnClientEvent:Connect(function(text, color)
 end)
 
 PlotUpgradeFx.OnClientEvent:Connect(function(plotId: number, kind: string, success: boolean, missingCurrency: string?, shortMsg: string?, actorUserId: number?)
-	if type(kind) == "string" and kind ~= "__CoinsFail" then
+	if type(kind) == "string" and kind:sub(1, 2) ~= "__" then
 		PlotBoardController.PlayUpgradeFx(plotId, kind, success)
 	end
 	if actorUserId == Players.LocalPlayer.UserId then
@@ -96,6 +99,9 @@ HotbarController.Start({
 	end,
 	OnMeleeAttack = function()
 		RequestAction:FireServer("MeleeAttack")
+	end,
+	OnSelectPlacedTroop = function(placedId: string?)
+		ui.SelectWorldTroop(placedId)
 	end,
 })
 CoinCollectorController.Start({
