@@ -9,9 +9,11 @@ local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
+local Leaders = require(Shared:WaitForChild("Leaders"))
 local Units = require(Shared:WaitForChild("Units"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local RewardsAndOfflineUI = require(script.Parent:WaitForChild("RewardsAndOfflineUI"))
+local LeaderShopUI = require(script.Parent:WaitForChild("LeaderShopUI"))
 
 local UIBuilder = {}
 
@@ -475,7 +477,7 @@ local CARD_GRADIENTS: { [string]: { Color3 } } = {
 }
 
 function UIBuilder.Create(callbacks: {
-	OnAction: (action: string, arg: any?) -> (),
+	OnAction: (action: string, arg: any?, arg2: any?) -> (),
 	OnHotbarSlotClick: ((slotIndex: number) -> ())?,
 	OnCloseRightInspector: (() -> ())?,
 })
@@ -1482,6 +1484,18 @@ function UIBuilder.Create(callbacks: {
 	})
 	local offlineModal = offlinePopup.Modal
 
+	local leaderShopHub = LeaderShopUI.Build({
+		Parent = gui,
+		OnAction = callbacks.OnAction,
+		OnClose = function()
+			if closeAllModalsRef then closeAllModalsRef() end
+		end,
+		OnToast = function(text: string)
+			if showToastRef then showToastRef(text) end
+		end,
+	})
+	local leaderShopModal = leaderShopHub.Modal
+
 	-- ============================================================
 	-- MODAL 6: SETTINGS MODAL (Steel-Blue Stud Header matching Gear Button + Translucent Body!)
 	-- ============================================================
@@ -1966,7 +1980,7 @@ function UIBuilder.Create(callbacks: {
 	-- ============================================================
 	-- CENTER-POP SPRING MODAL ANIMATOR + CINEMA FOCUS (SOFT BLUR + HIDE SURROUNDING HUD!)
 	-- ============================================================
-	local allModals = { indexModal, rewardsModal, offlineModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
+	local allModals = { indexModal, rewardsModal, offlineModal, leaderShopModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
 	-- CRITICAL: Mark every opaque modal & scroll container Active=true so clicks inside NEVER pass through to modalBackdrop!
 	for _, m in ipairs(allModals) do
 		if m ~= rewardsModal then
@@ -2387,6 +2401,19 @@ function UIBuilder.Create(callbacks: {
 		openModalAnimated(backpackModal)
 	end
 
+	function api.OpenLeaderShop(mode: ("Shop" | "Podium")?)
+		leaderShopHub.SetMode(if mode == "Podium" then "Podium" else "Shop")
+		openModalAnimated(leaderShopModal)
+	end
+
+	function api.ShowLeaderRollReveal(cartId: string, results: any)
+		if currentModal ~= leaderShopModal then
+			leaderShopHub.SetMode("Shop")
+			openModalAnimated(leaderShopModal)
+		end
+		leaderShopHub.ShowRollReveal(cartId, results)
+	end
+
 	function api.ToggleBackpack()
 		if currentModal == backpackModal and backpackModal.Visible then
 			closeAllModals()
@@ -2701,6 +2728,8 @@ function UIBuilder.Create(callbacks: {
 
 		-- Update 4-Tab Rewards Center (Login Streak, Playtime 5m->2h, Daily & Weekly Quests!)
 		rewardsHub.UpdateState(profile, state.ServerUnixTime)
+		-- Update Leader Shop & My Leaders Podium Manager!
+		leaderShopHub.UpdateState(profile)
 
 		-- Trigger Offline Earnings Welcome-Back Popup ONCE after LoadingScreen clears (ONLY if Tutorial is done!)
 		local off = state.OfflineEarnings
@@ -2842,6 +2871,59 @@ function UIBuilder.Create(callbacks: {
 				end
 			end
 
+			-- Show Owned Leaders in "All" or "Leader" tab!
+			if activeBackpackFilter == "All" or activeBackpackFilter == "Leader" then
+				local ownedL = profile.OwnedLeaders or {}
+				local eqLId = profile.EquippedLeaderId or ""
+				for _, lDef in ipairs(Leaders.List) do
+					local entry = ownedL[lDef.Id]
+					if entry then
+						orderCounter += 1
+						local isEqL = (lDef.Id == eqLId)
+						local tile = Instance.new("TextButton")
+						tile.LayoutOrder = orderCounter
+						tile.BackgroundColor3 = Color3.fromRGB(24, 22, 32)
+						tile.BackgroundTransparency = 0.28
+						tile.Text = ""
+						tile.ClipsDescendants = true
+						tile.ZIndex = 8
+						tile.Parent = backpackScroll
+						corner(tile, 12)
+						borderStroke(tile, if isEqL then Color3.fromRGB(92, 255, 118) else Color3.fromRGB(255, 212, 72), if isEqL then 3.4 else 2.8)
+
+						local lImg = Instance.new("ImageLabel")
+						lImg.Size = UDim2.new(1, -10, 0, 52); lImg.Position = UDim2.new(0, 5, 0, 4)
+						lImg.BackgroundTransparency = 1; lImg.Image = lDef.Icon; lImg.ScaleType = Enum.ScaleType.Fit
+						lImg.ZIndex = 9; lImg.Parent = tile
+
+						local lv = Instance.new("TextLabel")
+						lv.Size = UDim2.new(1, -6, 0, 15); lv.Position = UDim2.new(0, 3, 1, -33)
+						lv.BackgroundTransparency = 1; lv.FontFace = Constants.GAME_FONT; lv.Text = "Lv." .. tostring(entry.Level or 1)
+						lv.TextColor3 = Color3.fromRGB(255, 212, 82); lv.TextScaled = true; lv.ZIndex = 9; lv.Parent = tile
+						textOutline(lv, 2.0)
+
+						local nm = Instance.new("TextLabel")
+						nm.Size = UDim2.new(1, -6, 0, 17); nm.Position = UDim2.new(0, 3, 1, -18)
+						nm.BackgroundTransparency = 1; nm.FontFace = Constants.GAME_FONT; nm.Text = lDef.Name
+						nm.TextColor3 = Color3.fromRGB(255, 255, 255); nm.TextScaled = true; nm.ZIndex = 9; nm.Parent = tile
+						textOutline(nm, 2.0)
+
+						local tag = Instance.new("TextLabel")
+						tag.Size = UDim2.fromOffset(48, 15); tag.Position = UDim2.new(1, -51, 0, 3)
+						tag.BackgroundColor3 = if isEqL then Color3.fromRGB(42, 186, 72) else Color3.fromRGB(162, 74, 236)
+						tag.FontFace = Constants.GAME_FONT; tag.Text = if isEqL then "PODIUM" else "LEADER"; tag.TextColor3 = Color3.fromRGB(255, 255, 255)
+						tag.TextScaled = true; tag.ZIndex = 10; tag.Parent = tile
+						corner(tag, 5)
+						textOutline(tag, 1.6)
+
+						tile.MouseButton1Click:Connect(function()
+							SoundController.PlayClick()
+							api.OpenLeaderShop("Podium")
+						end)
+					end
+				end
+			end
+
 			-- Show Units (non-deployed InventoryUnits) in "All" or "Unit" tab
 			if activeBackpackFilter == "All" or activeBackpackFilter == "Unit" then
 				for _, inst in ipairs(invUnits) do
@@ -2894,7 +2976,10 @@ function UIBuilder.Create(callbacks: {
 		end
 		rebuildBackpackGridRef = rebuildBackpackGrid
 
-		local bpKeyParts = { "F:" .. activeBackpackFilter }
+		local bpKeyParts = { "F:" .. activeBackpackFilter, "EQ:" .. tostring(profile.EquippedLeaderId or "") }
+		for lId, le in pairs(profile.OwnedLeaders or {}) do
+			table.insert(bpKeyParts, "L:" .. lId .. ":" .. tostring(le.Level or 1))
+		end
 		for _, inst in ipairs(invUnits) do
 			local inHb = table.find(hbIds, inst.InstanceId) ~= nil
 			table.insert(bpKeyParts, inst.InstanceId .. ":" .. inst.UnitId .. ":" .. tostring(inst.Level) .. ":" .. (if inHb then "1" else "0"))

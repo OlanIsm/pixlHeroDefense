@@ -9,6 +9,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Biomes = require(Shared:WaitForChild("Biomes"))
 local Constants = require(Shared:WaitForChild("Constants"))
 local HeroModels = require(Shared:WaitForChild("HeroModels"))
+local Leaders = require(Shared:WaitForChild("Leaders"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Units = require(Shared:WaitForChild("Units"))
 
@@ -18,6 +19,7 @@ local ProjectileFx = Remotes.Get("ProjectileFx")
 local DamagePopup = Remotes.Get("DamagePopup")
 local BattleStateUpdate = Remotes.Get("BattleStateUpdate")
 local BossHeartDropFx = Remotes.Get("BossHeartDropFx")
+local GemDropFx = Remotes.Get("GemDropFx")
 local ToastMessage = Remotes.Get("ToastMessage")
 
 local World = Workspace:WaitForChild("World")
@@ -151,8 +153,7 @@ local function buildBiomeProps(parent: Instance, groundCF: CFrame, biome: Biomes
 		Vector3.new(71, 0, -104),
 		Vector3.new(-71, 0, -48),
 		Vector3.new(-71, 0, -76),
-		Vector3.new(26, 0, -116),
-		Vector3.new(-6, 0, -116),
+		Vector3.new(28, 0, -116),
 		Vector3.new(-30, 0, -116),
 	}
 
@@ -707,7 +708,8 @@ local function pushBattleHud(st: PlotBattleState, force: boolean?)
 	local coinMult = 1.0
 	if st.Owner and st.Owner.Parent then
 		local prof = DataManager.Get(st.Owner)
-		coinMult = Constants.GetCoinMultiplier(prof.CoinLevel or 1)
+		local lBuffs = Leaders.GetActiveProfileBuffs(prof)
+		coinMult = Constants.GetCoinMultiplier(prof.CoinLevel or 1) * lBuffs.CoinMult
 	end
 	updateWaveInfoBoardAmount(st.PlotId, st.BiomeLevel, st.Wave, coinMult)
 
@@ -853,7 +855,8 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 		local owner = st.Owner
 		if owner and owner.Parent then
 			local profile = DataManager.Get(owner)
-			local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1)
+			local lBuffs = Leaders.GetActiveProfileBuffs(profile)
+			local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1) * lBuffs.CoinMult
 			local totalGold = math.max(1, math.floor(e.Gold * coinMult))
 			if onAddPendingCoins then
 				onAddPendingCoins(st.PlotId, totalGold, deathPos, e.IsBoss)
@@ -862,18 +865,24 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 				onQuestStat(owner, "Kills", 1)
 			end
 			if e.IsBoss then
-				local heartsDrop = math.random(e.HeartsMin, e.HeartsMax)
+				local baseHearts = math.random(e.HeartsMin, e.HeartsMax)
+				local heartsDrop = math.max(1, math.floor(baseHearts * lBuffs.DropMult + 0.5))
+				local gMin, gMax = Leaders.GetBossGemRange(st.BiomeLevel)
+				local gemsDrop = math.max(1, math.floor(math.random(gMin, gMax) * lBuffs.DropMult + 0.5))
+
 				profile.BossHearts = (profile.BossHearts or 0) + heartsDrop
+				profile.Gems = (profile.Gems or 0) + gemsDrop
 				profile.Wins = (profile.Wins or 0) + 1
 				if onQuestStat then
 					onQuestStat(owner, "Bosses", 1)
 				end
-				-- Fire BossHeartDropFx BEFORE SyncPlayer so client reserves HUD delta & flies hearts straight from the dead Boss!
+				-- Fire drop VFX BEFORE SyncPlayer so client reserves HUD deltas & flies Hearts + Gems straight from dead Boss!
 				BossHeartDropFx:FireClient(owner, heartsDrop, deathPos)
+				GemDropFx:FireClient(owner, gemsDrop, deathPos)
 				DataManager.UpdateLeaderstats(owner)
 				if onSavePlayer then onSavePlayer(owner) end
 				if onSyncPlayer then onSyncPlayer(owner) end
-				ToastMessage:FireClient(owner, string.format("BOSS SLAIN! +%d Boss Hearts", heartsDrop))
+				ToastMessage:FireClient(owner, string.format("BOSS SLAIN! +%d Hearts • +%s Gems", heartsDrop, Constants.FormatNumber(gemsDrop)))
 			end
 		end
 		if e.Model.Parent then e.Model:Destroy() end
@@ -997,9 +1006,10 @@ function PlotBattleManager.HandlePlayerMelee(player: Player, plotId: number)
 	if not hrp or not hrp:IsA("BasePart") then return end
 
 	local profile = DataManager.Get(player)
+	local lBuffs = Leaders.GetActiveProfileBuffs(profile)
 	local wDef = Constants.WEAPONS[profile.WeaponId or Constants.STARTER_WEAPON] or Constants.WEAPONS.Fist
-	-- Modest weapon damage (scales gently with DamageLevel, intentionally smaller than Troop DPS!)
-	local dmg = math.max(5, math.floor(wDef.Damage * (1 + ((profile.DamageLevel or 1) - 1) * 0.12)))
+	-- Modest weapon damage (scales gently with DamageLevel + Leader Damage Buff!)
+	local dmg = math.max(5, math.floor(wDef.Damage * (1 + ((profile.DamageLevel or 1) - 1) * 0.12) * lBuffs.DamageMult))
 
 	local bestIdx: number? = nil
 	local bestDist = 16.0
@@ -1075,8 +1085,10 @@ function PlotBattleManager.Start(callbacks: {
 					continue
 				end
 
+				local lBuffs = Leaders.GetActiveProfileBuffs(profile)
 				local speedMult = Constants.GetGameSpeedMultiplier(profile.GameSpeedLevel or 1, profile.Has2xSpeedPass)
-				local dmgMult = 1 + ((profile.DamageLevel or 1) - 1) * 0.25
+				local atkSpeedMult = speedMult * lBuffs.AttackSpeedMult
+				local dmgMult = (1 + ((profile.DamageLevel or 1) - 1) * 0.25) * lBuffs.DamageMult
 
 				-- 1. Spawn queued enemies
 				if #st.SpawnQueue > 0 and now >= st.NextSpawnAt then
@@ -1170,7 +1182,7 @@ function PlotBattleManager.Start(callbacks: {
 
 							local nextShot = st.TroopCooldowns[entry.Id] or 0
 							if now >= nextShot then
-								st.TroopCooldowns[entry.Id] = now + (stats.Cooldown / speedMult)
+								st.TroopCooldowns[entry.Id] = now + (stats.Cooldown / atkSpeedMult)
 								local dealtDmg = math.max(1, math.floor(stats.Damage * dmgMult))
 								local targetPos = target.Root.Position
 

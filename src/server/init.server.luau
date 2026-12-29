@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Biomes = require(Shared:WaitForChild("Biomes"))
 local Constants = require(Shared:WaitForChild("Constants"))
+local Leaders = require(Shared:WaitForChild("Leaders"))
 local RewardsConfig = require(Shared:WaitForChild("RewardsConfig"))
 local Units = require(Shared:WaitForChild("Units"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -22,6 +23,8 @@ local PlotRollFx = Remotes.Get("PlotRollFx")
 local PlotSlotClaimed = Remotes.Get("PlotSlotClaimed")
 local PlotCoinUpdate = Remotes.Get("PlotCoinUpdate")
 local PlotUpgradeFx = Remotes.Get("PlotUpgradeFx")
+local OpenLeaderShop = Remotes.Get("OpenLeaderShop")
+local LeaderRollResult = Remotes.Get("LeaderRollResult")
 local ToastMessage = Remotes.Get("ToastMessage")
 
 local World = Workspace:WaitForChild("World")
@@ -88,21 +91,23 @@ local function grantRewardGrant(player: Player, reward: RewardsConfig.RewardGran
 	return reward.Label
 end
 
--- Realistic Offline Coin Rate computed from the player's actual deployed Troops, Biome & Upgrades!
+-- Realistic Offline Coin Rate computed from the player's actual deployed Troops, Leader Buffs, Biome & Upgrades!
 local function computeOfflineCoins(profile: DataManager.PlayerProfile, elapsedSec: number): number
 	local placed = profile.PlacedUnits or {}
 	if #placed == 0 then return 0 end
 
 	local bossLvl = profile.BossLevel or 1
 	local biome = Biomes.Get(bossLvl)
-	local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1)
-	local dmgMult = 1 + ((profile.DamageLevel or 1) - 1) * 0.25
+	local lBuffs = Leaders.GetActiveProfileBuffs(profile)
+	local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1) * lBuffs.CoinMult
+	local dmgMult = (1 + ((profile.DamageLevel or 1) - 1) * 0.25) * lBuffs.DamageMult
 	local speedMult = Constants.GetGameSpeedMultiplier(profile.GameSpeedLevel or 1, profile.Has2xSpeedPass)
+	local atkSpeedMult = speedMult * lBuffs.AttackSpeedMult
 
 	local totalDps = 0
 	for _, entry in ipairs(placed) do
 		local st = Units.GetStatsAtLevel(entry.UnitId, entry.Level or 1)
-		totalDps += (st.Damage * dmgMult) / math.max(0.15, st.Cooldown / speedMult)
+		totalDps += (st.Damage * dmgMult) / math.max(0.12, st.Cooldown / atkSpeedMult)
 	end
 
 	-- Average wave coin payout (9 normal waves + 1 Boss wave / 10)
@@ -236,12 +241,24 @@ local function releasePlot(player: Player)
 		pf:SetAttribute("OwnerUserId", 0)
 		local placed = pf:FindFirstChild("PlacedUnits")
 		if placed then placed:ClearAllChildren() end
+		local pod = pf:FindFirstChild("LeaderPodium")
+		if pod then
+			local df = pod:FindFirstChild("LeaderDisplay")
+			if df then df:ClearAllChildren() end
+			local sg = pod:FindFirstChild("LeaderPodiumGui", true)
+			if sg then
+				local nl = sg:FindFirstChild("LeaderNameLbl")
+				local bl = sg:FindFirstChild("LeaderBuffLbl")
+				if nl and nl:IsA("TextLabel") then nl.Text = "LEADER PODIUM"; nl.TextColor3 = Color3.fromRGB(255, 224, 72) end
+				if bl and bl:IsA("TextLabel") then bl.Text = "EMPTY — Press [E] to Equip a Leader!" end
+			end
+		end
 	end
 	updatePlotSign(id, "PLOT " .. id)
 end
 
 -- ============================================================
--- LIVE PLOT WAVE REWARD INFO BOARD (100% real calculation from Biomes + CoinLevel!)
+-- LIVE PLOT WAVE REWARD INFO BOARD (100% real calculation from Biomes + CoinLevel + Active Leader!)
 -- ============================================================
 local function updatePlotWaveInfoBoard(plotId: number, profile: DataManager.PlayerProfile)
 	local pf = getPlotFolder(plotId)
@@ -251,12 +268,88 @@ local function updatePlotWaveInfoBoard(plotId: number, profile: DataManager.Play
 	if not sg then return end
 
 	local curWave = PlotBattleManager.GetCurrentWave(plotId)
-	local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1)
+	local lBuffs = Leaders.GetActiveProfileBuffs(profile)
+	local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1) * lBuffs.CoinMult
 	local waveCoins = Biomes.GetWaveCoinTotal(profile.BossLevel or 1, curWave, coinMult)
 	local amtLbl = sg:FindFirstChild("WaveCoinsAmount", true)
 	if amtLbl and amtLbl:IsA("TextLabel") then
 		amtLbl.Text = Constants.FormatNumber(waveCoins) .. " COINS"
 	end
+end
+
+-- ============================================================
+-- GIANT 2.25x LEADER SHOWCASE ON REAR PLOT LEADER PODIUM!
+-- ============================================================
+local function updatePlotLeaderPodium(plotId: number, profile: DataManager.PlayerProfile)
+	local pf = getPlotFolder(plotId)
+	local pod = if pf then pf:FindFirstChild("LeaderPodium") else nil
+	if not pod then return end
+
+	local df = pod:FindFirstChild("LeaderDisplay")
+	if not df then
+		local f = Instance.new("Folder")
+		f.Name = "LeaderDisplay"
+		f.Parent = pod
+		df = f
+	end
+	df:ClearAllChildren()
+
+	local sg = pod:FindFirstChild("LeaderPodiumGui", true)
+	local nameLbl = if sg then sg:FindFirstChild("LeaderNameLbl") else nil
+	local buffLbl = if sg then sg:FindFirstChild("LeaderBuffLbl") else nil
+
+	local eqId = profile.EquippedLeaderId
+	local owned = if eqId and profile.OwnedLeaders then profile.OwnedLeaders[eqId] else nil
+	local def = if eqId then Leaders.ById[eqId] else nil
+
+	if not def or not owned then
+		if nameLbl and nameLbl:IsA("TextLabel") then
+			nameLbl.Text = "LEADER PODIUM"
+			nameLbl.TextColor3 = Color3.fromRGB(255, 224, 72)
+		end
+		if buffLbl and buffLbl:IsA("TextLabel") then
+			buffLbl.Text = "EMPTY — Press [E] to Equip a Leader!"
+		end
+		return
+	end
+
+	local lvl = owned.Level or 1
+	if nameLbl and nameLbl:IsA("TextLabel") then
+		nameLbl.Text = string.format("%s  (Lv.%d)", def.Name, lvl)
+		nameLbl.TextColor3 = Units.RarityColors[def.Rarity] or Color3.fromRGB(255, 224, 72)
+	end
+	if buffLbl and buffLbl:IsA("TextLabel") then
+		buffLbl.Text = Leaders.FormatBuffSummary(def.Id, lvl)
+	end
+
+	local anchor = pod:FindFirstChild("LeaderAnchor")
+	local road = pf:FindFirstChild("PlazaRoadNS", true)
+	if not anchor or not anchor:IsA("BasePart") or not road or not road:IsA("BasePart") then return end
+
+	local giant = HeroModels.BuildCharacter(def.ModelUnitId, Vector3.zero)
+	giant.Name = "ActiveLeader_" .. def.Id
+	pcall(function()
+		giant:ScaleTo(giant:GetScale() * Leaders.PODIUM_SCALE_MULT)
+	end)
+	for _, d in ipairs(giant:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+			d.CanCollide = false
+			d.CanQuery = false
+		end
+	end
+	if giant.PrimaryPart then
+		giant.PrimaryPart.Transparency = 1
+	end
+
+	local bbCF, bbSz = giant:GetBoundingBox()
+	local feetOff = giant:GetPivot().Position.Y - (bbCF.Position.Y - bbSz.Y * 0.5)
+	local topY = anchor.Position.Y + anchor.Size.Y * 0.5
+	local groundCF = CFrame.new(road.Position.X, 40.0, road.Position.Z) * (road.CFrame - road.Position)
+	-- Face +Z cleanly looking out over the player's entire Battle Arena & Plaza!
+	local faceArena = groundCF * CFrame.Angles(0, math.rad(180), 0)
+	giant:PivotTo(CFrame.new(anchor.Position.X, topY + feetOff, anchor.Position.Z) * (faceArena - faceArena.Position))
+	giant.Parent = df
 end
 
 local function getPlotRoadAnchorCF(plotId: number): CFrame?
@@ -1189,6 +1282,165 @@ local function handleClaimOfflineEarnings(player: Player, mode: any)
 	ToastMessage:FireClient(player, string.format("Claimed +$%s Offline Coins!", Constants.FormatNumber(offer.Coins)))
 end
 
+-- ============================================================
+-- LEADER MERCHANT CART GACHA, PODIUM EQUIP & LEADER LEVEL UPGRADE (UPGRADE ONLY, NO TRAITS!)
+-- ============================================================
+local function handleBuyLeaderCart(player: Player, cartId: any, countArg: any)
+	if type(cartId) ~= "string" then return end
+	local cart = Leaders.CartById[cartId]
+	if not cart then return end
+
+	local count = if type(countArg) == "number" then math.clamp(math.floor(countArg), 1, 10) else 1
+	if count ~= 1 and count ~= 5 and count ~= 10 then
+		count = 1
+	end
+
+	local profile = DataManager.Get(player)
+	local totalCost = cart.GemCost * count
+	local pid = playerPlots[player.UserId] or 1
+	if profile.Gems < totalCost then
+		PlotUpgradeFx:FireClient(player, pid, "__GemsFail", false, "Gems", nil, player.UserId)
+		return
+	end
+
+	profile.Gems -= totalCost
+	local rolledResults: { { LeaderId: string, IsNew: boolean, Level: number } } = {}
+	local bestNewId: string? = nil
+
+	for _ = 1, count do
+		local def = Leaders.RollFromCart(cart.Id)
+		if def then
+			local existing = profile.OwnedLeaders[def.Id]
+			local isNew = (existing == nil)
+			if existing then
+				existing.Count += 1
+			else
+				profile.OwnedLeaders[def.Id] = { Level = 1, Count = 1 }
+			end
+			if isNew and not bestNewId then
+				bestNewId = def.Id
+			end
+			table.insert(rolledResults, {
+				LeaderId = def.Id,
+				IsNew = isNew,
+				Level = profile.OwnedLeaders[def.Id].Level,
+			})
+		end
+	end
+
+	-- Auto-place on empty Leader Podium for instant giant-statue wow moment!
+	if (not profile.EquippedLeaderId or profile.EquippedLeaderId == "") and #rolledResults > 0 then
+		profile.EquippedLeaderId = rolledResults[#rolledResults].LeaderId
+		local myPid = playerPlots[player.UserId]
+		if myPid then
+			updatePlotLeaderPodium(myPid, profile)
+			updatePlotWaveInfoBoard(myPid, profile)
+		end
+	end
+
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	LeaderRollResult:FireClient(player, cart.Id, rolledResults)
+end
+
+local function handleEquipLeader(player: Player, leaderId: any)
+	if type(leaderId) ~= "string" then return end
+	local profile = DataManager.Get(player)
+	if leaderId == "" then
+		profile.EquippedLeaderId = nil
+	else
+		if not Leaders.ById[leaderId] or not profile.OwnedLeaders[leaderId] then
+			return
+		end
+		profile.EquippedLeaderId = leaderId
+	end
+
+	local pid = playerPlots[player.UserId]
+	if pid then
+		updatePlotLeaderPodium(pid, profile)
+		updatePlotWaveInfoBoard(pid, profile)
+	end
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+
+	if leaderId ~= "" then
+		local def = Leaders.ById[leaderId]
+		if def then
+			ToastMessage:FireClient(player, "Leader on Podium: " .. def.Name .. "!")
+		end
+	else
+		ToastMessage:FireClient(player, "Leader removed from Podium")
+	end
+end
+
+local function handleUpgradeLeader(player: Player, leaderId: any)
+	if type(leaderId) ~= "string" then return end
+	local def = Leaders.ById[leaderId]
+	if not def then return end
+	local profile = DataManager.Get(player)
+	local owned = profile.OwnedLeaders[leaderId]
+	if not owned then return end
+
+	local pid = playerPlots[player.UserId] or 1
+	local curLvl = owned.Level or 1
+	if curLvl >= Leaders.MAX_LEVEL then
+		PlotUpgradeFx:FireClient(player, pid, "__LeaderMax", false, nil, "LEADER MAX LEVEL", player.UserId)
+		return
+	end
+
+	local cost = Leaders.GetUpgradeGemCost(leaderId, curLvl)
+	if profile.Gems < cost then
+		PlotUpgradeFx:FireClient(player, pid, "__GemsFail", false, "Gems", nil, player.UserId)
+		return
+	end
+
+	profile.Gems -= cost
+	owned.Level = curLvl + 1
+	recordQuestStat(player, "Upgrades", 1)
+
+	if profile.EquippedLeaderId == leaderId and playerPlots[player.UserId] then
+		updatePlotLeaderPodium(playerPlots[player.UserId], profile)
+		updatePlotWaveInfoBoard(playerPlots[player.UserId], profile)
+	end
+
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+
+	local msg = string.format("%s Lv.%d -> Lv.%d!", def.Name, curLvl, owned.Level)
+	PlotUpgradeFx:FireClient(player, pid, "__LeaderUpgrade", true, nil, msg, player.UserId)
+end
+
+local function bindLeaderMerchantAndPodiums()
+	-- 1. Main Lobby Leader Merchant Stall
+	local lsPrompt = LobbyIsland:FindFirstChild("LeaderShopPrompt", true)
+	if lsPrompt and lsPrompt:IsA("ProximityPrompt") then
+		lsPrompt.Triggered:Connect(function(plr)
+			OpenLeaderShop:FireClient(plr, "Shop")
+		end)
+	end
+	-- 2. All 6 Plots' Rear Leader Podium Prompts
+	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
+	if plots then
+		for id = 1, 6 do
+			local pf = plots:FindFirstChild("Plot_" .. tostring(id))
+			local pod = if pf then pf:FindFirstChild("LeaderPodium") else nil
+			local prompt = if pod then pod:FindFirstChild("LeaderPodiumPrompt", true) else nil
+			if prompt and prompt:IsA("ProximityPrompt") then
+				prompt.Triggered:Connect(function(plr)
+					if playerPlots[plr.UserId] == id then
+						OpenLeaderShop:FireClient(plr, "Podium")
+					else
+						ToastMessage:FireClient(plr, "Visit YOUR own plot's Leader Podium!")
+					end
+				end)
+			end
+		end
+	end
+end
+bindLeaderMerchantAndPodiums()
+
 -- Developer Product receipt handler for 2x Offline Earnings!
 MarketplaceService.ProcessReceipt = function(receiptInfo)
 	local plr = Players:GetPlayerByUserId(receiptInfo.PlayerId)
@@ -1279,6 +1531,12 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		handleClaimQuestReward(player, "Weekly", arg1)
 	elseif action == "ClaimOfflineEarnings" then
 		handleClaimOfflineEarnings(player, arg1)
+	elseif action == "BuyLeaderCart" then
+		handleBuyLeaderCart(player, arg1, arg2)
+	elseif action == "EquipLeader" then
+		handleEquipLeader(player, arg1)
+	elseif action == "UpgradeLeader" then
+		handleUpgradeLeader(player, arg1)
 	elseif action == "MeleeAttack" then
 		local pid = playerPlots[player.UserId]
 		if pid then
@@ -1313,6 +1571,7 @@ local function onPlayerAdded(player: Player)
 	if pid then
 		PlotBattleManager.BindPlot(pid, player)
 		rebuildPlayerPlacedUnits(player, pid)
+		updatePlotLeaderPodium(pid, profile)
 	end
 
 	local function moveCharacterToPlot(char: Model)

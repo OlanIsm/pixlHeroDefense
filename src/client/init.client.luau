@@ -26,14 +26,16 @@ local ProjectileFx = Remotes.Get("ProjectileFx")
 local DamagePopup = Remotes.Get("DamagePopup")
 local PlotUpgradeFx = Remotes.Get("PlotUpgradeFx")
 local BattleStateUpdate = Remotes.Get("BattleStateUpdate")
+local OpenLeaderShop = Remotes.Get("OpenLeaderShop")
+local LeaderRollResult = Remotes.Get("LeaderRollResult")
 
 local ui: any = nil
 ui = UIBuilder.Create({
-	OnAction = function(action: string, arg: any?)
+	OnAction = function(action: string, arg: any?, arg2: any?)
 		if action == "EquipBest" and ui then
 			ui.PulsePartyBar()
 		end
-		RequestAction:FireServer(action, arg)
+		RequestAction:FireServer(action, arg, arg2)
 	end,
 	OnHotbarSlotClick = function(slotIndex: number)
 		HotbarController.SelectSlot(slotIndex)
@@ -87,6 +89,14 @@ end)
 
 BattleStateUpdate.OnClientEvent:Connect(function(battleState)
 	ui.RenderBattleState(battleState)
+end)
+
+OpenLeaderShop.OnClientEvent:Connect(function(mode)
+	ui.OpenLeaderShop(mode)
+end)
+
+LeaderRollResult.OnClientEvent:Connect(function(cartId, results)
+	ui.ShowLeaderRollReveal(cartId, results)
 end)
 
 SprintController.Start(nil)

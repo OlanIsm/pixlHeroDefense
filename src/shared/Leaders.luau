@@ -1,0 +1,329 @@
+--!strict
+
+-- 5 Tiered Leader Carts x 5 Leaders Each (25 Total Huge Podium Leaders!)
+-- Leaders stand ~2.25x scale on the player's Rear Plot Leader Podium and provide permanent plot-wide buffs:
+--   Damage, Attack Speed, Coins (Money), Drop Rewards (Boss Hearts & Boss Gems), or ALL FOUR (Best 4% Chase Leader!).
+-- Leaders are UPGRADE-ONLY (Lv.1..10) and CANNOT receive Alchemy Traits.
+
+local Units = require(script.Parent:WaitForChild("Units"))
+
+export type LeaderBuffs = {
+	DamageMult: number,      -- 1.0 = no bonus; 2.0 = 2x Damage!
+	AttackSpeedMult: number, -- 1.0 = no bonus; 2.0 = 2x Attack Speed!
+	CoinMult: number,        -- 1.0 = no bonus; 2.0 = 2x Coins!
+	DropMult: number,        -- 1.0 = no bonus; 1.5 = +50% Boss Hearts & Gems drop!
+}
+
+export type LeaderDef = {
+	Id: string,
+	Name: string,
+	CartId: string,
+	Rarity: Units.Rarity,
+	Chance: number,          -- Percentage (40, 28, 18, 10, 4)
+	IsBest: boolean,         -- True for the #5 4% Chase Leader of the Cart!
+	ModelUnitId: string,     -- Existing high-detail 3D HeroTemplate & Portrait used at ~2.25x Leader scale!
+	Icon: string,
+	BaseDamageMult: number,
+	BaseSpeedMult: number,
+	BaseCoinMult: number,
+	BaseDropMult: number,
+	UpgradeBaseGems: number, -- Gems cost to upgrade Lv.1 -> Lv.2
+	TraitsAllowed: boolean,  -- Always false (Upgrade-only buffer!)
+}
+
+export type LeaderCartDef = {
+	Id: string,
+	Order: number,
+	Name: string,
+	Subtitle: string,
+	GemCost: number,
+	RobuxPrice: number,
+	RobuxProductId: number,
+	Icon: string,
+	CardTop: Color3,
+	CardBot: Color3,
+	BorderColor: Color3,
+	LeaderIds: { string },
+}
+
+local Leaders = {}
+
+Leaders.MAX_LEVEL = 10
+Leaders.PODIUM_SCALE_MULT = 2.25 -- Towering showcase scale on the Rear Leader Podium!
+
+-- Cart / Crate Icons from the unified DevJoob Simulator Icon Pack!
+local ICON_CART_1 = "rbxassetid://17368402884" -- DevJoob RNG/Crate
+local ICON_CART_2 = "rbxassetid://17368122337" -- DevJoob RNG/Box
+local ICON_CART_3 = "rbxassetid://15402855334" -- DevJoob Coins/CoinChest
+local ICON_CART_4 = "rbxassetid://15402872439" -- DevJoob Cash/CashChest
+local ICON_CART_5 = "rbxassetid://15402896733" -- DevJoob Gems/GemChest
+
+Leaders.Carts = {
+	{
+		Id = "cart_bronze",
+		Order = 1,
+		Name = "Vanguard Cart",
+		Subtitle = "Tier I • Starter Command Buffs",
+		GemCost = 500,
+		RobuxPrice = 49,
+		RobuxProductId = 0,
+		Icon = ICON_CART_1,
+		CardTop = Color3.fromRGB(108, 166, 255),
+		CardBot = Color3.fromRGB(56, 86, 198),
+		BorderColor = Color3.fromRGB(16, 22, 42),
+		LeaderIds = { "ldr_iron_cmdr", "ldr_guild_treas", "ldr_swift_capt", "ldr_bounty_ward", "ldr_silver_warlord" },
+	},
+	{
+		Id = "cart_emerald",
+		Order = 2,
+		Name = "Emerald Cart",
+		Subtitle = "Tier II • Strong Economy & Combat",
+		GemCost = 2500,
+		RobuxPrice = 99,
+		RobuxProductId = 0,
+		Icon = ICON_CART_2,
+		CardTop = Color3.fromRGB(78, 224, 146),
+		CardBot = Color3.fromRGB(32, 138, 86),
+		BorderColor = Color3.fromRGB(14, 34, 24),
+		LeaderIds = { "ldr_emerald_champ", "ldr_merchant_baron", "ldr_gale_marshal", "ldr_relic_hunter", "ldr_verdant_sov" },
+	},
+	{
+		Id = "cart_sapphire",
+		Order = 3,
+		Name = "Arcane Cart",
+		Subtitle = "Tier III • High-Power Royal Buffers",
+		GemCost = 15000,
+		RobuxPrice = 199,
+		RobuxProductId = 0,
+		Icon = ICON_CART_3,
+		CardTop = Color3.fromRGB(182, 112, 255),
+		CardBot = Color3.fromRGB(98, 44, 192),
+		BorderColor = Color3.fromRGB(28, 14, 46),
+		LeaderIds = { "ldr_frost_gen", "ldr_royal_chanc", "ldr_tempest_adm", "ldr_treasure_arch", "ldr_storm_emp" },
+	},
+	{
+		Id = "cart_crimson",
+		Order = 4,
+		Name = "Eclipse Cart",
+		Subtitle = "Tier IV • Mythic Warlord Multipliers",
+		GemCost = 85000,
+		RobuxPrice = 349,
+		RobuxProductId = 0,
+		Icon = ICON_CART_4,
+		CardTop = Color3.fromRGB(255, 108, 118),
+		CardBot = Color3.fromRGB(178, 36, 56),
+		BorderColor = Color3.fromRGB(44, 14, 20),
+		LeaderIds = { "ldr_inferno_over", "ldr_blood_tycoon", "ldr_valkyrie_prime", "ldr_abyss_coll", "ldr_demon_monarch" },
+	},
+	{
+		Id = "cart_celestial",
+		Order = 5,
+		Name = "Celestial Cart",
+		Subtitle = "Tier V • Ultimate Divine Sovereigns",
+		GemCost = 500000,
+		RobuxPrice = 599,
+		RobuxProductId = 0,
+		Icon = ICON_CART_5,
+		CardTop = Color3.fromRGB(255, 224, 92),
+		CardBot = Color3.fromRGB(232, 134, 24),
+		BorderColor = Color3.fromRGB(46, 26, 10),
+		LeaderIds = { "ldr_solar_grand", "ldr_gold_augustus", "ldr_chrono_seraph", "ldr_astral_oracle", "ldr_divine_imp" },
+	},
+} :: { LeaderCartDef }
+
+type RawLeader = {
+	Id: string,
+	Name: string,
+	CartId: string,
+	Rarity: Units.Rarity,
+	Chance: number,
+	IsBest: boolean,
+	ModelUnitId: string,
+	Dmg: number?,
+	Spd: number?,
+	Coin: number?,
+	Drop: number?,
+	UpgGems: number,
+}
+
+local RAW_LEADERS: { RawLeader } = {
+	-- CART 1: VANGUARD CART (500 Gems)
+	{ Id = "ldr_iron_cmdr",      Name = "Iron Commander",   CartId = "cart_bronze",    Rarity = "Rare",      Chance = 40, IsBest = false, ModelUnitId = "man_at_arms",       Dmg = 1.25, UpgGems = 200 },
+	{ Id = "ldr_guild_treas",    Name = "Guild Treasurer",  CartId = "cart_bronze",    Rarity = "Rare",      Chance = 28, IsBest = false, ModelUnitId = "frost_adept",       Coin = 1.30, UpgGems = 200 },
+	{ Id = "ldr_swift_capt",     Name = "Swift Captain",    CartId = "cart_bronze",    Rarity = "Rare",      Chance = 18, IsBest = false, ModelUnitId = "forest_scout",      Spd = 1.20, UpgGems = 220 },
+	{ Id = "ldr_bounty_ward",    Name = "Bounty Warden",    CartId = "cart_bronze",    Rarity = "Epic",      Chance = 10, IsBest = false, ModelUnitId = "iron_bulwark",      Drop = 1.25, UpgGems = 280 },
+	{ Id = "ldr_silver_warlord", Name = "Silver Warlord",   CartId = "cart_bronze",    Rarity = "Epic",      Chance = 4,  IsBest = true,  ModelUnitId = "silver_vanguard",   Dmg = 1.35, Spd = 1.25, Coin = 1.40, Drop = 1.30, UpgGems = 380 },
+
+	-- CART 2: EMERALD CART (2,500 Gems)
+	{ Id = "ldr_emerald_champ",  Name = "Emerald Champion", CartId = "cart_emerald",   Rarity = "Epic",      Chance = 40, IsBest = false, ModelUnitId = "iron_duelist",      Dmg = 1.55, UpgGems = 850 },
+	{ Id = "ldr_merchant_baron", Name = "Merchant Baron",   CartId = "cart_emerald",   Rarity = "Epic",      Chance = 28, IsBest = false, ModelUnitId = "storm_mage",        Coin = 1.65, UpgGems = 850 },
+	{ Id = "ldr_gale_marshal",   Name = "Gale Marshal",     CartId = "cart_emerald",   Rarity = "Epic",      Chance = 18, IsBest = false, ModelUnitId = "falcon_marksman",   Spd = 1.45, UpgGems = 950 },
+	{ Id = "ldr_relic_hunter",   Name = "Relic Hunter",     CartId = "cart_emerald",   Rarity = "Legendary", Chance = 10, IsBest = false, ModelUnitId = "hex_witch",         Drop = 1.50, UpgGems = 1200 },
+	{ Id = "ldr_verdant_sov",    Name = "Verdant Sovereign",CartId = "cart_emerald",   Rarity = "Legendary", Chance = 4,  IsBest = true,  ModelUnitId = "stone_guardian",    Dmg = 1.75, Spd = 1.50, Coin = 1.80, Drop = 1.60, UpgGems = 1600 },
+
+	-- CART 3: ARCANE CART (15,000 Gems)
+	{ Id = "ldr_frost_gen",      Name = "Frost General",    CartId = "cart_sapphire",  Rarity = "Legendary", Chance = 40, IsBest = false, ModelUnitId = "dragonslayer",      Dmg = 2.00, UpgGems = 4500 },
+	{ Id = "ldr_royal_chanc",    Name = "Royal Chancellor", CartId = "cart_sapphire",  Rarity = "Legendary", Chance = 28, IsBest = false, ModelUnitId = "inferno_archmage",  Coin = 2.15, UpgGems = 4500 },
+	{ Id = "ldr_tempest_adm",    Name = "Tempest Admiral",  CartId = "cart_sapphire",  Rarity = "Legendary", Chance = 18, IsBest = false, ModelUnitId = "eagle_eye",         Spd = 1.75, UpgGems = 5000 },
+	{ Id = "ldr_treasure_arch",  Name = "Treasure Archon",  CartId = "cart_sapphire",  Rarity = "Mythic",    Chance = 10, IsBest = false, ModelUnitId = "blood_moon_witch",  Drop = 1.85, UpgGems = 6500 },
+	{ Id = "ldr_storm_emp",      Name = "Storm Emperor",    CartId = "cart_sapphire",  Rarity = "Mythic",    Chance = 4,  IsBest = true,  ModelUnitId = "golden_colossus",   Dmg = 2.25, Spd = 1.85, Coin = 2.35, Drop = 2.00, UpgGems = 8500 },
+
+	-- CART 4: ECLIPSE CART (85,000 Gems)
+	{ Id = "ldr_inferno_over",   Name = "Inferno Overlord", CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 40, IsBest = false, ModelUnitId = "godslayer",         Dmg = 2.65, UpgGems = 24000 },
+	{ Id = "ldr_blood_tycoon",   Name = "Blood Tycoon",     CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 28, IsBest = false, ModelUnitId = "astral_archon",     Coin = 2.90, UpgGems = 24000 },
+	{ Id = "ldr_valkyrie_prime", Name = "Valkyrie Prime",   CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 18, IsBest = false, ModelUnitId = "cosmic_hunter",     Spd = 2.10, UpgGems = 28000 },
+	{ Id = "ldr_abyss_coll",     Name = "Abyssal Collector",CartId = "cart_crimson",   Rarity = "Secret",    Chance = 10, IsBest = false, ModelUnitId = "eclipse_matriarch", Drop = 2.35, UpgGems = 35000 },
+	{ Id = "ldr_demon_monarch",  Name = "Demon Monarch",    CartId = "cart_crimson",   Rarity = "Secret",    Chance = 4,  IsBest = true,  ModelUnitId = "world_bastion",     Dmg = 3.00, Spd = 2.25, Coin = 3.20, Drop = 2.50, UpgGems = 48000 },
+
+	-- CART 5: CELESTIAL CART (500,000 Gems)
+	{ Id = "ldr_solar_grand",    Name = "Solar Grandmaster",CartId = "cart_celestial", Rarity = "Secret",    Chance = 40, IsBest = false, ModelUnitId = "nightfall_knight",  Dmg = 3.50, UpgGems = 120000 },
+	{ Id = "ldr_gold_augustus",  Name = "Golden Augustus",  CartId = "cart_celestial", Rarity = "Secret",    Chance = 28, IsBest = false, ModelUnitId = "rune_sage",         Coin = 3.85, UpgGems = 120000 },
+	{ Id = "ldr_chrono_seraph",  Name = "Chrono Seraph",    CartId = "cart_celestial", Rarity = "Divine",    Chance = 18, IsBest = false, ModelUnitId = "seraph_archer",     Spd = 2.50, UpgGems = 150000 },
+	{ Id = "ldr_astral_oracle",  Name = "Astral Oracle",    CartId = "cart_celestial", Rarity = "Divine",    Chance = 10, IsBest = false, ModelUnitId = "dawn_enchantress",  Drop = 3.00, UpgGems = 180000 },
+	{ Id = "ldr_divine_imp",     Name = "Divine Imperator", CartId = "cart_celestial", Rarity = "Divine",    Chance = 4,  IsBest = true,  ModelUnitId = "sunblade_paladin",  Dmg = 4.20, Spd = 2.75, Coin = 4.50, Drop = 3.25, UpgGems = 240000 },
+}
+
+Leaders.List = {} :: { LeaderDef }
+Leaders.ById = {} :: { [string]: LeaderDef }
+Leaders.CartById = {} :: { [string]: LeaderCartDef }
+
+for _, c in ipairs(Leaders.Carts) do
+	Leaders.CartById[c.Id] = c
+end
+
+for _, raw in ipairs(RAW_LEADERS) do
+	local uDef = Units.ById[raw.ModelUnitId] or Units.List[1]
+	local def: LeaderDef = {
+		Id = raw.Id,
+		Name = raw.Name,
+		CartId = raw.CartId,
+		Rarity = raw.Rarity,
+		Chance = raw.Chance,
+		IsBest = raw.IsBest,
+		ModelUnitId = uDef.Id,
+		Icon = uDef.Icon,
+		BaseDamageMult = raw.Dmg or 1.0,
+		BaseSpeedMult = raw.Spd or 1.0,
+		BaseCoinMult = raw.Coin or 1.0,
+		BaseDropMult = raw.Drop or 1.0,
+		UpgradeBaseGems = raw.UpgGems,
+		TraitsAllowed = false,
+	}
+	table.insert(Leaders.List, def)
+	Leaders.ById[def.Id] = def
+end
+
+-- Scale each active buff bonus by +12% per upgrade level (Lv.1..10)!
+local function scaleMult(baseMult: number, level: number): number
+	if baseMult <= 1.0001 then return 1.0 end
+	local lvl = math.clamp(math.floor(level or 1), 1, Leaders.MAX_LEVEL)
+	local bonus = baseMult - 1.0
+	local scaled = 1.0 + bonus * (1.0 + (lvl - 1) * 0.12)
+	return math.floor(scaled * 100 + 0.5) / 100
+end
+
+function Leaders.GetBuffsAtLevel(leaderId: string?, level: number?): LeaderBuffs
+	if not leaderId or leaderId == "" then
+		return { DamageMult = 1.0, AttackSpeedMult = 1.0, CoinMult = 1.0, DropMult = 1.0 }
+	end
+	local def = Leaders.ById[leaderId]
+	if not def then
+		return { DamageMult = 1.0, AttackSpeedMult = 1.0, CoinMult = 1.0, DropMult = 1.0 }
+	end
+	local lvl = level or 1
+	return {
+		DamageMult = scaleMult(def.BaseDamageMult, lvl),
+		AttackSpeedMult = scaleMult(def.BaseSpeedMult, lvl),
+		CoinMult = scaleMult(def.BaseCoinMult, lvl),
+		DropMult = scaleMult(def.BaseDropMult, lvl),
+	}
+end
+
+function Leaders.GetActiveProfileBuffs(profile: any): LeaderBuffs
+	if type(profile) ~= "table" then
+		return { DamageMult = 1.0, AttackSpeedMult = 1.0, CoinMult = 1.0, DropMult = 1.0 }
+	end
+	local eqId = profile.EquippedLeaderId
+	if type(eqId) ~= "string" or eqId == "" then
+		return { DamageMult = 1.0, AttackSpeedMult = 1.0, CoinMult = 1.0, DropMult = 1.0 }
+	end
+	local owned = if type(profile.OwnedLeaders) == "table" then profile.OwnedLeaders[eqId] else nil
+	if not owned then
+		return { DamageMult = 1.0, AttackSpeedMult = 1.0, CoinMult = 1.0, DropMult = 1.0 }
+	end
+	return Leaders.GetBuffsAtLevel(eqId, owned.Level or 1)
+end
+
+function Leaders.GetUpgradeGemCost(leaderId: string, currentLevel: number): number
+	local def = Leaders.ById[leaderId]
+	if not def then return 0 end
+	local lvl = math.clamp(math.floor(currentLevel or 1), 1, Leaders.MAX_LEVEL)
+	if lvl >= Leaders.MAX_LEVEL then return 0 end
+	return math.floor(def.UpgradeBaseGems * (1.75 ^ (lvl - 1)) + 0.5)
+end
+
+function Leaders.FormatBuffSummary(leaderId: string, level: number?): string
+	local b = Leaders.GetBuffsAtLevel(leaderId, level or 1)
+	local parts = {}
+	if b.DamageMult > 1.001 then table.insert(parts, string.format("%.2fx DMG", b.DamageMult)) end
+	if b.AttackSpeedMult > 1.001 then table.insert(parts, string.format("%.2fx SPD", b.AttackSpeedMult)) end
+	if b.CoinMult > 1.001 then table.insert(parts, string.format("%.2fx Coins", b.CoinMult)) end
+	if b.DropMult > 1.001 then table.insert(parts, string.format("%.2fx Drops", b.DropMult)) end
+	return table.concat(parts, " • ")
+end
+
+function Leaders.FormatShortTag(leaderId: string): string
+	local def = Leaders.ById[leaderId]
+	if not def then return "" end
+	if def.IsBest then return "ALL BUFFS!" end
+	if def.BaseDamageMult > 1.001 then return string.format("%.2fx DMG", def.BaseDamageMult) end
+	if def.BaseCoinMult > 1.001 then return string.format("%.2fx COINS", def.BaseCoinMult) end
+	if def.BaseSpeedMult > 1.001 then return string.format("%.2fx SPD", def.BaseSpeedMult) end
+	if def.BaseDropMult > 1.001 then return string.format("%.2fx DROPS", def.BaseDropMult) end
+	return ""
+end
+
+function Leaders.RollFromCart(cartId: string): LeaderDef?
+	local cart = Leaders.CartById[cartId]
+	if not cart then return nil end
+	local totalW = 0
+	for _, lid in ipairs(cart.LeaderIds) do
+		local def = Leaders.ById[lid]
+		if def then totalW += def.Chance end
+	end
+	if totalW <= 0 then return nil end
+	local r = math.random() * totalW
+	local acc = 0
+	for _, lid in ipairs(cart.LeaderIds) do
+		local def = Leaders.ById[lid]
+		if def then
+			acc += def.Chance
+			if r <= acc then
+				return def
+			end
+		end
+	end
+	return Leaders.ById[cart.LeaderIds[1]]
+end
+
+-- Boss Gem Drop range per Biome Level (scales nicely to match Leader Cart Gem prices!)
+local BOSS_GEMS_BY_BIOME = {
+	{ 35, 60 },       -- Lv.1 Emerald Meadow
+	{ 95, 150 },      -- Lv.2 Sunstone Desert
+	{ 240, 380 },     -- Lv.3 Autumn Woods
+	{ 600, 950 },     -- Lv.4 Frostbite Tundra
+	{ 1500, 2300 },   -- Lv.5 Cursed Swamp
+	{ 3800, 5800 },   -- Lv.6 Crystal Cavern
+	{ 9500, 14500 },  -- Lv.7 Molten Caldera
+	{ 24000, 36000 }, -- Lv.8 Storm Citadel
+	{ 60000, 92000 }, -- Lv.9 Shadow Abyss
+	{ 150000, 230000 }, -- Lv.10 Celestial Sanctum
+}
+
+function Leaders.GetBossGemRange(bossLevel: number): (number, number)
+	local idx = math.clamp(math.floor(bossLevel or 1), 1, #BOSS_GEMS_BY_BIOME)
+	local pair = BOSS_GEMS_BY_BIOME[idx]
+	return pair[1], pair[2]
+end
+
+return Leaders

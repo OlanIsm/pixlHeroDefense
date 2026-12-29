@@ -58,6 +58,9 @@ function StageManager.BuildClientState(player: Player)
 			WeeklyQuestUtcWeek = profile.WeeklyQuestUtcWeek or 0,
 			WeeklyProgress = profile.WeeklyProgress or {},
 			ClaimedWeeklyQuests = profile.ClaimedWeeklyQuests or {},
+			-- Leaders (Podium Showcase & Global Buffs)
+			OwnedLeaders = profile.OwnedLeaders or {},
+			EquippedLeaderId = profile.EquippedLeaderId,
 		},
 		Match = {
 			Active = false,

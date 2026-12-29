@@ -15,6 +15,9 @@ local EVENT_NAMES = {
 	"PlotSlotClaimed",  -- Server -> Client: hero bought/claimed from a rolled pedestal
 	"PlotCoinUpdate",   -- Server -> Client: pending coins stacked/claimed on plot CoinCollector platform
 	"BossHeartDropFx",  -- Server -> Client: Boss Heart drop bursting from defeated Boss straight into HUD!
+	"GemDropFx",        -- Server -> Client: Boss Gem drop bursting from defeated Boss straight into HUD!
+	"OpenLeaderShop",   -- Server -> Client: open Leader Shop modal (from Lobby Merchant or Podium)
+	"LeaderRollResult", -- Server -> Client: Leader Cart gacha opening reveal payload!
 	"PlotUpgradeFx",    -- Server -> Client: 3D jumpy/shake upgrade board VFX + minimal borderless message
 	"BattleStateUpdate", -- Server -> Client: live plot wave, biome, base HP, & boss HP HUD state
 	"RequestAction",    -- Client -> Server: all gameplay actions

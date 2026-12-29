@@ -920,6 +920,17 @@ function CoinCollectorController.Start(callbacks: PickupCallbacks?)
 			pickupCallbacks.PlayCurrencyBurst("BossHearts", heartsAmount, origin, iconCount)
 		end
 	end)
+
+	-- Boss Gem drops burst right out of the defeated Boss's 3D world position & swoop straight into Purple Gems HUD!
+	local GemDropFx = Remotes.Get("GemDropFx")
+	GemDropFx.OnClientEvent:Connect(function(gemsAmount: number, bossDeathPos: Vector3?)
+		if type(gemsAmount) ~= "number" or gemsAmount <= 0 then return end
+		if pickupCallbacks.PlayCurrencyBurst then
+			local iconCount = math.clamp(math.floor(4 + math.log10(math.max(10, gemsAmount)) * 2.2), 5, 14)
+			local origin = if typeof(bossDeathPos) == "Vector3" then bossDeathPos + Vector3.new(0, 2.6, 0) else nil
+			pickupCallbacks.PlayCurrencyBurst("Gems", gemsAmount, origin, iconCount)
+		end
+	end)
 end
 
 return CoinCollectorController

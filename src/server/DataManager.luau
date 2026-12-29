@@ -6,8 +6,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
+local Leaders = require(Shared:WaitForChild("Leaders"))
 local RewardsConfig = require(Shared:WaitForChild("RewardsConfig"))
 local Units = require(Shared:WaitForChild("Units"))
+
+export type OwnedLeaderEntry = {
+	Level: number,
+	Count: number,
+}
 
 export type UnitInstance = {
 	InstanceId: string,
@@ -64,6 +70,9 @@ export type PlayerProfile = {
 	WeeklyQuestUtcWeek: number,
 	WeeklyProgress: { [string]: number },
 	ClaimedWeeklyQuests: { [string]: boolean },
+	-- Huge Podium Leaders (Upgrade-only Buffers, No Traits!)
+	OwnedLeaders: { [string]: OwnedLeaderEntry },
+	EquippedLeaderId: string?,
 }
 
 export type OfflineEarningsOffer = {
@@ -131,6 +140,8 @@ local function createDefaultProfile(): PlayerProfile
 		WeeklyQuestUtcWeek = RewardsConfig.GetUtcWeek(),
 		WeeklyProgress = {},
 		ClaimedWeeklyQuests = {},
+		OwnedLeaders = {},
+		EquippedLeaderId = nil,
 	}
 end
 
@@ -183,7 +194,23 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		WeeklyQuestUtcWeek = if type(raw.WeeklyQuestUtcWeek) == "number" then math.max(0, math.floor(raw.WeeklyQuestUtcWeek)) else def.WeeklyQuestUtcWeek,
 		WeeklyProgress = {},
 		ClaimedWeeklyQuests = {},
+		OwnedLeaders = {},
+		EquippedLeaderId = nil,
 	}
+
+	if type(raw.OwnedLeaders) == "table" then
+		for lId, entry in pairs(raw.OwnedLeaders) do
+			if type(lId) == "string" and Leaders.ById[lId] and type(entry) == "table" then
+				profile.OwnedLeaders[lId] = {
+					Level = if type(entry.Level) == "number" then math.clamp(math.floor(entry.Level), 1, Leaders.MAX_LEVEL) else 1,
+					Count = if type(entry.Count) == "number" then math.max(1, math.floor(entry.Count)) else 1,
+				}
+			end
+		end
+	end
+	if type(raw.EquippedLeaderId) == "string" and profile.OwnedLeaders[raw.EquippedLeaderId] then
+		profile.EquippedLeaderId = raw.EquippedLeaderId
+	end
 
 	if type(raw.ClaimedPlaytime) == "table" then
 		for k, v in pairs(raw.ClaimedPlaytime) do
