@@ -6,14 +6,36 @@ local TweenService = game:GetService("TweenService")
 
 local SoundController = {}
 
--- Classic lightweight built-in/verified Roblox UI & SFX IDs
+-- Custom Creator Store SFX (auto-reads from SoundService.SFX with verified SoundId fallbacks!)
 local SOUNDS = {
-	Click = "rbxasset://sounds/clickfast.wav",
-	ModalPop = "rbxasset://sounds/electronicpingshort.wav",
-	Chime = "rbxasset://sounds/victory.wav",
-	Shoot = "rbxasset://sounds/switch.wav",
-	Upgrade = "rbxasset://sounds/electronicpingshort.wav",
+	Click       = "rbxassetid://139719503904449", -- UI_3_Clicks_02_Hover
+	Close       = "rbxassetid://88442833509532",  -- ui-simple-button-click
+	CoinCollect = "rbxassetid://607665037",       -- coins_get
+	CoinDrop    = "rbxassetid://107132538017055", -- coins-sound-effect-1-full-pack
+	ModalPop    = "rbxassetid://139719503904449", -- soft UI click on modal open
+	Chime       = "rbxasset://sounds/victory.wav",
+	Shoot       = "rbxasset://sounds/switch.wav",
+	Upgrade     = "rbxasset://sounds/electronicpingshort.wav",
 }
+
+local SFX_NAME_MAP: { [string]: string } = {
+	Click       = "UI_3_Clicks_02_Hover",
+	Close       = "ui-simple-button-click",
+	CoinCollect = "coins_get",
+	CoinDrop    = "coins-sound-effect-1-full-pack",
+}
+
+local function resolveSoundId(key: string): string
+	local sfxFolder = SoundService:FindFirstChild("SFX")
+	local targetName = SFX_NAME_MAP[key]
+	if sfxFolder and targetName then
+		local s = sfxFolder:FindFirstChild(targetName)
+		if s and s:IsA("Sound") and s.SoundId ~= "" then
+			return s.SoundId
+		end
+	end
+	return SOUNDS[key] or SOUNDS.Click
+end
 
 -- Fallback list of the 5 inserted Jazz background tracks (auto-discovers any tracks in SoundService.BGMPlaylist first!)
 local DEFAULT_JAZZ_TRACKS: { { Name: string, SoundId: string } } = {
@@ -228,11 +250,27 @@ local function playOneShot(soundId: string, volume: number, pitch: number?)
 end
 
 function SoundController.PlayClick()
-	playOneShot(SOUNDS.Click, 0.28, 1.15)
+	playOneShot(resolveSoundId("Click"), 0.18, 1.0)
+end
+
+function SoundController.PlayClose()
+	playOneShot(resolveSoundId("Close"), 0.18, 1.0)
 end
 
 function SoundController.PlayModalOpen()
-	playOneShot(SOUNDS.ModalPop, 0.22, 1.35)
+	playOneShot(resolveSoundId("Click"), 0.14, 1.08)
+end
+
+function SoundController.PlayCoinCollect(pitch: number?)
+	playOneShot(resolveSoundId("CoinCollect"), 0.13, pitch or 1.0)
+end
+
+local lastCoinDropAt = 0
+function SoundController.PlayCoinDrop(pitch: number?)
+	local now = os.clock()
+	if now - lastCoinDropAt < 0.09 then return end -- Keep gentle & never spammy!
+	lastCoinDropAt = now
+	playOneShot(resolveSoundId("CoinDrop"), 0.07, pitch or 1.0)
 end
 
 function SoundController.PlayGachaReveal(rarity: string)

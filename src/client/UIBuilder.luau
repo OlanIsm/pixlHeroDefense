@@ -435,7 +435,9 @@ local function makeButton(props: {
 		TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
 	end)
 	btn.MouseButton1Down:Connect(function()
-		SoundController.PlayClick()
+		if props.Text ~= "X" then
+			SoundController.PlayClick()
+		end
 		TweenService:Create(sc, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
 	end)
 	btn.MouseButton1Up:Connect(function()
@@ -1577,6 +1579,9 @@ function UIBuilder.Create(callbacks: {
 	local function closeAllModals()
 		local prev = currentModal
 		currentModal = nil
+		if prev ~= nil then
+			SoundController.PlayClose()
+		end
 		for _, m in ipairs(allModals) do
 			if m == prev then
 				closeModalAnimated(m)

@@ -40,6 +40,10 @@ local PRELOAD_ASSET_IDS = {
 	"rbxassetid://101443293051695",  -- Jazz 3
 	"rbxassetid://138532500892337",  -- Jazz 4
 	"rbxassetid://79463407625396",   -- Jazz 5
+	"rbxassetid://139719503904449",  -- UI Click Hover
+	"rbxassetid://88442833509532",   -- UI Simple Close Click
+	"rbxassetid://607665037",        -- Coins Get
+	"rbxassetid://107132538017055",  -- Coins Drop Pile
 }
 
 local function corner(parent: Instance, radius: number)
@@ -392,9 +396,9 @@ skipBtn.MouseButton1Click:Connect(function()
 	if skipRevealed and not dismissed then
 		pcall(function()
 			local s = Instance.new("Sound")
-			s.SoundId = "rbxasset://sounds/clickfast.wav"
-			s.Volume = 0.25
-			s.PlaybackSpeed = 1.2
+			s.SoundId = "rbxassetid://139719503904449"
+			s.Volume = 0.18
+			s.PlaybackSpeed = 1.0
 			s.Parent = SoundService
 			s:Play()
 			Debris:AddItem(s, 1.0)

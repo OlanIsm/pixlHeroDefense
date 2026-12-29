@@ -236,17 +236,12 @@ local function ensureShinyFx(anchor: BasePart): (ParticleEmitter, ParticleEmitte
 	return starGlints :: ParticleEmitter, microSparkle :: ParticleEmitter, light :: PointLight
 end
 
-local function playCoinClink(pitch: number, vol: number?)
-	if not SoundController.IsSfxEnabled() then return end
-	pcall(function()
-		local s = Instance.new("Sound")
-		s.SoundId = "rbxasset://sounds/electronicpingshort.wav"
-		s.Volume = vol or 0.14
-		s.PlaybackSpeed = pitch
-		s.Parent = SoundService
-		s:Play()
-		Debris:AddItem(s, 1.2)
-	end)
+local function playCoinDropFx(pitch: number?)
+	SoundController.PlayCoinDrop(pitch or 1.0)
+end
+
+local function playCoinAbsorbFx(pitch: number?)
+	SoundController.PlayCoinCollect(pitch or 1.0)
 end
 
 local function getCollector(plotId: number): Model?
@@ -559,7 +554,7 @@ function CoinCollectorController.SpawnItemPickupFx(
 							Scale = 1.0,
 						}):Play()
 						if isLocalOwner then
-							playCoinClink(1.12 + i * 0.06, 0.09)
+							playCoinDropFx(0.95 + i * 0.03)
 						end
 					else
 						-- Settled on ground!
@@ -610,7 +605,7 @@ function CoinCollectorController.SpawnItemPickupFx(
 			bb.Enabled = false
 			trail.Enabled = false
 			if isLocalOwner then
-				playCoinClink(1.48 + (i / iconCount) * 0.72, 0.24)
+				playCoinAbsorbFx(0.95 + (i / iconCount) * 0.22)
 				if currencyKey and pickupCallbacks.DeliverCurrency then
 					pickupCallbacks.DeliverCurrency(currencyKey, chunkVal)
 				end
@@ -681,7 +676,7 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 					}):Play()
 
 					if idx == targetCount or idx % 3 == 0 then
-						playCoinClink(1.15 + (idx / #PILE_LAYOUT) * 0.7, 0.12)
+						playCoinDropFx(0.92 + (idx / #PILE_LAYOUT) * 0.18)
 					end
 					if newlyAdded > 1 then
 						task.wait(0.045)
