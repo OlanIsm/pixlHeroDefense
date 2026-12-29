@@ -58,6 +58,7 @@ local PRELOAD_ASSET_IDS = {
 	"rbxassetid://138532500892337",  -- Jazz 4
 	"rbxassetid://79463407625396",   -- Jazz 5
 	"rbxassetid://139719503904449",  -- UI Click Hover
+	"rbxassetid://133216848606395",  -- UI Simple Button Hover
 	"rbxassetid://88442833509532",   -- UI Simple Close Click
 	"rbxassetid://607665037",        -- Coins Get
 	"rbxassetid://107132538017055",  -- Coins Drop Pile
@@ -254,6 +255,14 @@ skipScale.Scale = 0.2
 skipScale.Parent = skipBtn
 
 skipBtn.MouseEnter:Connect(function()
+	pcall(function()
+		local s = Instance.new("Sound")
+		s.SoundId = "rbxassetid://133216848606395"
+		s.Volume = 0.15
+		s.Parent = SoundService
+		s:Play()
+		Debris:AddItem(s, 1.0)
+	end)
 	TweenService:Create(skipScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.08 }):Play()
 end)
 skipBtn.MouseLeave:Connect(function()

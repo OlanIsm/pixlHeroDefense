@@ -11,6 +11,7 @@ local SoundController = {}
 -- Custom Creator Store SFX (auto-reads from SoundService.SFX with verified SoundId fallbacks!)
 local SOUNDS = {
 	Click       = "rbxassetid://139719503904449", -- UI_3_Clicks_02_Hover
+	Hover       = "rbxassetid://133216848606395", -- ui simple button hover
 	Close       = "rbxassetid://88442833509532",  -- ui-simple-button-click
 	CoinCollect = "rbxassetid://607665037",       -- coins_get
 	CoinDrop    = "rbxassetid://107132538017055", -- coins-sound-effect-1-full-pack
@@ -28,6 +29,7 @@ local SOUNDS = {
 
 local SFX_NAME_MAP: { [string]: string } = {
 	Click       = "UI_3_Clicks_02_Hover",
+	Hover       = "ui simple button hover",
 	Close       = "ui-simple-button-click",
 	CoinCollect = "coins_get",
 	CoinDrop    = "coins-sound-effect-1-full-pack",
@@ -294,6 +296,40 @@ end
 
 function SoundController.PlayClick()
 	playOneShot(resolveSoundId("Click"), 0.18, 1.0)
+end
+
+local lastHoverAt = 0
+function SoundController.PlayHover()
+	local now = os.clock()
+	if now - lastHoverAt < 0.045 then return end
+	lastHoverAt = now
+	playOneShot(resolveSoundId("Hover"), 0.15, 1.0)
+end
+
+local hoverBound = false
+function SoundController.BindGlobalUiHover()
+	if hoverBound then return end
+	hoverBound = true
+	local plr = Players.LocalPlayer
+	if not plr then return end
+	local playerGui = plr:WaitForChild("PlayerGui")
+
+	local function hookButton(inst: Instance)
+		if not inst:IsA("GuiButton") then return end
+		if inst.Name == "ModalBackdrop" or inst:GetAttribute("NoHoverSfx") == true then return end
+		if inst:GetAttribute("__HoverSfxHooked") == true then return end
+		inst:SetAttribute("__HoverSfxHooked", true)
+		inst.MouseEnter:Connect(function()
+			if inst.Active and inst.Visible then
+				SoundController.PlayHover()
+			end
+		end)
+	end
+
+	for _, desc in ipairs(playerGui:GetDescendants()) do
+		hookButton(desc)
+	end
+	playerGui.DescendantAdded:Connect(hookButton)
 end
 
 function SoundController.PlayClose()
