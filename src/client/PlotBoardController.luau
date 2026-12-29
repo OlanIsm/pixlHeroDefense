@@ -28,6 +28,14 @@ type RowRef = {
 	MultLbl: TextLabel,
 	CostLbl: TextLabel,
 	Btn: TextButton,
+	BtnGrad: UIGradient,
+	BtnShadow: Frame,
+	BtnStroke: UIStroke,
+	CurrencyWrap: Instance?,
+	OrigBtnTop: Color3,
+	OrigBtnBot: Color3,
+	OrigShadow: Color3,
+	OrigBorder: Color3,
 }
 
 local mountedGuis: { SurfaceGui } = {}
@@ -117,12 +125,13 @@ local function corner(parent: Instance, scaleR: number)
 	c.Parent = parent
 end
 
-local function stroke(parent: Instance, col: Color3, thick: number, mode: Enum.ApplyStrokeMode?)
+local function stroke(parent: Instance, col: Color3, thick: number, mode: Enum.ApplyStrokeMode?): UIStroke
 	local s = Instance.new("UIStroke")
 	s.Color = col
 	s.Thickness = thick
 	s.ApplyStrokeMode = mode or Enum.ApplyStrokeMode.Border
 	s.Parent = parent
+	return s
 end
 
 local function addStudOverlay(parent: GuiObject, tileScaleX: number, tileScaleY: number, transp: number, cornerR: number)
@@ -227,62 +236,74 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 	addStudOverlay(innerCard, 0.052, 0.18, 0.78, 0.14)
 
 	local leftBox = Instance.new("Frame")
-	leftBox.Size = UDim2.fromScale(0.42, 0.92)
-	leftBox.Position = UDim2.fromScale(0.02, 0.04)
-	leftBox.BackgroundTransparency = 1
-	leftBox.ZIndex = 3
-	leftBox.Parent = innerCard
+	-- ============================================================
+	-- NEW CLEAN LAYOUT (1:1 Reference):
+	-- [  BIG ICON (Left)  ]  [      Title Upgrade (Top-Right)      ]
+	-- [                   ]  [  x1 -> x2  ]  [   100 [Icon] / MAX  ]
+	-- ============================================================
+	local iconBox = Instance.new("Frame")
+	iconBox.Name = "BigIconBox"
+	iconBox.Size = UDim2.fromScale(0.22, 0.88)
+	iconBox.Position = UDim2.fromScale(0.02, 0.06)
+	iconBox.BackgroundTransparency = 1
+	iconBox.ZIndex = 3
+	iconBox.Parent = innerCard
 
-	addOutlinedIcon(leftBox, props.Icon, UDim2.fromScale(0.45, 0.48), UDim2.fromScale(0.275, 0.02), 3)
+	addOutlinedIcon(iconBox, props.Icon, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
 
+	-- Top-Right Title ("Increase Damage", "Increase Roll Luck", etc.)
 	local titleLbl = Instance.new("TextLabel")
 	titleLbl.Name = "BoostTitle"
-	titleLbl.Size = UDim2.fromScale(0.96, 0.24)
-	titleLbl.Position = UDim2.fromScale(0.02, 0.51)
+	titleLbl.Size = UDim2.fromScale(0.72, 0.38)
+	titleLbl.Position = UDim2.fromScale(0.26, 0.05)
 	titleLbl.BackgroundTransparency = 1
 	titleLbl.Font = Enum.Font.FredokaOne
 	titleLbl.Text = props.Title
 	titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 	titleLbl.TextScaled = true
 	titleLbl.ZIndex = 5
-	titleLbl.Parent = leftBox
-	stroke(titleLbl, Color3.fromRGB(14, 16, 22), 3.5, Enum.ApplyStrokeMode.Contextual)
+	titleLbl.Parent = innerCard
+	stroke(titleLbl, Color3.fromRGB(14, 16, 22), 3.8, Enum.ApplyStrokeMode.Contextual)
 
+	-- Bottom-Middle Multiplier ("x1 -> x2", or final maxed value like "x15" when MAX!)
 	local multLbl = Instance.new("TextLabel")
 	multLbl.Name = "MultLabel"
-	multLbl.Size = UDim2.fromScale(0.96, 0.23)
-	multLbl.Position = UDim2.fromScale(0.02, 0.75)
+	multLbl.Size = UDim2.fromScale(0.32, 0.44)
+	multLbl.Position = UDim2.fromScale(0.26, 0.49)
 	multLbl.BackgroundTransparency = 1
 	multLbl.Font = Enum.Font.FredokaOne
 	multLbl.Text = "x1 → x2"
-	multLbl.TextColor3 = Color3.fromRGB(255, 252, 224)
+	multLbl.TextColor3 = Color3.fromRGB(142, 255, 118)
+	multLbl.TextXAlignment = Enum.TextXAlignment.Center
 	multLbl.TextScaled = true
 	multLbl.ZIndex = 5
-	multLbl.Parent = leftBox
-	stroke(multLbl, Color3.fromRGB(14, 16, 22), 3.2, Enum.ApplyStrokeMode.Contextual)
+	multLbl.Parent = innerCard
+	stroke(multLbl, Color3.fromRGB(14, 16, 22), 3.8, Enum.ApplyStrokeMode.Contextual)
 
+	-- Bottom-Right Raised Buy / MAX Button
 	local btnHolder = Instance.new("Frame")
 	btnHolder.Name = "BtnHolder"
-	btnHolder.Size = UDim2.fromScale(0.51, 0.74)
-	btnHolder.Position = UDim2.fromScale(0.46, 0.14)
+	btnHolder.Size = UDim2.fromScale(0.38, 0.47)
+	btnHolder.Position = UDim2.fromScale(0.60, 0.47)
 	btnHolder.BackgroundTransparency = 1
 	btnHolder.ZIndex = 4
 	btnHolder.Parent = innerCard
 
 	local shadow = Instance.new("Frame")
 	shadow.Name = "BtnShadow"
-	shadow.Size = UDim2.fromScale(1, 0.92)
-	shadow.Position = UDim2.fromScale(0, 0.08)
+	shadow.Size = UDim2.fromScale(1, 0.90)
+	shadow.Position = UDim2.fromScale(0, 0.10)
 	shadow.BackgroundColor3 = props.BtnShadowColor
 	shadow.BorderSizePixel = 0
 	shadow.ZIndex = 4
 	shadow.Parent = btnHolder
-	corner(shadow, 0.18)
+	corner(shadow, 0.22)
 	stroke(shadow, Color3.fromRGB(14, 16, 22), 3.5)
 
 	local btn = Instance.new("TextButton")
 	btn.Name = props.Kind .. "UpgradeBtn"
-	btn.Size = UDim2.fromScale(1, 0.90)
+	btn.Size = UDim2.fromScale(1, 0.88)
 	btn.Position = UDim2.fromScale(0, 0)
 	btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	btn.Text = ""
@@ -290,28 +311,28 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 	btn.ClipsDescendants = true
 	btn.ZIndex = 5
 	btn.Parent = btnHolder
-	corner(btn, 0.18)
-	stroke(btn, props.BtnBorder, 4)
+	corner(btn, 0.22)
+	local btnStroke = stroke(btn, props.BtnBorder, 3.8)
 
 	local bg = Instance.new("UIGradient")
 	bg.Color = ColorSequence.new(props.BtnTop, props.BtnBot)
 	bg.Rotation = 90
 	bg.Parent = btn
-	addStudOverlay(btn, 0.085, 0.24, 0.76, 0.18)
+	addStudOverlay(btn, 0.085, 0.24, 0.78, 0.22)
 
 	local shine = Instance.new("Frame")
-	shine.Size = UDim2.fromScale(0.92, 0.18)
+	shine.Size = UDim2.fromScale(0.92, 0.20)
 	shine.Position = UDim2.fromScale(0.04, 0.05)
 	shine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	shine.BackgroundTransparency = 0.78
+	shine.BackgroundTransparency = 0.76
 	shine.BorderSizePixel = 0
 	shine.ZIndex = 6
 	shine.Parent = btn
 	corner(shine, 0.5)
 
 	local content = Instance.new("Frame")
-	content.Size = UDim2.fromScale(0.88, 0.76)
-	content.Position = UDim2.fromScale(0.06, 0.12)
+	content.Size = UDim2.fromScale(0.90, 0.80)
+	content.Position = UDim2.fromScale(0.05, 0.10)
 	content.BackgroundTransparency = 1
 	content.ZIndex = 7
 	content.Parent = btn
@@ -328,14 +349,15 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 	costLbl.TextScaled = true
 	costLbl.ZIndex = 7
 	costLbl.Parent = content
-	stroke(costLbl, Color3.fromRGB(14, 16, 22), 4.2, Enum.ApplyStrokeMode.Contextual)
+	stroke(costLbl, Color3.fromRGB(14, 16, 22), 3.8, Enum.ApplyStrokeMode.Contextual)
 
+	local currencyWrap: Instance? = nil
 	if props.Currency == "BossHearts" then
-		addOutlinedIcon(content, BOSS_HEART_ICON, UDim2.fromScale(0.32, 0.90), UDim2.fromScale(0.66, 0.05), 7)
+		currencyWrap = addOutlinedIcon(content, BOSS_HEART_ICON, UDim2.fromScale(0.30, 0.88), UDim2.fromScale(0.68, 0.06), 7)
 	elseif props.Currency == "Gems" then
-		addOutlinedIcon(content, PURPLE_GEM_ICON, UDim2.fromScale(0.32, 0.88), UDim2.fromScale(0.66, 0.06), 7)
+		currencyWrap = addOutlinedIcon(content, PURPLE_GEM_ICON, UDim2.fromScale(0.30, 0.88), UDim2.fromScale(0.68, 0.06), 7)
 	else
-		addSingleCoinBadge(content, UDim2.fromScale(0.30, 0.84), UDim2.fromScale(0.69, 0.08), 7)
+		currencyWrap = addSingleCoinBadge(content, UDim2.fromScale(0.28, 0.84), UDim2.fromScale(0.70, 0.08), 7)
 	end
 
 	btn.MouseButton1Down:Connect(function()
@@ -365,12 +387,20 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 		MultLbl = multLbl,
 		CostLbl = costLbl,
 		Btn = btn,
+		BtnGrad = bg,
+		BtnShadow = shadow,
+		BtnStroke = btnStroke,
+		CurrencyWrap = currencyWrap,
+		OrigBtnTop = props.BtnTop,
+		OrigBtnBot = props.BtnBot,
+		OrigShadow = props.BtnShadowColor,
+		OrigBorder = props.BtnBorder,
 	}
 end
 
--- All 3 Color-Coded Boards (Left = RED, Center = GREEN, Right = BLUE)
+-- All 3 Color-Coded Boards (Left = PURPLE, Center = GREEN, Right = BLUE)
 local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } } = {
-	-- LEFT: UNGU MUDA BOARD (Boss Level + Game Speed)
+	-- LEFT: UNGU MUDA BOARD (Increase Boss Level + Increase Game Speed)
 	{
 		ModelName = "UpgradeStation_Red",
 		BgColor = Color3.fromRGB(108, 52, 168),
@@ -378,7 +408,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 			{
 				Name = "BossLevelRow",
 				Order = 1,
-				Title = "BOSS LEVEL",
+				Title = "Increase Boss Level",
 				Icon = BOSS_LEVEL_ICON,
 				CardTop = Color3.fromRGB(196, 118, 255),
 				CardBot = Color3.fromRGB(134, 58, 218),
@@ -394,7 +424,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 			{
 				Name = "GameSpeedRow",
 				Order = 2,
-				Title = "GAME SPEED",
+				Title = "Increase Game Speed",
 				Icon = SPEED_ARROW_ICON,
 				CardTop = Color3.fromRGB(218, 134, 255),
 				CardBot = Color3.fromRGB(154, 68, 226),
@@ -409,7 +439,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 			},
 		},
 	},
-	-- CENTER: HIJAU MUDA BOARD (Luck Boost + Roll Slots 1..6)
+	-- CENTER: HIJAU MUDA BOARD (Increase Roll Luck + Increase Roll Slots)
 	{
 		ModelName = "UpgradeStation_Green",
 		BgColor = Color3.fromRGB(58, 144, 72),
@@ -417,7 +447,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 			{
 				Name = "LuckRow",
 				Order = 1,
-				Title = "LUCK BOOST",
+				Title = "Increase Roll Luck",
 				Icon = CLOVER_ICON,
 				CardTop = Color3.fromRGB(134, 246, 142),
 				CardBot = Color3.fromRGB(68, 198, 86),
@@ -432,7 +462,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 			{
 				Name = "RollSlotsRow",
 				Order = 2,
-				Title = "ROLL SLOTS",
+				Title = "Increase Roll Slots",
 				Icon = PLAYER_SLOT_ICON,
 				CardTop = Color3.fromRGB(112, 246, 198),
 				CardBot = Color3.fromRGB(52, 188, 146),
@@ -446,7 +476,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 			},
 		},
 	},
-	-- RIGHT: BIRU MUDA BOARD (Damage Boost + Coin Boost)
+	-- RIGHT: BIRU MUDA BOARD (Increase Damage + Increase Coin Boost)
 	{
 		ModelName = "UpgradeStation_Blue",
 		BgColor = Color3.fromRGB(56, 128, 194),
@@ -454,7 +484,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 			{
 				Name = "DamageRow",
 				Order = 1,
-				Title = "DAMAGE BOOST",
+				Title = "Increase Damage",
 				Icon = SWORD_ICON,
 				CardTop = Color3.fromRGB(134, 218, 255),
 				CardBot = Color3.fromRGB(68, 158, 242),
@@ -469,7 +499,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 			{
 				Name = "CoinsRow",
 				Order = 2,
-				Title = "COIN BOOST",
+				Title = "Increase Coins",
 				Icon = COINS_STACK_ICON,
 				CardTop = Color3.fromRGB(255, 226, 98),
 				CardBot = Color3.fromRGB(234, 162, 42),
@@ -578,19 +608,38 @@ function PlotBoardController.Start(onBuy: (kind: string) -> ())
 	task.defer(tryBind)
 end
 
-local function updateRowUI(kind: string, curLvl: number, coins: number, formatVal: (number) -> string)
+local function updateRowUI(kind: string, curLvl: number, balance: number, formatVal: (number) -> string)
 	local ref = rowRefs[kind]
 	if not ref then return end
 	local maxLvl = Constants.GetMaxUpgradeLevel(kind)
 	if curLvl >= maxLvl then
-		ref.MultLbl.Text = formatVal(curLvl) .. " MAX"
+		-- When MAX: show ONLY the maxed multiplier value (e.g. "x15", "3.0x", "6"), sleek grey MAX button, hide currency icon!
+		ref.MultLbl.Text = formatVal(curLvl)
 		ref.CostLbl.Text = "MAX"
-		ref.Btn.BackgroundTransparency = 0.25
+		ref.CostLbl.Size = UDim2.fromScale(0.96, 1)
+		ref.CostLbl.Position = UDim2.fromScale(0.02, 0)
+		ref.CostLbl.TextXAlignment = Enum.TextXAlignment.Center
+		if ref.CurrencyWrap and ref.CurrencyWrap:IsA("GuiObject") then
+			ref.CurrencyWrap.Visible = false
+		end
+		ref.BtnGrad.Color = ColorSequence.new(Color3.fromRGB(172, 182, 200), Color3.fromRGB(118, 128, 146))
+		ref.BtnShadow.BackgroundColor3 = Color3.fromRGB(68, 76, 92)
+		ref.BtnStroke.Color = Color3.fromRGB(36, 42, 54)
+		ref.Btn.BackgroundTransparency = 0
 	else
 		local cost = Constants.GetUpgradeCost(kind, curLvl)
 		ref.MultLbl.Text = string.format("%s → %s", formatVal(curLvl), formatVal(curLvl + 1))
 		ref.CostLbl.Text = Constants.FormatNumber(cost)
-		ref.Btn.BackgroundTransparency = if coins >= cost then 0 else 0.30
+		ref.CostLbl.Size = UDim2.fromScale(0.64, 1)
+		ref.CostLbl.Position = UDim2.fromScale(0.02, 0)
+		ref.CostLbl.TextXAlignment = Enum.TextXAlignment.Right
+		if ref.CurrencyWrap and ref.CurrencyWrap:IsA("GuiObject") then
+			ref.CurrencyWrap.Visible = true
+		end
+		ref.BtnGrad.Color = ColorSequence.new(ref.OrigBtnTop, ref.OrigBtnBot)
+		ref.BtnShadow.BackgroundColor3 = ref.OrigShadow
+		ref.BtnStroke.Color = ref.OrigBorder
+		ref.Btn.BackgroundTransparency = if balance >= cost then 0 else 0.25
 	end
 end
 
