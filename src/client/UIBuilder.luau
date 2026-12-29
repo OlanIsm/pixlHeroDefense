@@ -738,61 +738,88 @@ function UIBuilder.Create(callbacks: {
 	-- ============================================================
 	-- MODAL 1: HERO INDEX MODAL (1:1 Reference — Unified 4-Col Grid, All 56 Heroes, 8 Rarities!)
 	-- ============================================================
+	-- ============================================================
+	-- UNIFIED INDEX-STYLE MODAL HELPER:
+	-- Translucent dark body + vibrant classic-stud header matching its button color + Icon + Title + Red X!
+	-- ============================================================
+	local function buildStudModalHeader(parent: Frame, titleText: string, iconAsset: string, topCol: Color3, botCol: Color3, closeName: string): (Frame, TextButton)
+		local hdr = Instance.new("Frame")
+		hdr.Name = "StudModalHeader"
+		hdr.Size = UDim2.new(1, 0, 0, 62)
+		hdr.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		hdr.ClipsDescendants = true
+		hdr.ZIndex = 7
+		hdr.Parent = parent
+		corner(hdr, 12)
+		addButtonGradient(hdr, topCol, botCol)
+		addStudOverlay(hdr, 20, 0.80, 12, Color3.fromRGB(0, 0, 0))
+
+		local div = Instance.new("Frame")
+		div.Size = UDim2.new(1, 0, 0, 4)
+		div.Position = UDim2.new(0, 0, 1, -4)
+		div.BackgroundColor3 = Color3.fromRGB(10, 12, 18)
+		div.BorderSizePixel = 0
+		div.ZIndex = 9
+		div.Parent = hdr
+
+		local ico = Instance.new("ImageLabel")
+		ico.Size = UDim2.fromOffset(44, 44)
+		ico.Position = UDim2.new(0, 16, 0.5, -22)
+		ico.BackgroundTransparency = 1
+		ico.Image = iconAsset
+		ico.ScaleType = Enum.ScaleType.Fit
+		ico.ZIndex = 8
+		ico.Parent = hdr
+
+		local ttl = Instance.new("TextLabel")
+		ttl.Size = UDim2.new(1, -140, 0, 42)
+		ttl.Position = UDim2.new(0, 68, 0.5, -21)
+		ttl.BackgroundTransparency = 1
+		ttl.FontFace = Constants.GAME_FONT
+		ttl.Text = titleText
+		ttl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		ttl.TextXAlignment = Enum.TextXAlignment.Left
+		ttl.TextScaled = true
+		ttl.ZIndex = 8
+		ttl.Parent = hdr
+		textOutline(ttl, 3.6)
+
+		local cls = makeButton({
+			Name = closeName,
+			Text = "X",
+			Size = UDim2.fromOffset(44, 44),
+			Position = UDim2.new(1, -56, 0.5, -22),
+			Color = Color3.fromRGB(252, 86, 86),
+			BottomColor = Color3.fromRGB(214, 42, 46),
+			OutlineColor = Color3.fromRGB(12, 14, 20),
+			Parent = hdr,
+		})
+		cls.ZIndex = 9
+		return hdr, cls
+	end
+
+	-- ============================================================
+	-- MODAL 1: INDEX MODAL (Purple Stud Header matching Index Button + Translucent Body!)
+	-- ============================================================
 	local indexModal = Instance.new("Frame")
 	indexModal.Name = "IndexModal"
 	indexModal.AnchorPoint = Vector2.new(0.5, 0.5)
 	indexModal.Size = UDim2.fromOffset(680, 520)
 	indexModal.Position = UDim2.fromScale(0.5, 0.5)
-	indexModal.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
-	indexModal.BackgroundTransparency = 0.08
+	indexModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	indexModal.BackgroundTransparency = 0.22
 	indexModal.Visible = false
 	indexModal.ZIndex = 6
 	indexModal.Parent = gui
-	corner(indexModal, 12)
+	corner(indexModal, 14)
 	borderStroke(indexModal, Color3.fromRGB(10, 12, 18), 4.5)
 	ensureModalScale(indexModal)
 
-	-- Bright Cyan-Blue Classic-Stud Top Header (Book Icon + "Index" + "X/56" + Red "X")
-	local idxHeader = Instance.new("Frame")
-	idxHeader.Name = "IndexHeader"
-	idxHeader.Size = UDim2.new(1, 0, 0, 62)
-	idxHeader.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	idxHeader.ClipsDescendants = true
-	idxHeader.ZIndex = 7
-	idxHeader.Parent = indexModal
-	corner(idxHeader, 10)
-	addButtonGradient(idxHeader, Color3.fromRGB(58, 214, 255), Color3.fromRGB(26, 134, 252))
-	addStudOverlay(idxHeader, 20, 0.80, 10, Color3.fromRGB(0, 0, 0))
-
-	local idxHeaderDivider = Instance.new("Frame")
-	idxHeaderDivider.Size = UDim2.new(1, 0, 0, 4)
-	idxHeaderDivider.Position = UDim2.new(0, 0, 1, -4)
-	idxHeaderDivider.BackgroundColor3 = Color3.fromRGB(10, 12, 18)
-	idxHeaderDivider.BorderSizePixel = 0
-	idxHeaderDivider.ZIndex = 9
-	idxHeaderDivider.Parent = idxHeader
-
-	local idxBookIco = Instance.new("ImageLabel")
-	idxBookIco.Size = UDim2.fromOffset(44, 44)
-	idxBookIco.Position = UDim2.new(0, 16, 0.5, -22)
-	idxBookIco.BackgroundTransparency = 1
-	idxBookIco.Image = ICONS.Index
-	idxBookIco.ScaleType = Enum.ScaleType.Fit
-	idxBookIco.ZIndex = 8
-	idxBookIco.Parent = idxHeader
-
-	local idxTitle = Instance.new("TextLabel")
-	idxTitle.Size = UDim2.new(0, 240, 0, 42)
-	idxTitle.Position = UDim2.new(0, 68, 0.5, -21)
-	idxTitle.BackgroundTransparency = 1
-	idxTitle.FontFace = Constants.GAME_FONT
-	idxTitle.Text = "Index"
-	idxTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-	idxTitle.TextXAlignment = Enum.TextXAlignment.Left
-	idxTitle.TextScaled = true
-	idxTitle.ZIndex = 8
-	idxTitle.Parent = idxHeader
-	textOutline(idxTitle, 3.6)
+	local idxHeader, idxClose = buildStudModalHeader(
+		indexModal, "Index", ICONS.Index,
+		Color3.fromRGB(174, 82, 246), Color3.fromRGB(102, 34, 184),
+		"CloseIndex"
+	)
 
 	local idxCountLbl = Instance.new("TextLabel")
 	idxCountLbl.Size = UDim2.new(0, 140, 0, 40)
@@ -806,18 +833,6 @@ function UIBuilder.Create(callbacks: {
 	idxCountLbl.ZIndex = 8
 	idxCountLbl.Parent = idxHeader
 	textOutline(idxCountLbl, 3.6)
-
-	local idxClose = makeButton({
-		Name = "CloseIndex",
-		Text = "X",
-		Size = UDim2.fromOffset(44, 44),
-		Position = UDim2.new(1, -56, 0.5, -22),
-		Color = Color3.fromRGB(252, 86, 86),
-		BottomColor = Color3.fromRGB(214, 42, 46),
-		OutlineColor = Color3.fromRGB(12, 14, 20),
-		Parent = idxHeader,
-	})
-	idxClose.ZIndex = 9
 
 	-- Unified 4-Column Scrolling Grid (NO separate rarity banners — color-coded per card!)
 	local indexScroll = Instance.new("ScrollingFrame")
@@ -974,56 +989,27 @@ function UIBuilder.Create(callbacks: {
 	textOutline(idxBarLbl, 2.4)
 
 	-- ============================================================
-	-- MODAL 2: MY TROOPS MODAL (1:1 Reference "MY KNIGHTS" — Deployed Battle Units ONLY!)
+	-- MODAL 2: TROOPS MODAL (Red-Orange Stud Header matching Troops Button + Translucent Body!)
 	-- ============================================================
 	local partyModal = Instance.new("Frame")
 	partyModal.Name = "TroopsModal"
 	partyModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	partyModal.Size = UDim2.fromOffset(660, 440)
+	partyModal.Size = UDim2.fromOffset(660, 448)
 	partyModal.Position = UDim2.fromScale(0.5, 0.5)
-	partyModal.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
+	partyModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	partyModal.BackgroundTransparency = 0.22
 	partyModal.Visible = false
 	partyModal.ZIndex = 6
 	partyModal.Parent = gui
 	corner(partyModal, 14)
-	borderStroke(partyModal, Color3.fromRGB(10, 12, 16), 4.5)
+	borderStroke(partyModal, Color3.fromRGB(10, 12, 18), 4.5)
 	ensureModalScale(partyModal)
 
-	-- Crimson Classic-Stud Header Banner ("MY TROOPS" + Knight Helmet + X)
-	local troopsHeader = Instance.new("Frame")
-	troopsHeader.Size = UDim2.new(1, 0, 0, 62)
-	troopsHeader.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	troopsHeader.ClipsDescendants = true
-	troopsHeader.ZIndex = 7
-	troopsHeader.Parent = partyModal
-	corner(troopsHeader, 12)
-	addButtonGradient(troopsHeader, Color3.fromRGB(246, 106, 88), Color3.fromRGB(204, 52, 46))
-	addStudOverlay(troopsHeader, 18, 0.78, 12, Color3.fromRGB(0, 0, 0))
-
-	local helmIco = Instance.new("ImageLabel")
-	helmIco.Size = UDim2.fromOffset(48, 48)
-	helmIco.Position = UDim2.new(0, 14, 0.5, -24)
-	helmIco.BackgroundTransparency = 1
-	helmIco.Image = ICONS.Troops
-	helmIco.ScaleType = Enum.ScaleType.Fit
-	helmIco.ZIndex = 8
-	helmIco.Parent = troopsHeader
-
-	local pTitle = Instance.new("TextLabel")
-	pTitle.Size = UDim2.new(1, -135, 0, 42)
-	pTitle.Position = UDim2.new(0, 70, 0.5, -21)
-	pTitle.BackgroundTransparency = 1
-	pTitle.FontFace = Constants.GAME_FONT
-	pTitle.Text = "MY TROOPS"
-	pTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-	pTitle.TextXAlignment = Enum.TextXAlignment.Left
-	pTitle.TextScaled = true
-	pTitle.ZIndex = 8
-	pTitle.Parent = troopsHeader
-	textOutline(pTitle, 3.2)
-
-	local pClose = makeButton({ Name = "CloseTroops", Text = "X", Size = UDim2.fromOffset(42, 42), Position = UDim2.new(1, -54, 0.5, -21), Color = Color3.fromRGB(242, 82, 82), Parent = troopsHeader })
-	pClose.ZIndex = 9
+	local _, pClose = buildStudModalHeader(
+		partyModal, "Troops", ICONS.Troops,
+		Color3.fromRGB(242, 94, 76), Color3.fromRGB(178, 38, 34),
+		"CloseTroops"
+	)
 
 	-- Left Side: Count + PICK UP ALL + Deployed Troops Grid
 	local troopsLeft = Instance.new("Frame")
@@ -1163,49 +1149,35 @@ function UIBuilder.Create(callbacks: {
 	-- ============================================================
 	-- MODAL 2B: TRANSLUCENT BACKPACK MODAL (1:1 Reference + Filter Tabs: All, Unit, Leader, Weapon, Item!)
 	-- ============================================================
+	-- ============================================================
+	-- MODAL 2B: BACKPACK MODAL (Golden-Orange Stud Header matching Backpack [G] + Translucent Body!)
+	-- ============================================================
 	local backpackModal = Instance.new("Frame")
 	backpackModal.Name = "BackpackModal"
 	backpackModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	backpackModal.Size = UDim2.fromOffset(640, 445)
+	backpackModal.Size = UDim2.fromOffset(640, 470)
 	backpackModal.Position = UDim2.fromScale(0.5, 0.5)
-	backpackModal.BackgroundColor3 = Color3.fromRGB(24, 22, 28)
-	backpackModal.BackgroundTransparency = 0.24
+	backpackModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	backpackModal.BackgroundTransparency = 0.22
 	backpackModal.Active = true
 	backpackModal.Visible = false
 	backpackModal.ZIndex = 6
 	backpackModal.Parent = gui
-	corner(backpackModal, 16)
-	borderStroke(backpackModal, Color3.fromRGB(12, 12, 18), 4.2)
+	corner(backpackModal, 14)
+	borderStroke(backpackModal, Color3.fromRGB(10, 12, 18), 4.5)
 	ensureModalScale(backpackModal)
 
-	local bpTopBar = Instance.new("Frame")
-	bpTopBar.Size = UDim2.new(1, -24, 0, 42)
-	bpTopBar.Position = UDim2.new(0, 12, 0, 10)
-	bpTopBar.BackgroundTransparency = 1
-	bpTopBar.ZIndex = 7
-	bpTopBar.Parent = backpackModal
+	local _, bpClose = buildStudModalHeader(
+		backpackModal, "Backpack", ICONS.Backpack,
+		Color3.fromRGB(250, 186, 62), Color3.fromRGB(204, 118, 30),
+		"CloseBackpack"
+	)
 
-	local bpTitle = Instance.new("TextLabel")
-	bpTitle.Size = UDim2.new(0.5, 0, 1, 0)
-	bpTitle.Position = UDim2.new(0, 6, 0, 0)
-	bpTitle.BackgroundTransparency = 1
-	bpTitle.FontFace = Constants.GAME_FONT
-	bpTitle.Text = "Backpack"
-	bpTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-	bpTitle.TextXAlignment = Enum.TextXAlignment.Left
-	bpTitle.TextScaled = true
-	bpTitle.ZIndex = 8
-	bpTitle.Parent = bpTopBar
-	textOutline(bpTitle, 3.2)
-
-	local bpClose = makeButton({ Name = "CloseBackpack", Text = "X", Size = UDim2.fromOffset(38, 38), Position = UDim2.new(1, -40, 0.5, -19), Color = Color3.fromRGB(246, 78, 82), Parent = bpTopBar })
-	bpClose.ZIndex = 9
-
-	-- Filter Tabs Bar (All | Unit | Leader | Weapon | Item) matching reference!
+	-- Filter Tabs Bar (All | Unit | Leader | Weapon | Item)
 	local bpFilterBar = Instance.new("Frame")
 	bpFilterBar.Name = "FilterTabs"
 	bpFilterBar.Size = UDim2.new(1, -24, 0, 34)
-	bpFilterBar.Position = UDim2.new(0, 12, 0, 56)
+	bpFilterBar.Position = UDim2.new(0, 12, 0, 72)
 	bpFilterBar.BackgroundTransparency = 1
 	bpFilterBar.ZIndex = 8
 	bpFilterBar.Parent = backpackModal
@@ -1262,8 +1234,8 @@ function UIBuilder.Create(callbacks: {
 	end
 
 	local backpackScroll = Instance.new("ScrollingFrame")
-	backpackScroll.Size = UDim2.new(1, -24, 1, -108)
-	backpackScroll.Position = UDim2.new(0, 12, 0, 96)
+	backpackScroll.Size = UDim2.new(1, -24, 1, -124)
+	backpackScroll.Position = UDim2.new(0, 12, 0, 112)
 	backpackScroll.BackgroundColor3 = Color3.fromRGB(14, 12, 18)
 	backpackScroll.BackgroundTransparency = 0.34
 	backpackScroll.BorderSizePixel = 0
@@ -1287,43 +1259,34 @@ function UIBuilder.Create(callbacks: {
 	backpackGrid.Parent = backpackScroll
 
 	-- ============================================================
-	-- MODAL 3: AREAS FAST-TELEPORT POPUP (Centered, Stage1 REMOVED!)
+	-- ============================================================
+	-- MODAL 3: AREAS FAST-TELEPORT POPUP (Golden-Amber Stud Header matching Areas Button + Translucent Body!)
 	-- ============================================================
 	local areasModal = Instance.new("Frame")
 	areasModal.Name = "AreasModal"
 	areasModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	areasModal.Size = UDim2.fromOffset(480, 300)
+	areasModal.Size = UDim2.fromOffset(500, 336)
 	areasModal.Position = UDim2.fromScale(0.5, 0.5)
-	areasModal.BackgroundColor3 = Color3.fromRGB(208, 152, 68)
+	areasModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	areasModal.BackgroundTransparency = 0.22
 	areasModal.Visible = false
 	areasModal.ZIndex = 6
 	areasModal.Parent = gui
-	corner(areasModal, 18)
-	borderStroke(areasModal, Color3.fromRGB(56, 36, 16), 4.5)
-	addStudOverlay(areasModal, 24, 0.78, 18, Color3.fromRGB(0, 0, 0))
+	corner(areasModal, 14)
+	borderStroke(areasModal, Color3.fromRGB(10, 12, 18), 4.5)
 	ensureModalScale(areasModal)
 
-	local aTitle = Instance.new("TextLabel")
-	aTitle.Size = UDim2.new(1, -70, 0, 40)
-	aTitle.Position = UDim2.new(0, 18, 0, 10)
-	aTitle.BackgroundTransparency = 1
-	aTitle.FontFace = Constants.GAME_FONT
-	aTitle.Text = "FAST TELEPORT AREAS"
-	aTitle.TextColor3 = Color3.fromRGB(255, 224, 96)
-	aTitle.TextXAlignment = Enum.TextXAlignment.Left
-	aTitle.TextScaled = true
-	aTitle.ZIndex = 3
-	aTitle.Parent = areasModal
-	textOutline(aTitle, 2.5)
-
-	local aClose = makeButton({ Name = "CloseAreas", Text = "X", Size = UDim2.fromOffset(38, 38), Position = UDim2.new(1, -48, 0, 12), Color = Color3.fromRGB(224, 72, 78), Parent = areasModal })
-	aClose.ZIndex = 4
+	local _, aClose = buildStudModalHeader(
+		areasModal, "Areas", ICONS.Areas,
+		Color3.fromRGB(248, 174, 52), Color3.fromRGB(194, 102, 28),
+		"CloseAreas"
+	)
 
 	local areasList = Instance.new("Frame")
-	areasList.Size = UDim2.new(1, -32, 1, -72)
-	areasList.Position = UDim2.new(0, 16, 0, 58)
+	areasList.Size = UDim2.new(1, -32, 1, -86)
+	areasList.Position = UDim2.new(0, 16, 0, 74)
 	areasList.BackgroundTransparency = 1
-	areasList.ZIndex = 2
+	areasList.ZIndex = 7
 	areasList.Parent = areasModal
 
 	local aLayout = Instance.new("UIListLayout")
@@ -1338,43 +1301,33 @@ function UIBuilder.Create(callbacks: {
 	}
 
 	-- ============================================================
-	-- MODAL 4: STORE POPUP (Centered!)
+	-- MODAL 4: STORE POPUP (Pink Stud Header matching Store Button + Translucent Body!)
 	-- ============================================================
 	local storeModal = Instance.new("Frame")
 	storeModal.Name = "StoreModal"
 	storeModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	storeModal.Size = UDim2.fromOffset(620, 440)
+	storeModal.Size = UDim2.fromOffset(620, 456)
 	storeModal.Position = UDim2.fromScale(0.5, 0.5)
-	storeModal.BackgroundColor3 = Color3.fromRGB(208, 152, 68)
+	storeModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	storeModal.BackgroundTransparency = 0.22
 	storeModal.Visible = false
 	storeModal.ZIndex = 6
 	storeModal.Parent = gui
-	corner(storeModal, 18)
-	borderStroke(storeModal, Color3.fromRGB(56, 36, 16), 4.5)
-	addStudOverlay(storeModal, 24, 0.78, 18, Color3.fromRGB(0, 0, 0))
+	corner(storeModal, 14)
+	borderStroke(storeModal, Color3.fromRGB(10, 12, 18), 4.5)
 	ensureModalScale(storeModal)
 
-	local sTitle = Instance.new("TextLabel")
-	sTitle.Size = UDim2.new(1, -70, 0, 40)
-	sTitle.Position = UDim2.new(0, 18, 0, 10)
-	sTitle.BackgroundTransparency = 1
-	sTitle.FontFace = Constants.GAME_FONT
-	sTitle.Text = "GEM STORE & PACKS (DEMO)"
-	sTitle.TextColor3 = Color3.fromRGB(255, 148, 198)
-	sTitle.TextXAlignment = Enum.TextXAlignment.Left
-	sTitle.TextScaled = true
-	sTitle.ZIndex = 3
-	sTitle.Parent = storeModal
-	textOutline(sTitle, 2.5)
-
-	local sClose = makeButton({ Name = "CloseStore", Text = "X", Size = UDim2.fromOffset(38, 38), Position = UDim2.new(1, -48, 0, 12), Color = Color3.fromRGB(224, 72, 78), Parent = storeModal })
-	sClose.ZIndex = 4
+	local _, sClose = buildStudModalHeader(
+		storeModal, "Store", ICONS.Store,
+		Color3.fromRGB(246, 84, 148), Color3.fromRGB(176, 36, 94),
+		"CloseStore"
+	)
 
 	local storeGrid = Instance.new("Frame")
-	storeGrid.Size = UDim2.new(1, -32, 1, -76)
-	storeGrid.Position = UDim2.new(0, 16, 0, 60)
+	storeGrid.Size = UDim2.new(1, -32, 1, -88)
+	storeGrid.Position = UDim2.new(0, 16, 0, 74)
 	storeGrid.BackgroundTransparency = 1
-	storeGrid.ZIndex = 2
+	storeGrid.ZIndex = 7
 	storeGrid.Parent = storeModal
 
 	local sGridLayout = Instance.new("UIGridLayout")
@@ -1464,43 +1417,33 @@ function UIBuilder.Create(callbacks: {
 	floatNotifLayer.Parent = gui
 
 	-- ============================================================
-	-- MODAL 5: QUESTS MODAL (Centered!)
+	-- MODAL 5: QUESTS MODAL (Green Stud Header matching Quests Button + Translucent Body!)
 	-- ============================================================
 	local questsModal = Instance.new("Frame")
 	questsModal.Name = "QuestsModal"
 	questsModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	questsModal.Size = UDim2.fromOffset(540, 410)
+	questsModal.Size = UDim2.fromOffset(540, 424)
 	questsModal.Position = UDim2.fromScale(0.5, 0.5)
-	questsModal.BackgroundColor3 = Color3.fromRGB(36, 74, 48)
+	questsModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	questsModal.BackgroundTransparency = 0.22
 	questsModal.Visible = false
 	questsModal.ZIndex = 6
 	questsModal.Parent = gui
-	corner(questsModal, 18)
-	borderStroke(questsModal, Color3.fromRGB(104, 242, 134), 4.5)
-	addStudOverlay(questsModal, 24, 0.82, 18, Color3.fromRGB(255, 255, 255))
+	corner(questsModal, 14)
+	borderStroke(questsModal, Color3.fromRGB(10, 12, 18), 4.5)
 	ensureModalScale(questsModal)
 
-	local qTitle = Instance.new("TextLabel")
-	qTitle.Size = UDim2.new(1, -70, 0, 40)
-	qTitle.Position = UDim2.new(0, 18, 0, 10)
-	qTitle.BackgroundTransparency = 1
-	qTitle.FontFace = Constants.GAME_FONT
-	qTitle.Text = "DAILY QUESTS"
-	qTitle.TextColor3 = Color3.fromRGB(142, 255, 162)
-	qTitle.TextXAlignment = Enum.TextXAlignment.Left
-	qTitle.TextScaled = true
-	qTitle.ZIndex = 3
-	qTitle.Parent = questsModal
-	textOutline(qTitle, 2.5)
-
-	local qClose = makeButton({ Name = "CloseQuests", Text = "X", Size = UDim2.fromOffset(38, 38), Position = UDim2.new(1, -48, 0, 12), Color = Color3.fromRGB(224, 72, 78), Parent = questsModal })
-	qClose.ZIndex = 4
+	local _, qClose = buildStudModalHeader(
+		questsModal, "Quests", ICONS.Quests,
+		Color3.fromRGB(72, 208, 102), Color3.fromRGB(32, 138, 58),
+		"CloseQuests"
+	)
 
 	local questsList = Instance.new("Frame")
-	questsList.Size = UDim2.new(1, -32, 1, -72)
-	questsList.Position = UDim2.new(0, 16, 0, 58)
+	questsList.Size = UDim2.new(1, -32, 1, -86)
+	questsList.Position = UDim2.new(0, 16, 0, 74)
 	questsList.BackgroundTransparency = 1
-	questsList.ZIndex = 2
+	questsList.ZIndex = 7
 	questsList.Parent = questsModal
 
 	local qLayout = Instance.new("UIListLayout")
@@ -1586,43 +1529,33 @@ function UIBuilder.Create(callbacks: {
 	end
 
 	-- ============================================================
-	-- MODAL 6: SETTINGS MODAL (Centered Classic-Stud Audio & Graphics Controls!)
+	-- MODAL 6: SETTINGS MODAL (Steel-Blue Stud Header matching Gear Button + Translucent Body!)
 	-- ============================================================
 	local settingsModal = Instance.new("Frame")
 	settingsModal.Name = "SettingsModal"
 	settingsModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	settingsModal.Size = UDim2.fromOffset(490, 390)
+	settingsModal.Size = UDim2.fromOffset(490, 406)
 	settingsModal.Position = UDim2.fromScale(0.5, 0.5)
-	settingsModal.BackgroundColor3 = Color3.fromRGB(40, 52, 76)
+	settingsModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	settingsModal.BackgroundTransparency = 0.22
 	settingsModal.Visible = false
 	settingsModal.ZIndex = 6
 	settingsModal.Parent = gui
-	corner(settingsModal, 18)
-	borderStroke(settingsModal, Color3.fromRGB(178, 214, 255), 4.5)
-	addStudOverlay(settingsModal, 24, 0.84, 18, Color3.fromRGB(255, 255, 255))
+	corner(settingsModal, 14)
+	borderStroke(settingsModal, Color3.fromRGB(10, 12, 18), 4.5)
 	ensureModalScale(settingsModal)
 
-	local setTitle = Instance.new("TextLabel")
-	setTitle.Size = UDim2.new(1, -90, 0, 46)
-	setTitle.Position = UDim2.new(0, 22, 0, 10)
-	setTitle.BackgroundTransparency = 1
-	setTitle.FontFace = Constants.GAME_FONT
-	setTitle.Text = "SETTINGS"
-	setTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
-	setTitle.TextXAlignment = Enum.TextXAlignment.Left
-	setTitle.TextScaled = true
-	setTitle.ZIndex = 3
-	setTitle.Parent = settingsModal
-	textOutline(setTitle, 2.5)
-
-	local setClose = makeButton({ Name = "Close", Text = "X", Size = UDim2.fromOffset(44, 44), Position = UDim2.new(1, -54, 0, 12), Color = Color3.fromRGB(246, 78, 92), OutlineColor = Color3.fromRGB(18, 22, 32), Parent = settingsModal })
-	setClose.ZIndex = 3
+	local _, setClose = buildStudModalHeader(
+		settingsModal, "Settings", ICONS.SettingsGear,
+		Color3.fromRGB(118, 142, 180), Color3.fromRGB(58, 74, 108),
+		"Close"
+	)
 
 	local setList = Instance.new("Frame")
-	setList.Size = UDim2.new(1, -36, 1, -76)
-	setList.Position = UDim2.new(0, 18, 0, 62)
+	setList.Size = UDim2.new(1, -36, 1, -86)
+	setList.Position = UDim2.new(0, 18, 0, 74)
 	setList.BackgroundTransparency = 1
-	setList.ZIndex = 3
+	setList.ZIndex = 7
 	setList.Parent = settingsModal
 
 	local setListLayout = Instance.new("UIListLayout")
@@ -1853,13 +1786,13 @@ function UIBuilder.Create(callbacks: {
 	troopRightPanel.AnchorPoint = Vector2.new(1, 0.5)
 	troopRightPanel.Size = UDim2.fromOffset(274, 412)
 	troopRightPanel.Position = UDim2.new(1, -16, 0.5, 0)
-	troopRightPanel.BackgroundColor3 = Color3.fromRGB(22, 26, 38)
+	troopRightPanel.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
+	troopRightPanel.BackgroundTransparency = 0.22
 	troopRightPanel.Visible = false
 	troopRightPanel.ZIndex = 8
 	troopRightPanel.Parent = gui
 	corner(troopRightPanel, 14)
-	borderStroke(troopRightPanel, Color3.fromRGB(10, 12, 18), 4.2)
-	addStudOverlay(troopRightPanel, 18, 0.88, 14, Color3.fromRGB(255, 255, 255))
+	borderStroke(troopRightPanel, Color3.fromRGB(10, 12, 18), 4.5)
 	local trScale = ensureModalScale(troopRightPanel)
 
 	local trHeader = Instance.new("Frame")
