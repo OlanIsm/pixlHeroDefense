@@ -1062,6 +1062,13 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		if pid then
 			PlotBattleManager.HandlePlayerMelee(player, pid)
 		end
+	elseif action == "CompleteTutorial" then
+		local profile = DataManager.Get(player)
+		if not profile.TutorialCompleted then
+			profile.TutorialCompleted = true
+			DataManager.SavePlayer(player)
+			StageManager.SyncPlayer(player)
+		end
 	end
 end)
 

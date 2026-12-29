@@ -49,6 +49,7 @@ export type PlayerProfile = {
 	HotbarIds: { string },            -- Up to 5 InstanceIds pinned to Hotbar Slots 2..6
 	Party: { string },                -- Legacy mirror of Hotbar UnitIds
 	PlacedUnits: { PlacedUnitEntry }, -- Deployed Troops currently ON BATTLE!
+	TutorialCompleted: boolean,
 }
 
 local DataManager = {}
@@ -97,6 +98,7 @@ local function createDefaultProfile(): PlayerProfile
 		HotbarIds = {},
 		Party = party,
 		PlacedUnits = {},
+		TutorialCompleted = false,
 	}
 end
 
@@ -136,6 +138,7 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		HotbarIds = {},
 		Party = {},
 		PlacedUnits = {},
+		TutorialCompleted = raw.TutorialCompleted == true,
 	}
 
 	if type(raw.OwnedWeapons) == "table" then

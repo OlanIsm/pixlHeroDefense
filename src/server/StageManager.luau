@@ -30,6 +30,7 @@ function StageManager.BuildClientState(player: Player)
 			RollSlotsLevel = profile.RollSlotsLevel or 1,
 			DamageLevel = profile.DamageLevel or 1,
 			CoinLevel = profile.CoinLevel or 1,
+			BaseHpLevel = profile.BaseHpLevel or 1,
 			OwnedUnits = profile.OwnedUnits,
 			UnitLevels = profile.UnitLevels or {},
 			DiscoveredUnits = profile.DiscoveredUnits or {},
@@ -37,6 +38,7 @@ function StageManager.BuildClientState(player: Player)
 			HotbarIds = profile.HotbarIds or {},
 			Party = profile.Party,
 			PlacedUnits = profile.PlacedUnits or {},
+			TutorialCompleted = profile.TutorialCompleted == true,
 		},
 		Match = {
 			Active = false,

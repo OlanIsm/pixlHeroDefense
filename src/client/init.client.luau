@@ -16,6 +16,8 @@ local PlotBoardController = require(script:WaitForChild("PlotBoardController"))
 local PlotRollController = require(script:WaitForChild("PlotRollController"))
 local CoinCollectorController = require(script:WaitForChild("CoinCollectorController"))
 local HotbarController = require(script:WaitForChild("HotbarController"))
+local CustomPromptController = require(script:WaitForChild("CustomPromptController"))
+local TutorialController = require(script:WaitForChild("TutorialController"))
 
 local RequestAction = Remotes.Get("RequestAction")
 local StateSync = Remotes.Get("StateSync")
@@ -45,6 +47,7 @@ StateSync.OnClientEvent:Connect(function(state)
 	ui.RenderState(state)
 	PlotBoardController.Render(state.Profile)
 	HotbarController.Render(state.Profile)
+	TutorialController.OnStateSync(state.Profile)
 end)
 
 ToastMessage.OnClientEvent:Connect(function(text, color)
@@ -86,6 +89,13 @@ end)
 SprintController.Start(nil)
 WorldAmbience.Start()
 SoundController.StartBGM()
+CustomPromptController.Start()
+TutorialController.Start({
+	GetHotbarSlotButton = ui.GetHotbarSlotButton,
+	OnComplete = function()
+		RequestAction:FireServer("CompleteTutorial")
+	end,
+})
 PlotBoardController.Start(function(kind: string)
 	RequestAction:FireServer("BuyPlotUpgrade", kind)
 end)
@@ -93,6 +103,7 @@ PlotRollController.Start()
 HotbarController.Start({
 	OnActiveSlotChanged = function(slotIndex: number?)
 		ui.SetActiveHotbarSlot(slotIndex)
+		TutorialController.OnActiveHotbarSlotChanged(slotIndex)
 	end,
 	OnPlaceOnPlate = function(instanceId: string, plateIndex: number)
 		RequestAction:FireServer("PlaceOnPlate", instanceId, plateIndex)

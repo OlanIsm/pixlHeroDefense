@@ -3013,6 +3013,11 @@ function UIBuilder.Create(callbacks: {
 		end
 	end
 
+	function api.GetHotbarSlotButton(slotIdx: number): TextButton?
+		local sref = hotbarSlotRefs[slotIdx]
+		return if sref then sref.Btn else nil
+	end
+
 	return api
 end
 
