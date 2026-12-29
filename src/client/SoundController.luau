@@ -14,6 +14,8 @@ local SOUNDS = {
 	CoinDrop    = "rbxassetid://107132538017055", -- coins-sound-effect-1-full-pack
 	Buy         = "rbxassetid://130452529897520", -- Buy SFX
 	Error       = "rbxassetid://137327891291996", -- duolingo wrong
+	RngRoll     = "rbxassetid://70482547486758",  -- rng roll
+	RollEnd     = "rbxassetid://116393804286896", -- rollEnd
 	ModalPop    = "rbxassetid://139719503904449", -- soft UI click on modal open
 	Chime       = "rbxasset://sounds/victory.wav",
 	Shoot       = "rbxasset://sounds/switch.wav",
@@ -26,6 +28,8 @@ local SFX_NAME_MAP: { [string]: string } = {
 	CoinDrop    = "coins-sound-effect-1-full-pack",
 	Buy         = "Buy SFX",
 	Error       = "duolingo wrong",
+	RngRoll     = "rng roll",
+	RollEnd     = "rollEnd",
 }
 
 local function resolveSoundId(key: string): string
@@ -276,15 +280,21 @@ function SoundController.PlayCoinDrop(pitch: number?)
 	playOneShot(resolveSoundId("CoinDrop"), 0.07, pitch or 1.0)
 end
 
+function SoundController.PlayRngRoll(pitch: number?)
+	playOneShot(resolveSoundId("RngRoll"), 0.17, pitch or 1.0)
+end
+
+function SoundController.PlayRollEnd(pitch: number?)
+	playOneShot(resolveSoundId("RollEnd"), 0.24, pitch or 1.0)
+end
+
 function SoundController.PlayGachaReveal(rarity: string)
 	if rarity == "Legendary" or rarity == "Mythic" or rarity == "Secret" then
-		playOneShot(SOUNDS.Chime, 0.36, 1.15)
+		SoundController.PlayRollEnd(1.08)
 	elseif rarity == "Epic" then
-		playOneShot(SOUNDS.ModalPop, 0.34, 1.55)
-	elseif rarity == "Rare" then
-		playOneShot(SOUNDS.ModalPop, 0.28, 1.35)
+		SoundController.PlayRollEnd(1.04)
 	else
-		playOneShot(SOUNDS.Click, 0.3, 1.0)
+		SoundController.PlayRollEnd(1.0)
 	end
 end
 

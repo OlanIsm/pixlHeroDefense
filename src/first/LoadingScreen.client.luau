@@ -46,6 +46,8 @@ local PRELOAD_ASSET_IDS = {
 	"rbxassetid://107132538017055",  -- Coins Drop Pile
 	"rbxassetid://130452529897520",  -- Buy SFX
 	"rbxassetid://137327891291996",  -- Duolingo Wrong
+	"rbxassetid://70482547486758",   -- RNG Roll
+	"rbxassetid://116393804286896",  -- Roll End
 }
 
 local function corner(parent: Instance, radius: number)

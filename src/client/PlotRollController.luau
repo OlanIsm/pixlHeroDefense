@@ -24,17 +24,8 @@ local activeRollTokens: { [number]: number } = {}
 
 local DEFAULT_PAD_WHITE = Color3.fromRGB(244, 248, 255)
 
-local function playTickSound(pitch: number, volume: number?)
-	if not SoundController.IsSfxEnabled() then return end
-	pcall(function()
-		local s = Instance.new("Sound")
-		s.SoundId = "rbxasset://sounds/clickfast.wav"
-		s.Volume = volume or 0.24
-		s.PlaybackSpeed = pitch
-		s.Parent = SoundService
-		s:Play()
-		Debris:AddItem(s, 1.2)
-	end)
+local function playTickSound(pitch: number, _volume: number?)
+	SoundController.PlayRngRoll(pitch)
 end
 
 local function playLeverClunk()
@@ -307,7 +298,7 @@ local function playPlotRollSequence(plotId: number, offers: { { SlotIndex: numbe
 			end
 		end
 
-		playTickSound(0.9 + (stepIdx / #delays) * 0.45, 0.22)
+		playTickSound(0.94 + (stepIdx / #delays) * 0.24)
 		task.wait(dt)
 	end
 
@@ -321,7 +312,7 @@ local function playPlotRollSequence(plotId: number, offers: { { SlotIndex: numbe
 			setPadGlowColor(sm, Color3.fromRGB(255, 255, 255))
 		end
 	end
-	playTickSound(1.5, 0.28)
+	playTickSound(1.22)
 	task.wait(0.24)
 
 	-- Phase 3: Staggered Full-Color Reveal + Rarity Crystals/Particles + Price Plaque on active slots!
