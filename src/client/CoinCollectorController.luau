@@ -237,8 +237,8 @@ local function ensureShinyFx(anchor: BasePart): (ParticleEmitter, ParticleEmitte
 	return starGlints :: ParticleEmitter, microSparkle :: ParticleEmitter, light :: PointLight
 end
 
-local function playCoinDropFx(pitch: number?)
-	SoundController.PlayCoinDrop(pitch or 1.0)
+local function playCoinDropFx(pitch: number?, worldPos: Vector3?)
+	SoundController.PlayCoinDrop(pitch or 1.0, worldPos)
 end
 
 local function playCoinAbsorbFx(pitch: number?)
@@ -681,7 +681,7 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 					}):Play()
 
 					if idx == targetCount or idx % 3 == 0 then
-						playCoinDropFx(0.92 + (idx / #PILE_LAYOUT) * 0.18)
+						playCoinDropFx(0.92 + (idx / #PILE_LAYOUT) * 0.18, anchor.Position)
 					end
 					if newlyAdded > 1 then
 						task.wait(0.045)

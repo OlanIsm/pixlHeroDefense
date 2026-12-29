@@ -74,7 +74,7 @@ PlotUpgradeFx.OnClientEvent:Connect(function(plotId: number, kind: string, succe
 end)
 
 ProjectileFx.OnClientEvent:Connect(function(fromPos, toPos, color, splashRadius)
-	SoundController.PlayShoot()
+	SoundController.PlayShoot(fromPos)
 	FxController.PlayProjectile(fromPos, toPos, color, splashRadius)
 end)
 

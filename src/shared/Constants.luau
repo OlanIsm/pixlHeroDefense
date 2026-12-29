@@ -6,7 +6,7 @@ local Constants = {
 	GAME_FONT = Font.new("rbxasset://fonts/families/ComicNeueAngular.json", Enum.FontWeight.Bold, Enum.FontStyle.Normal),
 
 	-- Lobby Economy
-	STARTING_GEMS = 300,
+	STARTING_GEMS = 0,
 	STARTING_LOBBY_COINS = 500,
 	STARTING_BOSS_HEARTS = 0,
 	GACHA_SINGLE_COST = 100,

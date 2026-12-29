@@ -647,7 +647,7 @@ function UIBuilder.Create(callbacks: {
 	statsLayout.Parent = statsStack
 
 	local bossHeartsRow = makeCleanStatRow(statsStack, "BossHeartsStat", ICONS.BossHeart, Color3.fromRGB(255, 92, 112), "0", 1, 64)
-	local gemsRow = makeCleanStatRow(statsStack, "PurpleGemsStat", ICONS.PurpleGem, Color3.fromRGB(218, 138, 255), "300", 2, 64)
+	local gemsRow = makeCleanStatRow(statsStack, "PurpleGemsStat", ICONS.PurpleGem, Color3.fromRGB(218, 138, 255), "0", 2, 64)
 	local lobbyCoinsRow = makeCleanStatRow(statsStack, "LobbyCoinsStat", ICONS.Coins, Color3.fromRGB(255, 224, 72), "$500", 3, 64, "$")
 
 	-- ============================================================

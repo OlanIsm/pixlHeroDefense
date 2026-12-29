@@ -1,8 +1,10 @@
 --!strict
 
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
+local Workspace = game:GetService("Workspace")
 
 local SoundController = {}
 
@@ -249,8 +251,19 @@ function SoundController.OnTrackChanged(cb: (string) -> ())
 	table.insert(trackChangedListeners, cb)
 end
 
+local function getListenerPosition(): Vector3?
+	local plr = Players.LocalPlayer
+	local char = if plr then plr.Character else nil
+	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
+	if hrp and hrp:IsA("BasePart") then
+		return hrp.Position
+	end
+	local cam = Workspace.CurrentCamera
+	return if cam then cam.CFrame.Position else nil
+end
+
 local function playOneShot(soundId: string, volume: number, pitch: number?)
-	if not sfxEnabled then return end
+	if not sfxEnabled or volume <= 0.002 then return end
 	pcall(function()
 		local s = Instance.new("Sound")
 		s.SoundId = soundId
@@ -260,6 +273,23 @@ local function playOneShot(soundId: string, volume: number, pitch: number?)
 		s:Play()
 		Debris:AddItem(s, 3.0)
 	end)
+end
+
+-- Strict proximity spatial one-shot: completely silent past maxDist (even within the same plot!)
+local function playSpatialOneShot(soundId: string, worldPos: Vector3?, maxVolume: number, pitch: number?, maxDist: number)
+	if not sfxEnabled then return end
+	if not worldPos then
+		playOneShot(soundId, maxVolume, pitch)
+		return
+	end
+	local listenerPos = getListenerPosition()
+	if not listenerPos then return end
+	local dist = (listenerPos - worldPos).Magnitude
+	if dist >= maxDist then return end
+	local ratio = 1 - (dist / maxDist)
+	local vol = maxVolume * (ratio * ratio)
+	if vol <= 0.003 then return end
+	playOneShot(soundId, vol, pitch)
 end
 
 function SoundController.PlayClick()
@@ -279,11 +309,17 @@ function SoundController.PlayCoinCollect(pitch: number?)
 end
 
 local lastCoinDropAt = 0
-function SoundController.PlayCoinDrop(pitch: number?)
+function SoundController.PlayCoinDrop(pitch: number?, worldPos: Vector3?)
 	local now = os.clock()
 	if now - lastCoinDropAt < 0.09 then return end -- Keep gentle & never spammy!
+	if worldPos then
+		local listenerPos = getListenerPosition()
+		if not listenerPos or (listenerPos - worldPos).Magnitude >= 26 then
+			return -- Silent unless standing close to the Coin Collector platform!
+		end
+	end
 	lastCoinDropAt = now
-	playOneShot(resolveSoundId("CoinDrop"), 0.07, pitch or 1.0)
+	playSpatialOneShot(resolveSoundId("CoinDrop"), worldPos, 0.07, pitch or 1.0, 26)
 end
 
 -- Plays per jumping coin touching the ground (no throttle so every coin bounce sounds crisp!)
@@ -373,11 +409,17 @@ function SoundController.PlayError()
 	playOneShot(resolveSoundId("Error"), 0.20, 1.0)
 end
 
-function SoundController.PlayShoot()
+function SoundController.PlayShoot(worldPos: Vector3?)
 	local now = os.clock()
 	if now - lastShootSound < 0.14 then return end
+	if worldPos then
+		local listenerPos = getListenerPosition()
+		if not listenerPos or (listenerPos - worldPos).Magnitude >= 36 then
+			return -- Silent when away from the battle arena (even on the same plot!)
+		end
+	end
 	lastShootSound = now
-	playOneShot(SOUNDS.Shoot, 0.14, 1.5 + math.random() * 0.25)
+	playSpatialOneShot(SOUNDS.Shoot, worldPos, 0.14, 1.5 + math.random() * 0.25, 36)
 end
 
 return SoundController
