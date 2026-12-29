@@ -3,7 +3,9 @@
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
+local ProfileStore = require(script.Parent:WaitForChild("ProfileStore"))
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Leaders = require(Shared:WaitForChild("Leaders"))
@@ -73,6 +75,8 @@ export type PlayerProfile = {
 	-- Huge Podium Leaders (Upgrade-only Buffers, No Traits!)
 	OwnedLeaders: { [string]: OwnedLeaderEntry },
 	EquippedLeaderId: string?,
+	-- One-time legacy DataStore migration flag
+	MigratedFromLegacy: boolean?,
 }
 
 export type OfflineEarningsOffer = {
@@ -82,17 +86,25 @@ export type OfflineEarningsOffer = {
 
 local DataManager = {}
 local profiles: { [number]: PlayerProfile } = {}
+local psProfiles: { [number]: any } = {}
 local pendingOffline: { [number]: OfflineEarningsOffer } = {}
 
-local dataStore: GlobalDataStore? = nil
+-- Legacy DataStore kept read-only strictly for 1-time seamless migration of existing players!
+local legacyDataStore: GlobalDataStore? = nil
 do
 	local ok, store = pcall(function()
 		return DataStoreService:GetDataStore("RollHeroesDefense_v1")
 	end)
 	if ok then
-		dataStore = store
+		legacyDataStore = store
 	end
 end
+
+-- Configure ProfileStore staggered auto-save (90s) + session locking + UpdateAsync retries!
+ProfileStore.SetConstant("AUTO_SAVE_PERIOD", 90)
+ProfileStore.OnError:Connect(function(message: string, storeName: string, key: string)
+	warn(string.format("[ProfileStore:%s] %s (%s)", storeName, message, key))
+end)
 
 local function createDefaultProfile(): PlayerProfile
 	local owned: { [string]: number } = {}
@@ -142,8 +154,12 @@ local function createDefaultProfile(): PlayerProfile
 		ClaimedWeeklyQuests = {},
 		OwnedLeaders = {},
 		EquippedLeaderId = nil,
+		MigratedFromLegacy = false,
 	}
 end
+
+-- Single consolidated ProfileStore dictionary per player (automatic session locking, staggered UpdateAsync auto-save, BindToClose!)
+local PlayerStore = ProfileStore.New("RollHeroesDefense_PS_v1", createDefaultProfile())
 
 local function clampLevel(val: any, kind: string): number
 	local maxL = Constants.GetMaxUpgradeLevel(kind)
@@ -461,22 +477,85 @@ function DataManager.UpdateLeaderstats(player: Player)
 end
 
 function DataManager.LoadPlayer(player: Player): PlayerProfile
-	local loaded: any = nil
-	if dataStore then
-		local key = "User_" .. tostring(player.UserId)
-		local ok, result = pcall(function()
-			return dataStore:GetAsync(key)
-		end)
-		if ok and result then
-			loaded = result
+	local userId = player.UserId
+	if profiles[userId] then
+		return profiles[userId]
+	end
+
+	-- Use live ProfileStore (or fast ProfileStore.Mock if Studio has API Services disabled)
+	local storeToUse = PlayerStore
+	if RunService:IsStudio() and ProfileStore.DataStoreState == "NoAccess" then
+		storeToUse = PlayerStore.Mock
+	end
+
+	local psProfile = storeToUse:StartSessionAsync("Player_" .. tostring(userId), {
+		Cancel = function()
+			return player.Parent ~= Players
+		end,
+	})
+
+	if psProfile == nil then
+		if player.Parent == Players then
+			player:Kick("Failed to load your save session safely. Please rejoin!")
+		end
+		return createDefaultProfile()
+	end
+
+	psProfile:AddUserId(userId) -- GDPR compliance
+	psProfile:Reconcile()       -- Fill any new template keys cleanly
+
+	-- Player disconnected while session was starting -> release lock immediately!
+	if player.Parent ~= Players then
+		psProfile:EndSession()
+		return createDefaultProfile()
+	end
+
+	-- Seamless 1-time migration from legacy RollHeroesDefense_v1 so zero playtesters lose progress!
+	local rawData: any = psProfile.Data
+	if rawData.MigratedFromLegacy ~= true then
+		if legacyDataStore then
+			local ok, legacy = pcall(function()
+				return legacyDataStore:GetAsync("User_" .. tostring(userId))
+			end)
+			if ok and type(legacy) == "table" then
+				rawData = legacy
+			end
 		end
 	end
 
-	local profile = sanitizeProfile(loaded)
-	DataManager.RefreshRewardWindows(profile)
-	profiles[player.UserId] = profile
+	-- Sanitize and copy back IN-PLACE into psProfile.Data so ProfileStore keeps tracking the exact table!
+	local clean = sanitizeProfile(rawData)
+	clean.MigratedFromLegacy = true
+	DataManager.RefreshRewardWindows(clean)
+	for k in pairs(psProfile.Data) do
+		psProfile.Data[k] = nil
+	end
+	for k, v in pairs(clean :: any) do
+		psProfile.Data[k] = v
+	end
+
+	local activeData: PlayerProfile = psProfile.Data
+
+	-- Stamp exact logout timestamp automatically right before every save & final shutdown save!
+	psProfile.OnSave:Connect(function()
+		activeData.LastLogoutTime = os.time()
+	end)
+	psProfile.OnLastSave:Connect(function()
+		activeData.LastLogoutTime = os.time()
+	end)
+	psProfile.OnSessionEnd:Connect(function()
+		psProfiles[userId] = nil
+		profiles[userId] = nil
+		pendingOffline[userId] = nil
+		if player.Parent == Players then
+			player:Kick("Your save session ended (logged in elsewhere). Please rejoin!")
+		end
+	end)
+
+	psProfiles[userId] = psProfile
+	profiles[userId] = activeData
 	DataManager.UpdateLeaderstats(player)
-	return profile
+	return activeData
 end
 
 function DataManager.Get(player: Player): PlayerProfile
@@ -487,106 +566,43 @@ function DataManager.Get(player: Player): PlayerProfile
 	return DataManager.LoadPlayer(player)
 end
 
--- ============================================================
--- ASYNC WRITE-BACK CACHE (Zero gameplay lag + zero 6-second DataStore throttling!)
--- ============================================================
-local SAVE_MIN_INTERVAL = 8 -- Safely above Roblox's 6s per-key DataStore write limit
-local dirtyUsers: { [number]: boolean } = {}
-local savingUsers: { [number]: boolean } = {}
-local lastSavedAt: { [number]: number } = {}
-
-local function flushUserToDataStore(userId: number): boolean
-	local profile = profiles[userId]
-	if not profile then
-		dirtyUsers[userId] = nil
-		return true
-	end
-	profile.LastLogoutTime = os.time()
-	if not dataStore then
-		dirtyUsers[userId] = nil
-		lastSavedAt[userId] = os.clock()
-		return true
-	end
-
-	-- Wait briefly if an earlier async write for this same key is mid-flight
-	local waitStart = os.clock()
-	while savingUsers[userId] and (os.clock() - waitStart) < 6 do
-		task.wait(0.05)
-	end
-
-	savingUsers[userId] = true
-	dirtyUsers[userId] = nil
-	local key = "User_" .. tostring(userId)
-	local ok, err = pcall(function()
-		dataStore:SetAsync(key, profile, { userId })
-	end)
-	savingUsers[userId] = nil
-
-	if ok then
-		lastSavedAt[userId] = os.clock()
-		return true
-	else
-		warn("[DataManager] Async save retry scheduled for", userId, err)
-		dirtyUsers[userId] = true
-		return false
-	end
-end
-
--- Non-blocking instant mark-dirty (returns in <0.01ms so Claim / Upgrade / Buy NEVER stall!)
+-- Non-blocking instant in-memory timestamp update (0ms!).
+-- ProfileStore automatically persists via staggered background UpdateAsync auto-saves + EndSession + BindToClose!
 function DataManager.SavePlayer(player: Player)
-	local userId = player.UserId
-	local profile = profiles[userId]
+	local profile = profiles[player.UserId]
 	if not profile then
 		return
 	end
 	profile.LastLogoutTime = os.time()
-	dirtyUsers[userId] = true
 end
 
--- Immediate blocking save ONLY for critical paths (PlayerRemoving, BindToClose, Robux ProcessReceipt!)
+-- Immediate atomic UpdateAsync flush ONLY for critical real-money Robux ProcessReceipt purchases!
 function DataManager.SavePlayerNow(player: Player): boolean
-	return flushUserToDataStore(player.UserId)
-end
-
--- Background async saver loop: batches rapid clicks cleanly without hitting Roblox's 6s write cooldown!
-task.spawn(function()
-	while true do
-		task.wait(2)
-		local now = os.clock()
-		for userId in pairs(dirtyUsers) do
-			if not savingUsers[userId] then
-				local elapsed = now - (lastSavedAt[userId] or 0)
-				if elapsed >= SAVE_MIN_INTERVAL then
-					task.spawn(flushUserToDataStore, userId)
-				end
-			end
-		end
+	local psProfile = psProfiles[player.UserId]
+	local profile = profiles[player.UserId]
+	if profile then
+		profile.LastLogoutTime = os.time()
 	end
-end)
+	if psProfile and psProfile:IsActive() then
+		psProfile:Save()
+		return true
+	end
+	return false
+end
 
 function DataManager.UnloadPlayer(player: Player)
 	local userId = player.UserId
-	flushUserToDataStore(userId)
+	local psProfile = psProfiles[userId]
+	local profile = profiles[userId]
+	if profile then
+		profile.LastLogoutTime = os.time()
+	end
+	if psProfile then
+		psProfile:EndSession()
+	end
+	psProfiles[userId] = nil
 	profiles[userId] = nil
 	pendingOffline[userId] = nil
-	dirtyUsers[userId] = nil
-	lastSavedAt[userId] = nil
 end
-
-game:BindToClose(function()
-	local activePlayers = Players:GetPlayers()
-	local remaining = #activePlayers
-	if remaining == 0 then return end
-	for _, player in ipairs(activePlayers) do
-		task.spawn(function()
-			flushUserToDataStore(player.UserId)
-			remaining -= 1
-		end)
-	end
-	local deadline = os.clock() + 25
-	while remaining > 0 and os.clock() < deadline do
-		task.wait(0.05)
-	end
-end)
 
 return DataManager

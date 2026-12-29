@@ -1615,6 +1615,9 @@ local function onPlayerAdded(player: Player)
 		player.DevEnableMouseLockOption = false
 	end)
 	local profile = DataManager.LoadPlayer(player)
+	if player.Parent ~= Players then
+		return
+	end
 
 	-- Calculate Offline Earnings if Tutorial is finished & player left with active Troops deployed!
 	if profile.TutorialCompleted and #(profile.PlacedUnits or {}) > 0 and (profile.LastLogoutTime or 0) > 0 then
@@ -1663,7 +1666,7 @@ Players.PlayerRemoving:Connect(function(player)
 end)
 
 for _, player in ipairs(Players:GetPlayers()) do
-	onPlayerAdded(player)
+	task.spawn(onPlayerAdded, player)
 end
 
 print(string.format("[%s Server] Ready (v%s)", Constants.GAME_NAME, Constants.VERSION))
