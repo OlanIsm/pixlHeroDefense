@@ -2,6 +2,7 @@
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -17,24 +18,19 @@ local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local HotbarController = {}
 
 local localPlayer = Players.LocalPlayer
-local mouse = localPlayer:GetMouse()
 
 local currentProfile: any = nil
 local activeSlot: number? = nil -- nil = none, 1 = Weapon (Fist), 2..6 = Hotbar Unit Instance
-local placementYawDeg = 0
 local lastPunchTime = 0
 
 local heldModel: Model? = nil
 local savedShoulderMotor: Motor6D? = nil
 local savedShoulderC0: CFrame? = nil
-
-local targetPad: Part? = nil
 local rangeDisc: Part? = nil
-local lastValidPos: Vector3? = nil
-local lastCanPlace = false
 
 local onActiveSlotChanged: ((number?) -> ())? = nil
-local onPlaceUnitCallback: ((instanceId: string, pos: Vector3, yawDeg: number) -> ())? = nil
+local onPlaceOnPlateCallback: ((instanceId: string, plateIndex: number) -> ())? = nil
+local onMeleeAttackCallback: (() -> ())? = nil
 
 local function getMyPlot(): Folder?
 	local pid = localPlayer:GetAttribute("AssignedPlotId")
@@ -64,6 +60,18 @@ function HotbarController.GetSelectedInstance(): { InstanceId: string, UnitId: s
 	return lookupInventoryInstance(iid)
 end
 
+local function getOccupiedPlateSet(): { [number]: boolean }
+	local set: { [number]: boolean } = {}
+	if currentProfile and type(currentProfile.PlacedUnits) == "table" then
+		for _, pe in ipairs(currentProfile.PlacedUnits) do
+			if type(pe.PlateIndex) == "number" then
+				set[pe.PlateIndex] = true
+			end
+		end
+	end
+	return set
+end
+
 local function restoreShoulderPose()
 	if savedShoulderMotor and savedShoulderMotor.Parent and savedShoulderC0 then
 		TweenService:Create(savedShoulderMotor, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
@@ -82,28 +90,50 @@ local function clearHeldVisual()
 	restoreShoulderPose()
 end
 
-local function clearGroundIndicator()
-	if targetPad then
-		targetPad:Destroy()
-		targetPad = nil
-	end
+local function clearRangeDisc()
 	if rangeDisc then
 		rangeDisc:Destroy()
 		rangeDisc = nil
 	end
-	lastValidPos = nil
-	lastCanPlace = false
+end
+
+-- Update all bright-green plate [E] prompts on the player's own plot!
+local function refreshPlatePrompts()
+	local plot = getMyPlot()
+	if not plot then return end
+	local tdArena = plot:FindFirstChild("TDArena")
+	local pads = if tdArena then tdArena:FindFirstChild("TowerPads") else nil
+	if not pads then return end
+
+	local heldInst = HotbarController.GetSelectedInstance()
+	local heldDef = if heldInst then Units.ById[heldInst.UnitId] else nil
+	local occupied = getOccupiedPlateSet()
+
+	for _, pad in ipairs(pads:GetChildren()) do
+		local core = pad:FindFirstChild("PadCore")
+		local prompt = if core then core:FindFirstChild("PlacePlatePrompt") else nil
+		if prompt and prompt:IsA("ProximityPrompt") then
+			local pIdx = pad:GetAttribute("PlateIndex")
+			local isOccupied = type(pIdx) == "number" and occupied[pIdx] == true
+			if heldDef and not isOccupied then
+				prompt.Enabled = true
+				prompt.ActionText = "Place " .. heldDef.Name
+				prompt.ObjectText = string.format("Lv.%d [%s]", heldInst.Level, heldDef.Rarity)
+			else
+				prompt.Enabled = false
+			end
+		end
+	end
 end
 
 -- Avatar physically holds the 3D miniature classic-stud hero in its outstretched Right Hand!
-local function attachHeldUnitToAvatar(unitId: string)
+local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 	clearHeldVisual()
 	local char = localPlayer.Character
 	if not char then return end
 	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm") or char:FindFirstChild("HumanoidRootPart")
 	if not hand or not hand:IsA("BasePart") then return end
 
-	-- Gently raise the avatar's right arm forward so holding the hero looks super clear & natural!
 	local shoulder = char:FindFirstChild("RightShoulder", true) or char:FindFirstChild("Right Shoulder", true)
 	if shoulder and shoulder:IsA("Motor6D") then
 		savedShoulderMotor = shoulder
@@ -115,6 +145,7 @@ local function attachHeldUnitToAvatar(unitId: string)
 
 	local hero = HeroModels.BuildCharacter(unitId, Vector3.zero)
 	hero.Name = "AvatarHeldUnit"
+	hero:SetAttribute("InstanceId", instanceId)
 	pcall(function()
 		hero:ScaleTo(0.50)
 	end)
@@ -125,7 +156,6 @@ local function attachHeldUnitToAvatar(unitId: string)
 		return
 	end
 
-	-- Compute exact foot bottom so the mini hero stands cleanly ON TOP of the avatar's hand!
 	local bbCF, bbSize = hero:GetBoundingBox()
 	local bottomY = bbCF.Position.Y - bbSize.Y * 0.5
 	local pivotToFeet = hero:GetPivot().Position.Y - bottomY
@@ -164,30 +194,11 @@ local function attachHeldUnitToAvatar(unitId: string)
 	heldModel = hero
 end
 
--- Subtle clean ground placement pad + range ring ONLY (unit itself stays held in the avatar's hand!)
-local function createGroundIndicator(unitId: string)
-	clearGroundIndicator()
-	local def = Units.ById[unitId]
-	if not def then return end
-
-	local pad = Instance.new("Part")
-	pad.Name = "PlacementTargetPad"
-	pad.Anchored = true
-	pad.CanCollide = false
-	pad.CanQuery = false
-	pad.CanTouch = false
-	pad.CastShadow = false
-	pad.Material = Enum.Material.Plastic
-	pad.TopSurface = Enum.SurfaceType.Studs
-	pad.Color = Color3.fromRGB(72, 255, 118)
-	pad.Transparency = 0.35
-	pad.Size = Vector3.new(4.2, 0.22, 4.2)
-	pad.CFrame = CFrame.new(0, -500, 0)
-	pad.Parent = Workspace
-	targetPad = pad
-
+local function createRangeDisc(unitId: string, level: number)
+	clearRangeDisc()
+	local stats = Units.GetStatsAtLevel(unitId, level)
 	local rd = Instance.new("Part")
-	rd.Name = "PlacementRangeRing"
+	rd.Name = "PlateRangePreview"
 	rd.Shape = Enum.PartType.Cylinder
 	rd.Anchored = true
 	rd.CanCollide = false
@@ -195,78 +206,13 @@ local function createGroundIndicator(unitId: string)
 	rd.CanTouch = false
 	rd.CastShadow = false
 	rd.Material = Enum.Material.SmoothPlastic
-	rd.Color = Color3.fromRGB(72, 255, 118)
+	rd.Color = Color3.fromRGB(92, 246, 108)
 	rd.Transparency = 0.78
-	local diam = math.clamp(def.Range * 1.15, 12, 34)
+	local diam = stats.Range * 2
 	rd.Size = Vector3.new(0.14, diam, diam)
 	rd.CFrame = CFrame.new(0, -500, 0) * CFrame.Angles(0, 0, math.rad(90))
 	rd.Parent = Workspace
 	rangeDisc = rd
-end
-
-local function evaluateBattleSpot(plot: Folder, rawPos: Vector3): (Vector3, boolean)
-	local tdArena = plot:FindFirstChild("TDArena")
-	local snapPos = Vector3.new(rawPos.X, 40.0, rawPos.Z)
-
-	-- 1. Snap cleanly onto any TowerPad_* center within 5.0 studs!
-	if tdArena then
-		for _, ch in ipairs(tdArena:GetChildren()) do
-			if ch.Name:sub(1, 9) == "TowerPad_" then
-				local core = ch:FindFirstChild("PadCore") or ch:FindFirstChild("PadInner")
-				if core and core:IsA("BasePart") then
-					local dXZ = (Vector3.new(rawPos.X, 0, rawPos.Z) - Vector3.new(core.Position.X, 0, core.Position.Z)).Magnitude
-					if dXZ < 5.0 then
-						snapPos = Vector3.new(core.Position.X, core.Position.Y + core.Size.Y * 0.5, core.Position.Z)
-						break
-					end
-				end
-			end
-		end
-	end
-
-	-- 2. Must be inside Battle Arena half of the plot (past ArenaDivider!)
-	local plazaRoad = plot:FindFirstChild("PlazaRoadNS", true)
-	local tdRef = tdArena and (tdArena:FindFirstChild("EnemyPortal") or tdArena:FindFirstChild("BaseCrystal"))
-	if plazaRoad and plazaRoad:IsA("BasePart") and tdRef then
-		local arenaCenter = tdRef:GetPivot().Position
-		local roadCF = plazaRoad.CFrame
-		local localArena = roadCF:PointToObjectSpace(arenaCenter)
-		local localPt = roadCF:PointToObjectSpace(snapPos)
-		local dirSign = if localArena.Z >= 0 then 1 else -1
-		if localPt.Z * dirSign < 26 then
-			return snapPos, false
-		end
-	end
-
-	-- 3. Reject if touching enemy road path, portals, or crystal
-	if tdArena then
-		for _, d in ipairs(tdArena:GetDescendants()) do
-			if d:IsA("BasePart") then
-				local n = d.Name:lower()
-				if n:find("path") or n:find("road") or n:find("portal") or n:find("crystal") then
-					local lp = d.CFrame:PointToObjectSpace(snapPos)
-					if math.abs(lp.X) <= d.Size.X * 0.5 + 1.4 and math.abs(lp.Z) <= d.Size.Z * 0.5 + 1.4 then
-						return snapPos, false
-					end
-				end
-			end
-		end
-	end
-
-	-- 4. Reject if overlapping an already placed unit within 3.6 studs
-	local placedFolder = plot:FindFirstChild("PlacedUnits")
-	if placedFolder then
-		for _, ch in ipairs(placedFolder:GetChildren()) do
-			if ch:IsA("Model") then
-				local p = ch:GetPivot().Position
-				if (Vector3.new(p.X, 0, p.Z) - Vector3.new(snapPos.X, 0, snapPos.Z)).Magnitude < 3.6 then
-					return snapPos, false
-				end
-			end
-		end
-	end
-
-	return snapPos, true
 end
 
 local function playFistPunch()
@@ -275,6 +221,9 @@ local function playFistPunch()
 	lastPunchTime = now
 
 	SoundController.PlayPunch()
+	if onMeleeAttackCallback then
+		onMeleeAttackCallback()
+	end
 
 	local char = localPlayer.Character
 	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
@@ -329,16 +278,17 @@ function HotbarController.SelectSlot(slotIndex: number?)
 
 	activeSlot = slotIndex
 	clearHeldVisual()
-	clearGroundIndicator()
+	clearRangeDisc()
 
 	if activeSlot and activeSlot > 1 then
 		local inst = HotbarController.GetSelectedInstance()
 		if inst then
-			attachHeldUnitToAvatar(inst.UnitId)
-			createGroundIndicator(inst.UnitId)
+			attachHeldUnitToAvatar(inst.UnitId, inst.InstanceId)
+			createRangeDisc(inst.UnitId, inst.Level or 1)
 		end
 	end
 
+	refreshPlatePrompts()
 	if onActiveSlotChanged then
 		onActiveSlotChanged(activeSlot)
 	end
@@ -351,25 +301,44 @@ function HotbarController.Render(profile: any)
 		if not inst then
 			HotbarController.SelectSlot(nil)
 		elseif not heldModel or heldModel:GetAttribute("InstanceId") ~= inst.InstanceId then
-			attachHeldUnitToAvatar(inst.UnitId)
-			if heldModel then heldModel:SetAttribute("InstanceId", inst.InstanceId) end
-			createGroundIndicator(inst.UnitId)
+			attachHeldUnitToAvatar(inst.UnitId, inst.InstanceId)
+			createRangeDisc(inst.UnitId, inst.Level or 1)
 		end
 	end
+	refreshPlatePrompts()
 end
 
 function HotbarController.Start(callbacks: {
 	OnActiveSlotChanged: ((number?) -> ())?,
-	OnPlaceUnit: ((instanceId: string, pos: Vector3, yawDeg: number) -> ())?,
+	OnPlaceOnPlate: ((instanceId: string, plateIndex: number) -> ())?,
+	OnMeleeAttack: (() -> ())?,
 })
 	onActiveSlotChanged = callbacks.OnActiveSlotChanged
-	onPlaceUnitCallback = callbacks.OnPlaceUnit
+	onPlaceOnPlateCallback = callbacks.OnPlaceOnPlate
+	onMeleeAttackCallback = callbacks.OnMeleeAttack
 
 	localPlayer.CharacterAdded:Connect(function()
 		task.wait(0.25)
 		local inst = HotbarController.GetSelectedInstance()
 		if inst then
-			attachHeldUnitToAvatar(inst.UnitId)
+			attachHeldUnitToAvatar(inst.UnitId, inst.InstanceId)
+		end
+	end)
+
+	-- Press [E] on any empty Bright-Green Plate while holding a Hero -> Instant Deploy!
+	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, triggerPlayer: Player)
+		if triggerPlayer ~= localPlayer then return end
+		if prompt.Name ~= "PlacePlatePrompt" then return end
+		local myPid = localPlayer:GetAttribute("AssignedPlotId")
+		local promptPid = prompt:GetAttribute("PlotId")
+		local plateIdx = prompt:GetAttribute("PlateIndex")
+		if myPid ~= promptPid or type(plateIdx) ~= "number" then return end
+
+		local inst = HotbarController.GetSelectedInstance()
+		if inst and onPlaceOnPlateCallback then
+			SoundController.PlayBuy()
+			onPlaceOnPlateCallback(inst.InstanceId, plateIdx)
+			HotbarController.SelectSlot(nil)
 		end
 	end)
 
@@ -389,9 +358,6 @@ function HotbarController.Start(callbacks: {
 			if slotIdx then
 				SoundController.PlayClick()
 				HotbarController.SelectSlot(slotIdx)
-			elseif input.KeyCode == Enum.KeyCode.R and activeSlot and activeSlot > 1 then
-				placementYawDeg = (placementYawDeg + 45) % 360
-				SoundController.PlayClick()
 			elseif input.KeyCode == Enum.KeyCode.Q and activeSlot ~= nil then
 				SoundController.PlayClose()
 				HotbarController.SelectSlot(nil)
@@ -399,52 +365,53 @@ function HotbarController.Start(callbacks: {
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			if activeSlot == 1 then
 				playFistPunch()
-			elseif activeSlot and activeSlot > 1 then
-				local inst = HotbarController.GetSelectedInstance()
-				if inst and lastValidPos and lastCanPlace and onPlaceUnitCallback then
-					onPlaceUnitCallback(inst.InstanceId, lastValidPos, placementYawDeg)
-					-- Immediately clear hand after deploying this 1-to-1 unit!
-					HotbarController.SelectSlot(nil)
-				elseif inst and lastValidPos and not lastCanPlace then
-					SoundController.PlayError()
-				end
 			end
 		end
 	end)
 
+	-- Show crisp Range Ring centered on the nearest empty Bright-Green Plate as you walk near it!
+	local lastPromptScan = 0
 	RunService.RenderStepped:Connect(function()
-		if not targetPad or not rangeDisc then return end
+		local now = os.clock()
+		if now - lastPromptScan > 0.35 then
+			lastPromptScan = now
+			refreshPlatePrompts()
+		end
+
+		if not rangeDisc then return end
 		local plot = getMyPlot()
-		if not plot then return end
+		local char = localPlayer.Character
+		local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
+		if not plot or not hrp or not hrp:IsA("BasePart") then
+			rangeDisc.CFrame = CFrame.new(0, -500, 0) * CFrame.Angles(0, 0, math.rad(90))
+			return
+		end
 
-		local cam = Workspace.CurrentCamera
-		if not cam then return end
-		local unitRay = cam:ScreenPointToRay(mouse.X, mouse.Y)
-		local rcParams = RaycastParams.new()
-		rcParams.FilterType = Enum.RaycastFilterType.Include
-		local filterList: { Instance } = {}
-		local ground = plot:FindFirstChild("Ground")
 		local tdArena = plot:FindFirstChild("TDArena")
-		if ground then table.insert(filterList, ground) end
-		if tdArena then table.insert(filterList, tdArena) end
-		rcParams.FilterDescendantsInstances = filterList
+		local pads = if tdArena then tdArena:FindFirstChild("TowerPads") else nil
+		if not pads then return end
 
-		local hit = Workspace:Raycast(unitRay.Origin, unitRay.Direction * 320, rcParams)
-		if hit then
-			local snapPos, canPlace = evaluateBattleSpot(plot, hit.Position)
-			lastValidPos = snapPos
-			lastCanPlace = canPlace
+		local occupied = getOccupiedPlateSet()
+		local bestPos: Vector3? = nil
+		local bestDist = 22.0
+		for _, pad in ipairs(pads:GetChildren()) do
+			local pIdx = pad:GetAttribute("PlateIndex")
+			if type(pIdx) == "number" and not occupied[pIdx] then
+				local core = pad:FindFirstChild("PadCore")
+				if core and core:IsA("BasePart") then
+					local d = (core.Position - hrp.Position).Magnitude
+					if d < bestDist then
+						bestDist = d
+						bestPos = Vector3.new(core.Position.X, core.Position.Y + core.Size.Y * 0.5 + 0.08, core.Position.Z)
+					end
+				end
+			end
+		end
 
-			local col = if canPlace then Color3.fromRGB(72, 255, 118) else Color3.fromRGB(255, 72, 72)
-			targetPad.Color = col
-			rangeDisc.Color = col
-			targetPad.CFrame = CFrame.new(snapPos + Vector3.new(0, 0.14, 0)) * CFrame.Angles(0, math.rad(placementYawDeg), 0)
-			rangeDisc.CFrame = CFrame.new(snapPos + Vector3.new(0, 0.10, 0)) * CFrame.Angles(0, 0, math.rad(90))
+		if bestPos then
+			rangeDisc.CFrame = CFrame.new(bestPos) * CFrame.Angles(0, 0, math.rad(90))
 		else
-			lastValidPos = nil
-			lastCanPlace = false
-			targetPad.CFrame = CFrame.new(0, -500, 0)
-			rangeDisc.CFrame = CFrame.new(0, -500, 0)
+			rangeDisc.CFrame = CFrame.new(0, -500, 0) * CFrame.Angles(0, 0, math.rad(90))
 		end
 	end)
 end

@@ -15,6 +15,7 @@ local EVENT_NAMES = {
 	"PlotSlotClaimed",  -- Server -> Client: hero bought/claimed from a rolled pedestal
 	"PlotCoinUpdate",   -- Server -> Client: pending coins stacked/claimed on plot CoinCollector platform
 	"PlotUpgradeFx",    -- Server -> Client: 3D jumpy/shake upgrade board VFX + minimal borderless message
+	"BattleStateUpdate", -- Server -> Client: live plot wave, biome, base HP, & boss HP HUD state
 	"RequestAction",    -- Client -> Server: all gameplay actions
 }
 

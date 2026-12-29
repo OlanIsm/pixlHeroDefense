@@ -552,6 +552,102 @@ function UIBuilder.Create(callbacks: {
 	})
 
 	-- ============================================================
+	-- TOP-CENTER BATTLE STATUS HUD (Wave X/10, Biome, Base HP Bar & Wave 10 Boss Bar!)
+	-- ============================================================
+	local battleHud = Instance.new("Frame")
+	battleHud.Name = "BattleStatusHUD"
+	battleHud.AnchorPoint = Vector2.new(0.5, 0)
+	battleHud.Size = UDim2.fromOffset(390, 62)
+	battleHud.Position = UDim2.new(0.5, 0, 0, 18)
+	battleHud.BackgroundColor3 = Color3.fromRGB(20, 24, 36)
+	battleHud.BackgroundTransparency = 0.14
+	battleHud.Visible = false
+	battleHud.Parent = gui
+	corner(battleHud, 12)
+	borderStroke(battleHud, Color3.fromRGB(12, 14, 22), 3.4)
+	addStudOverlay(battleHud, 16, 0.86, 12, Color3.fromRGB(255, 255, 255))
+
+	local waveBiomeLbl = Instance.new("TextLabel")
+	waveBiomeLbl.Name = "WaveBiomeLbl"
+	waveBiomeLbl.Size = UDim2.new(1, -18, 0, 24)
+	waveBiomeLbl.Position = UDim2.new(0, 9, 0, 4)
+	waveBiomeLbl.BackgroundTransparency = 1
+	waveBiomeLbl.FontFace = Constants.GAME_FONT
+	waveBiomeLbl.Text = "Wave 1/10  •  Lv.1 Emerald Meadow"
+	waveBiomeLbl.TextColor3 = Color3.fromRGB(255, 240, 134)
+	waveBiomeLbl.TextScaled = true
+	waveBiomeLbl.ZIndex = 3
+	waveBiomeLbl.Parent = battleHud
+	textOutline(waveBiomeLbl, 2.8)
+
+	local baseHpTrack = Instance.new("Frame")
+	baseHpTrack.Name = "BaseHpTrack"
+	baseHpTrack.Size = UDim2.new(1, -24, 0, 22)
+	baseHpTrack.Position = UDim2.new(0, 12, 1, -28)
+	baseHpTrack.BackgroundColor3 = Color3.fromRGB(14, 16, 24)
+	baseHpTrack.ClipsDescendants = true
+	baseHpTrack.ZIndex = 3
+	baseHpTrack.Parent = battleHud
+	corner(baseHpTrack, 7)
+	borderStroke(baseHpTrack, Color3.fromRGB(10, 12, 18), 2.4)
+
+	local baseHpFill = Instance.new("Frame")
+	baseHpFill.Name = "BaseHpFill"
+	baseHpFill.Size = UDim2.fromScale(1, 1)
+	baseHpFill.BackgroundColor3 = Color3.fromRGB(82, 234, 98)
+	baseHpFill.BorderSizePixel = 0
+	baseHpFill.ZIndex = 3
+	baseHpFill.Parent = baseHpTrack
+	corner(baseHpFill, 6)
+
+	local baseHpLbl = Instance.new("TextLabel")
+	baseHpLbl.Name = "BaseHpLbl"
+	baseHpLbl.Size = UDim2.fromScale(1, 1)
+	baseHpLbl.BackgroundTransparency = 1
+	baseHpLbl.FontFace = Constants.GAME_FONT
+	baseHpLbl.Text = "BASE HP: 100 / 100"
+	baseHpLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	baseHpLbl.TextScaled = true
+	baseHpLbl.ZIndex = 4
+	baseHpLbl.Parent = baseHpTrack
+	textOutline(baseHpLbl, 2.4)
+
+	-- Dramatic Wave 10 Boss HP Bar (only visible while Biome Boss is alive!)
+	local bossHud = Instance.new("Frame")
+	bossHud.Name = "BossHpHUD"
+	bossHud.AnchorPoint = Vector2.new(0.5, 0)
+	bossHud.Size = UDim2.fromOffset(430, 44)
+	bossHud.Position = UDim2.new(0.5, 0, 0, 86)
+	bossHud.BackgroundColor3 = Color3.fromRGB(36, 14, 24)
+	bossHud.ClipsDescendants = true
+	bossHud.Visible = false
+	bossHud.Parent = gui
+	corner(bossHud, 10)
+	borderStroke(bossHud, Color3.fromRGB(255, 76, 108), 3.4)
+
+	local bossHpFill = Instance.new("Frame")
+	bossHpFill.Size = UDim2.fromScale(1, 1)
+	bossHpFill.BackgroundColor3 = Color3.fromRGB(224, 42, 74)
+	bossHpFill.BorderSizePixel = 0
+	bossHpFill.ZIndex = 2
+	bossHpFill.Parent = bossHud
+	corner(bossHpFill, 8)
+	addButtonGradient(bossHpFill, Color3.fromRGB(255, 84, 112), Color3.fromRGB(186, 26, 56))
+	addStudOverlay(bossHpFill, 16, 0.80, 8, Color3.fromRGB(0, 0, 0))
+
+	local bossHpLbl = Instance.new("TextLabel")
+	bossHpLbl.Size = UDim2.new(1, -16, 1, -6)
+	bossHpLbl.Position = UDim2.new(0, 8, 0, 3)
+	bossHpLbl.BackgroundTransparency = 1
+	bossHpLbl.FontFace = Constants.GAME_FONT
+	bossHpLbl.Text = "BOSS: Giant Slime King  •  420 / 420"
+	bossHpLbl.TextColor3 = Color3.fromRGB(255, 244, 152)
+	bossHpLbl.TextScaled = true
+	bossHpLbl.ZIndex = 4
+	bossHpLbl.Parent = bossHud
+	textOutline(bossHpLbl, 3.0)
+
+	-- ============================================================
 	-- TOP-RIGHT CORNER: CLASSIC-STUD GEAR SETTINGS BUTTON!
 	-- ============================================================
 	local settingsBtn = Instance.new("TextButton")
@@ -2320,6 +2416,33 @@ function UIBuilder.Create(callbacks: {
 					end)
 				end
 			end)
+		end
+	end
+
+	function api.RenderBattleState(b: any)
+		if type(b) ~= "table" then return end
+		battleHud.Visible = true
+		if b.Active then
+			waveBiomeLbl.Text = string.format("Wave %d/%d  •  Lv.%d %s", b.Wave or 1, b.MaxWaves or 10, b.BiomeLevel or 1, b.BiomeName or "Meadow")
+			waveBiomeLbl.TextColor3 = if (b.Wave or 1) >= 10 then Color3.fromRGB(255, 112, 134) else Color3.fromRGB(255, 240, 134)
+		else
+			waveBiomeLbl.Text = string.format("Lv.%d %s  •  Place Troop on Green Plate [E]", b.BiomeLevel or 1, b.BiomeName or "Meadow")
+			waveBiomeLbl.TextColor3 = Color3.fromRGB(168, 255, 172)
+		end
+
+		local hp = math.max(0, b.BaseHp or 100)
+		local maxHp = math.max(1, b.BaseMaxHp or 100)
+		local ratio = math.clamp(hp / maxHp, 0, 1)
+		baseHpFill.Size = UDim2.fromScale(ratio, 1)
+		baseHpFill.BackgroundColor3 = if ratio > 0.5 then Color3.fromRGB(82, 234, 98) elseif ratio > 0.25 then Color3.fromRGB(255, 198, 52) else Color3.fromRGB(246, 68, 82)
+		baseHpLbl.Text = string.format("CASTLE HP: %s / %s", Constants.FormatNumber(hp), Constants.FormatNumber(maxHp))
+
+		if b.BossName and b.BossHp and b.BossMaxHp and b.BossMaxHp > 0 then
+			bossHud.Visible = true
+			bossHpFill.Size = UDim2.fromScale(math.clamp(b.BossHp / b.BossMaxHp, 0, 1), 1)
+			bossHpLbl.Text = string.format("BOSS: %s  •  %s / %s", b.BossName, Constants.FormatNumber(b.BossHp), Constants.FormatNumber(b.BossMaxHp))
+		else
+			bossHud.Visible = false
 		end
 	end
 

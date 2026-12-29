@@ -23,6 +23,7 @@ local ToastMessage = Remotes.Get("ToastMessage")
 local ProjectileFx = Remotes.Get("ProjectileFx")
 local DamagePopup = Remotes.Get("DamagePopup")
 local PlotUpgradeFx = Remotes.Get("PlotUpgradeFx")
+local BattleStateUpdate = Remotes.Get("BattleStateUpdate")
 
 local ui: any = nil
 ui = UIBuilder.Create({
@@ -75,6 +76,10 @@ DamagePopup.OnClientEvent:Connect(function(worldPos, dmg)
 	FxController.SpawnDamagePopup(worldPos, dmg)
 end)
 
+BattleStateUpdate.OnClientEvent:Connect(function(battleState)
+	ui.RenderBattleState(battleState)
+end)
+
 SprintController.Start(nil)
 WorldAmbience.Start()
 SoundController.StartBGM()
@@ -86,9 +91,11 @@ HotbarController.Start({
 	OnActiveSlotChanged = function(slotIndex: number?)
 		ui.SetActiveHotbarSlot(slotIndex)
 	end,
-	OnPlaceUnit = function(unitId: string, pos: Vector3, yawDeg: number)
-		SoundController.PlayBuy()
-		RequestAction:FireServer("PlacePlotUnit", unitId, pos, yawDeg)
+	OnPlaceOnPlate = function(instanceId: string, plateIndex: number)
+		RequestAction:FireServer("PlaceOnPlate", instanceId, plateIndex)
+	end,
+	OnMeleeAttack = function()
+		RequestAction:FireServer("MeleeAttack")
 	end,
 })
 CoinCollectorController.Start({

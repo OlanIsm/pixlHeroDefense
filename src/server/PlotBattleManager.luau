@@ -1,0 +1,978 @@
+--!strict
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local Workspace = game:GetService("Workspace")
+
+local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Biomes = require(Shared:WaitForChild("Biomes"))
+local Constants = require(Shared:WaitForChild("Constants"))
+local Remotes = require(Shared:WaitForChild("Remotes"))
+local Units = require(Shared:WaitForChild("Units"))
+
+local DataManager = require(script.Parent:WaitForChild("DataManager"))
+
+local ProjectileFx = Remotes.Get("ProjectileFx")
+local DamagePopup = Remotes.Get("DamagePopup")
+local BattleStateUpdate = Remotes.Get("BattleStateUpdate")
+local ToastMessage = Remotes.Get("ToastMessage")
+
+local World = Workspace:WaitForChild("World")
+local LobbyIsland = World:WaitForChild("LobbyIsland")
+
+local PlotBattleManager = {}
+
+type EnemyObj = {
+	Id: number,
+	IsBoss: boolean,
+	Name: string,
+	Model: Model,
+	Root: BasePart,
+	HpFill: Frame,
+	HpText: TextLabel,
+	Hp: number,
+	MaxHp: number,
+	Speed: number,
+	Gold: number,
+	HeartsMin: number,
+	HeartsMax: number,
+	PathIndex: number,
+	WaypointsWorld: { Vector3 },
+	WpIndex: number,
+	Progress: number,
+	SlowFactor: number,
+	SlowUntil: number,
+	BobPhase: number,
+	HalfHeight: number,
+}
+
+type PlotBattleState = {
+	PlotId: number,
+	Owner: Player?,
+	BiomeLevel: number,
+	Active: boolean,
+	Wave: number,
+	BaseHp: number,
+	BaseMaxHp: number,
+	Enemies: { EnemyObj },
+	SpawnQueue: { { IsBoss: boolean, Tough: boolean, PathIdx: number } },
+	NextSpawnAt: number,
+	WaveClearDelayUntil: number,
+	TroopCooldowns: { [string]: number },
+	LastHudSyncAt: number,
+	PortalWaypointsWorld: { { Vector3 } },
+	PlatePositionsWorld: { Vector3 },
+}
+
+local plotStates: { [number]: PlotBattleState } = {}
+local nextEnemyId = 0
+local portalTemplate: Model? = nil
+
+local onAddPendingCoins: ((plotId: number, amount: number) -> ())? = nil
+local onSyncPlayer: ((player: Player) -> ())? = nil
+local onSavePlayer: ((player: Player) -> ())? = nil
+
+-- ============================================================
+-- HELPER: CLASSIC 6-SIDED OLD-ROBLOX STUD PART
+-- ============================================================
+local function makeStud(parent: Instance, name: string, size: Vector3, cf: CFrame, color: Color3, mat: Enum.Material?, canCollide: boolean?): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = if canCollide == nil then true else canCollide
+	p.CastShadow = false
+	p.Size = size
+	p.CFrame = cf
+	p.Color = color
+	p.Material = mat or Enum.Material.Plastic
+	p.TopSurface = Enum.SurfaceType.Studs
+	p.BottomSurface = Enum.SurfaceType.Inlet
+	p.FrontSurface = Enum.SurfaceType.Studs
+	p.BackSurface = Enum.SurfaceType.Studs
+	p.LeftSurface = Enum.SurfaceType.Studs
+	p.RightSurface = Enum.SurfaceType.Studs
+	p.Parent = parent
+	return p
+end
+
+local function getPlotFolder(plotId: number): Folder?
+	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
+	return if plots then plots:FindFirstChild("Plot_" .. tostring(plotId)) :: Folder? else nil
+end
+
+local function getGroundRoadCF(plotId: number): CFrame?
+	local pf = getPlotFolder(plotId)
+	local road = if pf then pf:FindFirstChild("PlazaRoadNS", true) else nil
+	if not road or not road:IsA("BasePart") then return nil end
+	local rp = road.Position
+	return CFrame.new(rp.X, 40.0, rp.Z) * (road.CFrame - rp)
+end
+
+local function ensurePortalTemplate(): Model?
+	if portalTemplate and portalTemplate.Parent then
+		return portalTemplate
+	end
+	local cached = ServerStorage:FindFirstChild("EnemyPortalTemplate")
+	if cached and cached:IsA("Model") then
+		portalTemplate = cached
+		return cached
+	end
+	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
+	if plots then
+		for i = 1, 6 do
+			local pf = plots:FindFirstChild("Plot_" .. tostring(i))
+			local arena = if pf then pf:FindFirstChild("TDArena") else nil
+			local ep = if arena then arena:FindFirstChild("EnemyPortal") else nil
+			if ep and ep:IsA("Model") and ep.PrimaryPart then
+				local clone = ep:Clone()
+				clone.Name = "EnemyPortalTemplate"
+				clone.Parent = ServerStorage
+				portalTemplate = clone
+				return clone
+			end
+		end
+	end
+	return nil
+end
+
+-- ============================================================
+-- DYNAMIC 10-BIOME ARENA BUILDER (1 Level = 1 Unique Biome + Path + Portals + Green Plates!)
+-- ============================================================
+local function buildBiomeProps(parent: Instance, groundCF: CFrame, biome: Biomes.BiomeDef)
+	-- Light decorative classic-stud props placed safely around the far left/right borders (X = ±72)
+	local propSpots = {
+		Vector3.new(71, 0, -48),
+		Vector3.new(71, 0, -76),
+		Vector3.new(71, 0, -104),
+		Vector3.new(-71, 0, -48),
+		Vector3.new(-71, 0, -76),
+		Vector3.new(26, 0, -116),
+		Vector3.new(-6, 0, -116),
+		Vector3.new(-30, 0, -116),
+	}
+
+	for idx, pos in ipairs(propSpots) do
+		local cf = groundCF * CFrame.new(pos)
+		if biome.PropType == "Desert" then
+			-- Classic-stud Cactus!
+			makeStud(parent, "CactusStem_" .. idx, Vector3.new(2.0, 6.2, 2.0), cf * CFrame.new(0, 3.1, 0), Color3.fromRGB(72, 162, 68))
+			makeStud(parent, "CactusArmL_" .. idx, Vector3.new(1.4, 2.8, 1.4), cf * CFrame.new(-1.6, 4.0, 0), Color3.fromRGB(72, 162, 68))
+			makeStud(parent, "CactusArmR_" .. idx, Vector3.new(1.4, 2.4, 1.4), cf * CFrame.new(1.6, 3.4, 0), Color3.fromRGB(72, 162, 68))
+		elseif biome.PropType == "Autumn" then
+			makeStud(parent, "AutumnTrunk_" .. idx, Vector3.new(2.0, 5.5, 2.0), cf * CFrame.new(0, 2.75, 0), Color3.fromRGB(108, 66, 38))
+			local leafCol = if idx % 2 == 0 then Color3.fromRGB(224, 118, 36) else Color3.fromRGB(198, 68, 36)
+			makeStud(parent, "AutumnLeaf_" .. idx, Vector3.new(5.5, 4.2, 5.5), cf * CFrame.new(0, 7.2, 0), leafCol)
+		elseif biome.PropType == "Tundra" then
+			makeStud(parent, "IceSpire1_" .. idx, Vector3.new(2.6, 6.8, 2.6), cf * CFrame.new(0, 3.4, 0) * CFrame.Angles(0, math.rad(idx * 35), math.rad(8)), Color3.fromRGB(134, 224, 255))
+			makeStud(parent, "IceSpire2_" .. idx, Vector3.new(1.8, 4.0, 1.8), cf * CFrame.new(1.8, 2.0, 0.8) * CFrame.Angles(0, 0, math.rad(-14)), Color3.fromRGB(184, 244, 255))
+		elseif biome.PropType == "Swamp" then
+			makeStud(parent, "ShroomStem_" .. idx, Vector3.new(1.6, 3.4, 1.6), cf * CFrame.new(0, 1.7, 0), Color3.fromRGB(192, 186, 162))
+			makeStud(parent, "ShroomCap_" .. idx, Vector3.new(4.8, 1.8, 4.8), cf * CFrame.new(0, 4.1, 0), Color3.fromRGB(118, 212, 64))
+		elseif biome.PropType == "Crystal" then
+			makeStud(parent, "CrystalA_" .. idx, Vector3.new(2.2, 7.2, 2.2), cf * CFrame.new(0, 3.6, 0) * CFrame.Angles(0, math.rad(idx * 25), math.rad(10)), Color3.fromRGB(162, 86, 255), Enum.Material.Neon)
+			makeStud(parent, "CrystalB_" .. idx, Vector3.new(1.5, 4.4, 1.5), cf * CFrame.new(-1.6, 2.2, 0.6) * CFrame.Angles(0, 0, math.rad(-16)), Color3.fromRGB(98, 232, 255), Enum.Material.Neon)
+		elseif biome.PropType == "Volcano" then
+			makeStud(parent, "BasaltRock_" .. idx, Vector3.new(3.8, 4.2, 3.8), cf * CFrame.new(0, 2.1, 0), Color3.fromRGB(48, 42, 46))
+			makeStud(parent, "LavaCore_" .. idx, Vector3.new(2.2, 1.2, 2.2), cf * CFrame.new(0, 4.5, 0), Color3.fromRGB(255, 114, 28), Enum.Material.Neon)
+		elseif biome.PropType == "Storm" then
+			makeStud(parent, "PylonBase_" .. idx, Vector3.new(3.0, 2.0, 3.0), cf * CFrame.new(0, 1.0, 0), Color3.fromRGB(68, 82, 112))
+			makeStud(parent, "PylonPole_" .. idx, Vector3.new(1.4, 6.5, 1.4), cf * CFrame.new(0, 5.2, 0), Color3.fromRGB(98, 118, 152))
+			makeStud(parent, "PylonOrb_" .. idx, Vector3.new(2.2, 2.2, 2.2), cf * CFrame.new(0, 9.2, 0), Color3.fromRGB(118, 238, 255), Enum.Material.Neon)
+		elseif biome.PropType == "Abyss" then
+			makeStud(parent, "Obelisk_" .. idx, Vector3.new(2.6, 8.6, 2.6), cf * CFrame.new(0, 4.3, 0), Color3.fromRGB(28, 24, 42))
+			makeStud(parent, "AbyssRune_" .. idx, Vector3.new(2.8, 1.2, 2.8), cf * CFrame.new(0, 6.2, 0), Color3.fromRGB(192, 68, 255), Enum.Material.Neon)
+		elseif biome.PropType == "Celestial" then
+			makeStud(parent, "MarblePillar_" .. idx, Vector3.new(2.6, 8.2, 2.6), cf * CFrame.new(0, 4.1, 0), Color3.fromRGB(246, 248, 255))
+			makeStud(parent, "GoldCap_" .. idx, Vector3.new(3.2, 1.0, 3.2), cf * CFrame.new(0, 8.6, 0), Color3.fromRGB(255, 212, 68))
+		else
+			-- Meadow flowers & stud boulders
+			if idx % 2 == 0 then
+				makeStud(parent, "MeadowRock_" .. idx, Vector3.new(3.2, 1.8, 2.6), cf * CFrame.new(0, 0.9, 0), Color3.fromRGB(142, 150, 162))
+			else
+				makeStud(parent, "MeadowBush_" .. idx, Vector3.new(3.6, 2.4, 3.6), cf * CFrame.new(0, 1.2, 0), Color3.fromRGB(68, 156, 62))
+			end
+		end
+	end
+end
+
+function PlotBattleManager.BuildPlotBiome(plotId: number, bossLevel: number)
+	local pf = getPlotFolder(plotId)
+	local groundCF = getGroundRoadCF(plotId)
+	if not pf or not groundCF then return end
+	local arena = pf:FindFirstChild("TDArena")
+	if not arena then return end
+
+	local tpl = ensurePortalTemplate()
+	local biome = Biomes.Get(bossLevel)
+
+	-- 1. Re-color the battle-half Ground tiles (local Z <= -30) to match this Biome's palette!
+	local groundFolder = pf:FindFirstChild("Ground")
+	if groundFolder then
+		for _, d in ipairs(groundFolder:GetDescendants()) do
+			if d:IsA("BasePart") then
+				local lp = groundCF:PointToObjectSpace(d.Position)
+				if lp.Z <= -30 then
+					local gx = math.floor(lp.X / 12 + 0.5)
+					local gz = math.floor(lp.Z / 12 + 0.5)
+					d.Color = if (gx + gz) % 2 == 0 then biome.GroundColor1 else biome.GroundColor2
+				end
+			end
+		end
+	end
+
+	-- 2. Clear previous lanes, portals, pads, and biome props (KEEP BaseCastle untouched!)
+	for _, ch in ipairs(arena:GetChildren()) do
+		if ch.Name ~= "BaseCastle" and ch.Name ~= "ActiveEnemies" then
+			ch:Destroy()
+		end
+	end
+
+	-- 3. Rebuild Stud Lane Segments for ALL Portals (1, 2, or 3 portals!) + cache world waypoints!
+	local lanesFolder = Instance.new("Folder")
+	lanesFolder.Name = "BiomeLanes"
+	lanesFolder.Parent = arena
+
+	local allPortalWpsWorld: { { Vector3 } } = {}
+	local segId = 0
+
+	for pIdx, pDef in ipairs(biome.Portals) do
+		-- Spawn Ornate Full-Nether EnemyPortal at pDef.PortalPos
+		if tpl then
+			local ep = tpl:Clone()
+			ep.Name = if pIdx == 1 then "EnemyPortal" else ("EnemyPortal_" .. tostring(pIdx))
+			local portalWorldCF = groundCF * CFrame.new(pDef.PortalPos) * CFrame.Angles(0, math.rad(pDef.PortalYawDeg), 0)
+			if ep.PrimaryPart then
+				ep:PivotTo(portalWorldCF * CFrame.new(0, 0.4, 0))
+			end
+			ep.Parent = arena
+		end
+
+		local wpsWorld: { Vector3 } = {}
+		for _, wpLocal in ipairs(pDef.Waypoints) do
+			table.insert(wpsWorld, (groundCF * CFrame.new(wpLocal)).Position + Vector3.new(0, 0.35, 0))
+		end
+		table.insert(allPortalWpsWorld, wpsWorld)
+
+		-- Draw classic-stud sand lane + border along each segment!
+		for i = 1, #pDef.Waypoints - 1 do
+			local a = pDef.Waypoints[i]
+			local b = pDef.Waypoints[i + 1]
+			local diff = b - a
+			local len = Vector2.new(diff.X, diff.Z).Magnitude
+			if len > 0.5 then
+				segId += 1
+				local mid = (a + b) * 0.5
+				local yaw = math.atan2(diff.X, diff.Z)
+				local segCF = groundCF * CFrame.new(mid.X, 0, mid.Z) * CFrame.Angles(0, yaw, 0)
+				makeStud(lanesFolder, "LaneBorder_" .. segId, Vector3.new(11.4, 0.22, len + 11.4), segCF * CFrame.new(0, 0.11, 0), biome.LaneBorderColor)
+				makeStud(lanesFolder, "LaneSand_" .. segId, Vector3.new(9.4, 0.34, len + 9.4), segCF * CFrame.new(0, 0.17, 0), biome.LaneColor)
+			end
+		end
+	end
+
+	-- 4. Build BRIGHT-GREEN Classic-Stud Placement Plates (4 on Lv.1/2, 5 on Lv.3 ... up to 10 MAX!)
+	local padsFolder = Instance.new("Folder")
+	padsFolder.Name = "TowerPads"
+	padsFolder.Parent = arena
+
+	local plateWorldPositions: { Vector3 } = {}
+	for k = 1, biome.PlateCount do
+		local lp = biome.Plates[k]
+		if not lp then break end
+		local padCF = groundCF * CFrame.new(lp.X, 0, lp.Z)
+		local padModel = Instance.new("Model")
+		padModel.Name = "TowerPad_" .. tostring(k)
+		padModel:SetAttribute("PlateIndex", k)
+		padModel:SetAttribute("PlotId", plotId)
+		padModel.Parent = padsFolder
+
+		local outer = makeStud(padModel, "PadOuter", Vector3.new(7.4, 0.52, 7.4), padCF * CFrame.new(0, 0.26, 0), Color3.fromRGB(62, 72, 86))
+		padModel.PrimaryPart = outer
+		-- Bright Lime-Green Classic-Stud Plate (NO blue/yellow!)
+		local core = makeStud(padModel, "PadCore", Vector3.new(5.8, 0.72, 5.8), padCF * CFrame.new(0, 0.36, 0), Color3.fromRGB(92, 242, 96))
+
+		-- Press [E] ProximityPrompt to place currently held hero onto this Green Plate!
+		local prompt = Instance.new("ProximityPrompt")
+		prompt.Name = "PlacePlatePrompt"
+		prompt.ActionText = "Place Hero"
+		prompt.ObjectText = "Troop Plate #" .. tostring(k)
+		prompt.KeyboardKeyCode = Enum.KeyCode.E
+		prompt.HoldDuration = 0
+		prompt.MaxActivationDistance = 12
+		prompt.RequiresLineOfSight = false
+		prompt.Enabled = false -- Client HotbarController enables when player holds a hero & plate is empty!
+		prompt:SetAttribute("PlateIndex", k)
+		prompt:SetAttribute("PlotId", plotId)
+		prompt.Parent = core
+
+		table.insert(plateWorldPositions, Vector3.new(core.Position.X, core.Position.Y + core.Size.Y * 0.5, core.Position.Z))
+	end
+
+	-- 5. Light Biome-Themed Stud Props around edges
+	local propsFolder = Instance.new("Folder")
+	propsFolder.Name = "BiomeProps"
+	propsFolder.Parent = arena
+	buildBiomeProps(propsFolder, groundCF, biome)
+
+	-- Update battle state caches
+	local st = plotStates[plotId]
+	if st then
+		st.BiomeLevel = biome.Level
+		st.PortalWaypointsWorld = allPortalWpsWorld
+		st.PlatePositionsWorld = plateWorldPositions
+	end
+end
+
+function PlotBattleManager.GetPlateWorldPos(plotId: number, plateIndex: number): Vector3?
+	local st = plotStates[plotId]
+	if st and st.PlatePositionsWorld[plateIndex] then
+		return st.PlatePositionsWorld[plateIndex]
+	end
+	local pf = getPlotFolder(plotId)
+	local arena = if pf then pf:FindFirstChild("TDArena") else nil
+	local pads = if arena then arena:FindFirstChild("TowerPads") else nil
+	local pad = if pads then pads:FindFirstChild("TowerPad_" .. tostring(plateIndex)) else nil
+	local core = if pad then pad:FindFirstChild("PadCore") else nil
+	if core and core:IsA("BasePart") then
+		return Vector3.new(core.Position.X, core.Position.Y + core.Size.Y * 0.5, core.Position.Z)
+	end
+	return nil
+end
+
+function PlotBattleManager.GetPlateCount(plotId: number): number
+	local st = plotStates[plotId]
+	if st then
+		return #st.PlatePositionsWorld
+	end
+	return 4
+end
+
+-- ============================================================
+-- CLASSIC OLD-ROBLOX STUD ENEMY & BOSS BUILDER
+-- ============================================================
+local function buildStudEnemy(
+	parent: Instance,
+	biome: Biomes.BiomeDef,
+	isBoss: boolean,
+	isTough: boolean,
+	spawnPos: Vector3,
+	maxHp: number
+): (Model, BasePart, Frame, TextLabel, number)
+	local scale = if isBoss then 2.35 elseif isTough then 1.28 else 1.0
+	local mainCol = if isBoss then biome.BossColor else biome.MinionColor
+	local accCol = if isBoss then biome.BossAccent else biome.MinionAccent
+
+	local mdl = Instance.new("Model")
+	mdl.Name = if isBoss then ("Boss_" .. biome.BossName) else ("Enemy_" .. biome.MinionName)
+
+	local function part(name: string, sz: Vector3, off: Vector3, col: Color3, mat: Enum.Material?)
+		local p = makeStud(mdl, name, sz * scale, CFrame.new(spawnPos + off * scale), col, mat, false)
+		return p
+	end
+
+	local root: Part
+	local headHeight = 3.8 * scale
+	local halfH = 0
+
+	if biome.MinionShape == "Slime" then
+		root = part("Body", Vector3.new(2.8, 2.2, 2.8), Vector3.new(0, 1.1, 0), mainCol)
+		part("InnerCore", Vector3.new(1.8, 1.4, 1.8), Vector3.new(0, 1.2, 0), accCol)
+		part("EyeL", Vector3.new(0.4, 0.45, 0.2), Vector3.new(-0.6, 1.4, -1.42), Color3.fromRGB(16, 16, 22))
+		part("EyeR", Vector3.new(0.4, 0.45, 0.2), Vector3.new(0.6, 1.4, -1.42), Color3.fromRGB(16, 16, 22))
+		headHeight = 3.0 * scale
+		halfH = 1.1 * scale
+	elseif biome.MinionShape == "Golem" then
+		root = part("Torso", Vector3.new(2.6, 2.6, 1.8), Vector3.new(0, 2.8, 0), mainCol)
+		part("LegL", Vector3.new(1.1, 1.6, 1.3), Vector3.new(-0.7, 0.8, 0), mainCol)
+		part("LegR", Vector3.new(1.1, 1.6, 1.3), Vector3.new(0.7, 0.8, 0), mainCol)
+		part("ArmL", Vector3.new(1.0, 2.5, 1.1), Vector3.new(-1.85, 2.6, 0), accCol)
+		part("ArmR", Vector3.new(1.0, 2.5, 1.1), Vector3.new(1.85, 2.6, 0), accCol)
+		part("Head", Vector3.new(1.5, 1.3, 1.4), Vector3.new(0, 4.7, 0), mainCol)
+		part("Visor", Vector3.new(1.1, 0.3, 0.2), Vector3.new(0, 4.75, -0.72), accCol, Enum.Material.Neon)
+		headHeight = 5.8 * scale
+		halfH = 2.8 * scale
+	elseif biome.MinionShape == "Wraith" then
+		root = part("Cloak", Vector3.new(2.2, 3.2, 1.6), Vector3.new(0, 2.4, 0), mainCol)
+		part("Hood", Vector3.new(1.6, 1.6, 1.6), Vector3.new(0, 4.6, 0), mainCol)
+		part("EyeL", Vector3.new(0.32, 0.32, 0.2), Vector3.new(-0.34, 4.65, -0.82), accCol, Enum.Material.Neon)
+		part("EyeR", Vector3.new(0.32, 0.32, 0.2), Vector3.new(0.34, 4.65, -0.82), accCol, Enum.Material.Neon)
+		part("AuraRing", Vector3.new(2.8, 0.32, 2.8), Vector3.new(0, 1.2, 0), accCol, Enum.Material.Neon)
+		headHeight = 5.8 * scale
+		halfH = 2.4 * scale
+	else
+		-- Goblin / Skeleton / Knight blocky classic-stud warrior!
+		root = part("Torso", Vector3.new(2.0, 2.0, 1.1), Vector3.new(0, 2.6, 0), mainCol)
+		part("LegL", Vector3.new(0.9, 1.6, 1.0), Vector3.new(-0.5, 0.8, 0), Color3.fromRGB(58, 48, 44))
+		part("LegR", Vector3.new(0.9, 1.6, 1.0), Vector3.new(0.5, 0.8, 0), Color3.fromRGB(58, 48, 44))
+		part("ArmL", Vector3.new(0.8, 1.8, 0.85), Vector3.new(-1.45, 2.6, -0.2), accCol)
+		part("ArmR", Vector3.new(0.8, 1.8, 0.85), Vector3.new(1.45, 2.6, -0.2), accCol)
+		part("Head", Vector3.new(1.35, 1.35, 1.35), Vector3.new(0, 4.3, 0), if biome.MinionShape == "Skeleton" then Color3.fromRGB(234, 240, 248) else accCol)
+		part("EyeL", Vector3.new(0.24, 0.24, 0.16), Vector3.new(-0.28, 4.38, -0.68), if isBoss then Color3.fromRGB(255, 58, 68) else Color3.fromRGB(16, 16, 22), if isBoss then Enum.Material.Neon else Enum.Material.Plastic)
+		part("EyeR", Vector3.new(0.24, 0.24, 0.16), Vector3.new(0.28, 4.38, -0.68), if isBoss then Color3.fromRGB(255, 58, 68) else Color3.fromRGB(16, 16, 22), if isBoss then Enum.Material.Neon else Enum.Material.Plastic)
+		if biome.MinionShape == "Knight" then
+			part("Helm", Vector3.new(1.58, 0.65, 1.58), Vector3.new(0, 5.05, 0), Color3.fromRGB(82, 86, 98))
+			part("Blade", Vector3.new(0.28, 2.6, 0.55), Vector3.new(1.45, 3.6, -0.95), accCol)
+		end
+		headHeight = 5.4 * scale
+		halfH = 2.6 * scale
+	end
+
+	-- Giant Golden Stud Crown on Bosses!
+	if isBoss then
+		local crownY = (headHeight / scale) - 0.1
+		part("BossCrown", Vector3.new(1.9, 0.65, 1.9), Vector3.new(0, crownY, 0), Color3.fromRGB(255, 212, 48), Enum.Material.Neon)
+		part("BossCrownGem", Vector3.new(0.55, 0.55, 0.3), Vector3.new(0, crownY, -0.95), Color3.fromRGB(255, 62, 112), Enum.Material.Neon)
+		headHeight += 1.4 * scale
+	end
+
+	mdl.PrimaryPart = root
+	mdl.Parent = parent
+
+	-- Crisp Overhead HP Bar (Comic Neue Angular Bold!)
+	local bb = Instance.new("BillboardGui")
+	bb.Name = "EnemyHpGui"
+	bb.Adornee = root
+	bb.Size = if isBoss then UDim2.fromOffset(148, 38) else UDim2.fromOffset(92, 24)
+	bb.StudsOffset = Vector3.new(0, (headHeight - halfH) + 1.4, 0)
+	bb.AlwaysOnTop = true
+	bb.MaxDistance = 120
+	bb.Parent = root
+
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.fromScale(1, 0.54)
+	bg.Position = UDim2.fromScale(0, 0.44)
+	bg.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
+	bg.BorderSizePixel = 0
+	bg.Parent = bb
+	local c1 = Instance.new("UICorner"); c1.CornerRadius = UDim.new(0, 5); c1.Parent = bg
+	local s1 = Instance.new("UIStroke"); s1.Color = Color3.fromRGB(10, 12, 16); s1.Thickness = 2.5; s1.Parent = bg
+
+	local fill = Instance.new("Frame")
+	fill.Size = UDim2.fromScale(1, 1)
+	fill.BackgroundColor3 = if isBoss then Color3.fromRGB(255, 62, 92) else Color3.fromRGB(92, 238, 102)
+	fill.BorderSizePixel = 0
+	fill.Parent = bg
+	local c2 = Instance.new("UICorner"); c2.CornerRadius = UDim.new(0, 5); c2.Parent = fill
+
+	local hpLbl = Instance.new("TextLabel")
+	hpLbl.Size = UDim2.fromScale(1, 0.48)
+	hpLbl.Position = UDim2.fromScale(0, 0)
+	hpLbl.BackgroundTransparency = 1
+	hpLbl.FontFace = Constants.GAME_FONT
+	hpLbl.Text = if isBoss then ("BOSS " .. biome.BossName) else Constants.FormatNumber(maxHp)
+	hpLbl.TextColor3 = if isBoss then Color3.fromRGB(255, 224, 92) else Color3.fromRGB(255, 255, 255)
+	hpLbl.TextScaled = true
+	hpLbl.Parent = bb
+	local st = Instance.new("UIStroke"); st.Color = Color3.fromRGB(12, 14, 20); st.Thickness = 2.4; st.Parent = hpLbl
+
+	return mdl, root, fill, hpLbl, halfH
+end
+
+-- ============================================================
+-- BATTLE STATE HELPERS
+-- ============================================================
+local function clearPlotEnemies(st: PlotBattleState)
+	for _, e in ipairs(st.Enemies) do
+		if e.Model.Parent then
+			e.Model:Destroy()
+		end
+	end
+	table.clear(st.Enemies)
+	table.clear(st.SpawnQueue)
+end
+
+local function pushBattleHud(st: PlotBattleState, force: boolean?)
+	local owner = st.Owner
+	if not owner or not owner.Parent then return end
+	local now = os.clock()
+	if not force and now - st.LastHudSyncAt < 0.15 then return end
+	st.LastHudSyncAt = now
+
+	local biome = Biomes.Get(st.BiomeLevel)
+	local bossHp, bossMaxHp, bossName: string? = nil, nil, nil
+	for _, e in ipairs(st.Enemies) do
+		if e.IsBoss then
+			bossHp = math.max(0, math.floor(e.Hp))
+			bossMaxHp = math.floor(e.MaxHp)
+			bossName = e.Name
+			break
+		end
+	end
+
+	BattleStateUpdate:FireClient(owner, {
+		Active = st.Active,
+		Wave = st.Wave,
+		MaxWaves = 10,
+		BiomeLevel = biome.Level,
+		BiomeName = biome.Name,
+		BaseHp = math.max(0, math.floor(st.BaseHp)),
+		BaseMaxHp = math.floor(st.BaseMaxHp),
+		PlateCount = biome.PlateCount,
+		BossName = bossName,
+		BossHp = bossHp,
+		BossMaxHp = bossMaxHp,
+	})
+end
+
+local function enqueueWave(st: PlotBattleState, waveNum: number)
+	table.clear(st.SpawnQueue)
+	local biome = Biomes.Get(st.BiomeLevel)
+	local numPortals = math.max(1, #st.PortalWaypointsWorld)
+	st.Wave = waveNum
+
+	if waveNum >= 10 then
+		-- WAVE 10: GIANT BIOME BOSS + 2 Escorts!
+		table.insert(st.SpawnQueue, { IsBoss = true, Tough = false, PathIdx = 1 })
+		for k = 1, 2 do
+			table.insert(st.SpawnQueue, { IsBoss = false, Tough = true, PathIdx = ((k - 1) % numPortals) + 1 })
+		end
+		if st.Owner and st.Owner.Parent then
+			ToastMessage:FireClient(st.Owner, "BOSS WAVE: " .. biome.BossName .. "!")
+		end
+	else
+		local count = 4 + waveNum
+		for k = 1, count do
+			local isTough = (waveNum >= 4 and k % 3 == 0)
+			table.insert(st.SpawnQueue, {
+				IsBoss = false,
+				Tough = isTough,
+				PathIdx = ((k - 1) % numPortals) + 1,
+			})
+		end
+	end
+
+	st.NextSpawnAt = os.clock() + 0.65
+	pushBattleHud(st, true)
+end
+
+local function spawnOneQueuedEnemy(st: PlotBattleState)
+	local item = table.remove(st.SpawnQueue, 1)
+	if not item then return end
+
+	local pf = getPlotFolder(st.PlotId)
+	local arena = if pf then pf:FindFirstChild("TDArena") else nil
+	if not arena then return end
+
+	local enemiesFolder = arena:FindFirstChild("ActiveEnemies")
+	if not enemiesFolder then
+		local f = Instance.new("Folder")
+		f.Name = "ActiveEnemies"
+		f.Parent = arena
+		enemiesFolder = f
+	end
+
+	local biome = Biomes.Get(st.BiomeLevel)
+	local wps = st.PortalWaypointsWorld[item.PathIdx] or st.PortalWaypointsWorld[1]
+	if not wps or #wps < 2 then return end
+
+	local waveMult = 1 + (st.Wave - 1) * 0.15
+	local maxHp = if item.IsBoss
+		then biome.BossHp
+		elseif item.Tough then math.floor(biome.MinionHp * waveMult * 1.65)
+		else math.floor(biome.MinionHp * waveMult)
+	local spd = if item.IsBoss then biome.BossSpeed elseif item.Tough then biome.MinionSpeed * 0.85 else biome.MinionSpeed
+	local gold = if item.IsBoss then biome.BossGold elseif item.Tough then math.floor(biome.MinionGold * 1.6) else biome.MinionGold
+
+	local mdl, root, hpFill, hpLbl, halfH = buildStudEnemy(enemiesFolder, biome, item.IsBoss, item.Tough, wps[1], maxHp)
+	nextEnemyId += 1
+
+	local enemy: EnemyObj = {
+		Id = nextEnemyId,
+		IsBoss = item.IsBoss,
+		Name = if item.IsBoss then biome.BossName else biome.MinionName,
+		Model = mdl,
+		Root = root,
+		HpFill = hpFill,
+		HpText = hpLbl,
+		Hp = maxHp,
+		MaxHp = maxHp,
+		Speed = spd,
+		Gold = gold,
+		HeartsMin = biome.BossHeartsMin,
+		HeartsMax = biome.BossHeartsMax,
+		PathIndex = item.PathIdx,
+		WaypointsWorld = wps,
+		WpIndex = 2,
+		Progress = 0,
+		SlowFactor = 0,
+		SlowUntil = 0,
+		BobPhase = math.random() * math.pi * 2,
+		HalfHeight = halfH,
+	}
+	table.insert(st.Enemies, enemy)
+	if item.IsBoss then
+		pushBattleHud(st, true)
+	end
+end
+
+local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, slowFactor: number?, slowDur: number?, now: number)
+	local e = st.Enemies[enemyIdx]
+	if not e then return end
+	e.Hp -= dmg
+	if slowFactor and slowFactor > 0 and slowDur and slowDur > 0 then
+		e.SlowFactor = math.max(e.SlowFactor, slowFactor)
+		e.SlowUntil = math.max(e.SlowUntil, now + slowDur)
+	end
+
+	if st.Owner and st.Owner.Parent then
+		DamagePopup:FireClient(st.Owner, e.Root.Position + Vector3.new(0, 1.8, 0), math.floor(dmg))
+	end
+
+	if e.Hp <= 0 then
+		-- KILLED!
+		local owner = st.Owner
+		if owner and owner.Parent then
+			local profile = DataManager.Get(owner)
+			local coinMult = profile.CoinLevel or 1
+			local totalGold = math.max(1, math.floor(e.Gold * coinMult))
+			if onAddPendingCoins then
+				onAddPendingCoins(st.PlotId, totalGold)
+			end
+			if e.IsBoss then
+				local heartsDrop = math.random(e.HeartsMin, e.HeartsMax)
+				profile.BossHearts = (profile.BossHearts or 0) + heartsDrop
+				profile.Wins = (profile.Wins or 0) + 1
+				DataManager.UpdateLeaderstats(owner)
+				if onSavePlayer then onSavePlayer(owner) end
+				if onSyncPlayer then onSyncPlayer(owner) end
+				ToastMessage:FireClient(owner, string.format("BOSS SLAIN! +%d Boss Hearts", heartsDrop))
+			end
+		end
+		if e.Model.Parent then e.Model:Destroy() end
+		table.remove(st.Enemies, enemyIdx)
+		if e.IsBoss then
+			pushBattleHud(st, true)
+		end
+	else
+		local ratio = math.clamp(e.Hp / math.max(1, e.MaxHp), 0, 1)
+		e.HpFill.Size = UDim2.fromScale(ratio, 1)
+		if not e.IsBoss then
+			e.HpText.Text = Constants.FormatNumber(math.ceil(e.Hp))
+		end
+	end
+end
+
+-- ============================================================
+-- PUBLIC LIFECYCLE & COMBAT HOOKS
+-- ============================================================
+function PlotBattleManager.BindPlot(plotId: number, owner: Player)
+	local profile = DataManager.Get(owner)
+	local biomeLvl = profile.BossLevel or 1
+	local maxHp = Constants.GetBaseMaxHp(profile.BaseHpLevel or 1)
+
+	local st = plotStates[plotId]
+	if st then
+		clearPlotEnemies(st)
+	else
+		st = {
+			PlotId = plotId,
+			Owner = owner,
+			BiomeLevel = biomeLvl,
+			Active = false,
+			Wave = 1,
+			BaseHp = maxHp,
+			BaseMaxHp = maxHp,
+			Enemies = {},
+			SpawnQueue = {},
+			NextSpawnAt = 0,
+			WaveClearDelayUntil = 0,
+			TroopCooldowns = {},
+			LastHudSyncAt = 0,
+			PortalWaypointsWorld = {},
+			PlatePositionsWorld = {},
+		}
+		plotStates[plotId] = st
+	end
+	st.Owner = owner
+	st.BiomeLevel = biomeLvl
+	st.BaseMaxHp = maxHp
+	st.BaseHp = maxHp
+	st.Wave = 1
+	st.Active = false
+
+	PlotBattleManager.BuildPlotBiome(plotId, biomeLvl)
+	PlotBattleManager.RefreshTroopState(plotId)
+end
+
+function PlotBattleManager.UnbindPlot(plotId: number)
+	local st = plotStates[plotId]
+	if not st then return end
+	clearPlotEnemies(st)
+	st.Owner = nil
+	st.Active = false
+	st.Wave = 1
+	PlotBattleManager.BuildPlotBiome(plotId, 1)
+end
+
+function PlotBattleManager.OnBossLevelUpgraded(plotId: number, newBossLevel: number)
+	local st = plotStates[plotId]
+	if not st then return end
+	clearPlotEnemies(st)
+	st.BiomeLevel = newBossLevel
+	st.Wave = 1
+	st.BaseHp = st.BaseMaxHp
+	PlotBattleManager.BuildPlotBiome(plotId, newBossLevel)
+	if st.Active then
+		enqueueWave(st, 1)
+	else
+		pushBattleHud(st, true)
+	end
+end
+
+function PlotBattleManager.OnBaseHpUpgraded(plotId: number, newBaseHpLevel: number)
+	local st = plotStates[plotId]
+	if not st then return end
+	local newMax = Constants.GetBaseMaxHp(newBaseHpLevel)
+	local diff = math.max(0, newMax - st.BaseMaxHp)
+	st.BaseMaxHp = newMax
+	st.BaseHp = math.min(newMax, st.BaseHp + diff)
+	pushBattleHud(st, true)
+end
+
+function PlotBattleManager.RefreshTroopState(plotId: number)
+	local st = plotStates[plotId]
+	if not st or not st.Owner or not st.Owner.Parent then return end
+	local profile = DataManager.Get(st.Owner)
+	local troopCount = #(profile.PlacedUnits or {})
+
+	if troopCount == 0 then
+		if st.Active or #st.Enemies > 0 then
+			clearPlotEnemies(st)
+			st.Active = false
+			st.Wave = 1
+			st.BaseHp = st.BaseMaxHp
+		end
+		pushBattleHud(st, true)
+	elseif not st.Active then
+		st.Active = true
+		st.BaseHp = st.BaseMaxHp
+		enqueueWave(st, 1)
+	end
+end
+
+-- Slot 1 Weapon (Fist / Sword): Modest manual melee damage to nearest enemy in front of player!
+function PlotBattleManager.HandlePlayerMelee(player: Player, plotId: number)
+	local st = plotStates[plotId]
+	if not st or not st.Active or #st.Enemies == 0 then return end
+	local char = player.Character
+	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
+	if not hrp or not hrp:IsA("BasePart") then return end
+
+	local profile = DataManager.Get(player)
+	local wDef = Constants.WEAPONS[profile.WeaponId or Constants.STARTER_WEAPON] or Constants.WEAPONS.Fist
+	-- Modest weapon damage (scales gently with DamageLevel, intentionally smaller than Troop DPS!)
+	local dmg = math.max(5, math.floor(wDef.Damage * (1 + ((profile.DamageLevel or 1) - 1) * 0.12)))
+
+	local bestIdx: number? = nil
+	local bestDist = 16.0
+	for i, e in ipairs(st.Enemies) do
+		local d = (e.Root.Position - hrp.Position).Magnitude
+		if d < bestDist then
+			bestDist = d
+			bestIdx = i
+		end
+	end
+	if bestIdx then
+		damageEnemy(st, bestIdx, dmg, nil, nil, os.clock())
+	end
+end
+
+function PlotBattleManager.Start(callbacks: {
+	AddPendingCoins: (plotId: number, amount: number) -> (),
+	SyncPlayer: (player: Player) -> (),
+	SavePlayer: (player: Player) -> (),
+})
+	onAddPendingCoins = callbacks.AddPendingCoins
+	onSyncPlayer = callbacks.SyncPlayer
+	onSavePlayer = callbacks.SavePlayer
+
+	ensurePortalTemplate()
+
+	-- Initialize default Biome 1 (4 bright-green plates) on all 6 plots cleanly at server boot!
+	for pid = 1, 6 do
+		if not plotStates[pid] then
+			plotStates[pid] = {
+				PlotId = pid,
+				Owner = nil,
+				BiomeLevel = 1,
+				Active = false,
+				Wave = 1,
+				BaseHp = Constants.BASE_STARTING_HP,
+				BaseMaxHp = Constants.BASE_STARTING_HP,
+				Enemies = {},
+				SpawnQueue = {},
+				NextSpawnAt = 0,
+				WaveClearDelayUntil = 0,
+				TroopCooldowns = {},
+				LastHudSyncAt = 0,
+				PortalWaypointsWorld = {},
+				PlatePositionsWorld = {},
+			}
+		end
+		PlotBattleManager.BuildPlotBiome(pid, 1)
+	end
+
+	-- Main 20Hz Battle Tick Loop across all 6 plots!
+	task.spawn(function()
+		local lastTick = os.clock()
+		while true do
+			task.wait(0.05)
+			local now = os.clock()
+			local dt = math.clamp(now - lastTick, 0.01, 0.12)
+			lastTick = now
+
+			for pid, st in pairs(plotStates) do
+				local owner = st.Owner
+				if not st.Active or not owner or not owner.Parent then
+					continue
+				end
+
+				local profile = DataManager.Get(owner)
+				if #(profile.PlacedUnits or {}) == 0 then
+					PlotBattleManager.RefreshTroopState(pid)
+					continue
+				end
+
+				local speedMult = Constants.GetGameSpeedMultiplier(profile.GameSpeedLevel or 1, profile.Has2xSpeedPass)
+				local dmgMult = 1 + ((profile.DamageLevel or 1) - 1) * 0.25
+
+				-- 1. Spawn queued enemies
+				if #st.SpawnQueue > 0 and now >= st.NextSpawnAt then
+					spawnOneQueuedEnemy(st)
+					st.NextSpawnAt = now + (0.95 / speedMult)
+				end
+
+				-- 2. Move active enemies along their portal polyline toward BaseCastle
+				local defeated = false
+				for i = #st.Enemies, 1, -1 do
+					local e = st.Enemies[i]
+					local curSlow = if now < e.SlowUntil then e.SlowFactor else 0
+					local moveDist = e.Speed * (1 - curSlow) * speedMult * dt
+					local targetWp = e.WaypointsWorld[e.WpIndex]
+					if targetWp then
+						local curPos = Vector3.new(e.Root.Position.X, targetWp.Y, e.Root.Position.Z)
+						local toWp = targetWp - curPos
+						local dist = toWp.Magnitude
+						if dist <= moveDist then
+							curPos = targetWp
+							e.WpIndex += 1
+						else
+							curPos += (toWp / dist) * moveDist
+						end
+						e.Progress += moveDist
+
+						local nextWp = e.WaypointsWorld[e.WpIndex]
+						if not nextWp then
+							-- Enemy reached BaseCastle!
+							if e.IsBoss then
+								st.BaseHp = 0
+							else
+								st.BaseHp = math.max(0, st.BaseHp - Constants.MINION_BASE_DAMAGE)
+							end
+							if e.Model.Parent then e.Model:Destroy() end
+							table.remove(st.Enemies, i)
+							pushBattleHud(st, true)
+							if st.BaseHp <= 0 then
+								defeated = true
+								break
+							end
+						else
+							local lookTarget = Vector3.new(nextWp.X, curPos.Y, nextWp.Z)
+							local bob = math.abs(math.sin(now * 8 * speedMult + e.BobPhase)) * 0.35
+							local cf = if (lookTarget - curPos).Magnitude > 0.05
+								then CFrame.lookAt(curPos + Vector3.new(0, e.HalfHeight + bob, 0), lookTarget + Vector3.new(0, e.HalfHeight + bob, 0))
+								else CFrame.new(curPos + Vector3.new(0, e.HalfHeight + bob, 0))
+							e.Model:PivotTo(cf)
+						end
+					end
+				end
+
+				if defeated then
+					clearPlotEnemies(st)
+					st.BaseHp = st.BaseMaxHp
+					ToastMessage:FireClient(owner, "BASE DEFEATED! Restarting Wave 1")
+					enqueueWave(st, 1)
+					continue
+				end
+
+				-- 3. Troop Attack AI (face target + shoot within Range + splash + slow!)
+				local pf = getPlotFolder(pid)
+				local placedFolder = if pf then pf:FindFirstChild("PlacedUnits") else nil
+				if placedFolder and #st.Enemies > 0 then
+					for _, entry in ipairs(profile.PlacedUnits) do
+						local mdl = placedFolder:FindFirstChild(entry.Id)
+						if not mdl or not mdl:IsA("Model") then continue end
+
+						local stats = Units.GetStatsAtLevel(entry.UnitId, entry.Level or 1)
+						local def = Units.ById[entry.UnitId] or Units.List[1]
+						local unitPos = mdl:GetPivot().Position
+
+						-- Find furthest-along enemy within Range
+						local bestIdx: number? = nil
+						local bestProg = -1
+						for eIdx, e in ipairs(st.Enemies) do
+							local dXZ = Vector2.new(e.Root.Position.X - unitPos.X, e.Root.Position.Z - unitPos.Z).Magnitude
+							if dXZ <= stats.Range and e.Progress > bestProg then
+								bestProg = e.Progress
+								bestIdx = eIdx
+							end
+						end
+
+						if bestIdx then
+							local target = st.Enemies[bestIdx]
+							-- Smoothly face target on XZ plane
+							local flatTarget = Vector3.new(target.Root.Position.X, unitPos.Y, target.Root.Position.Z)
+							if (flatTarget - unitPos).Magnitude > 0.2 then
+								mdl:PivotTo(CFrame.lookAt(unitPos, flatTarget))
+							end
+
+							local nextShot = st.TroopCooldowns[entry.Id] or 0
+							if now >= nextShot then
+								st.TroopCooldowns[entry.Id] = now + (stats.Cooldown / speedMult)
+								local dealtDmg = math.max(1, math.floor(stats.Damage * dmgMult))
+								local targetPos = target.Root.Position
+
+								ProjectileFx:FireClient(
+									owner,
+									unitPos + Vector3.new(0, 2.2, 0),
+									targetPos,
+									def.AccentColor,
+									stats.SplashRadius
+								)
+
+								if stats.SplashRadius > 0 then
+									for eIdx = #st.Enemies, 1, -1 do
+										local cand = st.Enemies[eIdx]
+										if (cand.Root.Position - targetPos).Magnitude <= stats.SplashRadius then
+											damageEnemy(st, eIdx, dealtDmg, stats.SlowFactor, stats.SlowDuration, now)
+										end
+									end
+								else
+									damageEnemy(st, bestIdx, dealtDmg, stats.SlowFactor, stats.SlowDuration, now)
+								end
+							end
+						end
+					end
+				end
+
+				-- 4. Wave progression (Wave 1 -> 9 -> 10 Boss -> Loop back to Wave 1!)
+				if #st.SpawnQueue == 0 and #st.Enemies == 0 then
+					if st.WaveClearDelayUntil == 0 then
+						st.WaveClearDelayUntil = now + (1.4 / speedMult)
+					elseif now >= st.WaveClearDelayUntil then
+						st.WaveClearDelayUntil = 0
+						local nextWave = if st.Wave >= 10 then 1 else (st.Wave + 1)
+						enqueueWave(st, nextWave)
+					end
+				else
+					st.WaveClearDelayUntil = 0
+				end
+
+				pushBattleHud(st, false)
+			end
+		end
+	end)
+end
+
+return PlotBattleManager

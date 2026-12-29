@@ -14,7 +14,10 @@ local Constants = {
 	GACHA_MULTI_COUNT = 5,
 	MAX_PARTY_SIZE = 5,      -- Legacy alias (= MAX_EQUIPPED_UNITS: Hotbar Slots 2..6!)
 	MAX_EQUIPPED_UNITS = 5,  -- Hotbar Slot 1 is Weapon, Slots 2..6 are 5 Equipped Units!
-	MAX_PLACED_UNITS = 12,   -- Max defenders placed on your battle plot
+	MAX_PLACED_UNITS = 10,   -- Max defenders placed on green plates (scales by Biome 4..10!)
+	BASE_STARTING_HP = 100,
+	BASE_HP_PER_LEVEL = 50,
+	MINION_BASE_DAMAGE = 25,
 	STARTER_WEAPON = "Fist",
 	STARTER_UNITS = {} :: { string }, -- Start empty; players roll for free & buy heroes!
 
@@ -49,15 +52,16 @@ local Constants = {
 	GEMS_PER_WAVE_CLEARED = 15,
 	VICTORY_BONUS_GEMS = 120,
 
-	-- 3 Color-Coded Upgrade Boards (Red / Green / Blue)
+	-- 3 Color-Coded Upgrade Boards (Purple Left / Tall Blue Center / Green Right)
 	UPGRADE_MAX_LEVEL = 15,
 	UPGRADE_MAX_BY_KIND = {
-		BossLevel = 15,
-		GameSpeed = 9,   -- 1.0x -> 3.0x (+0.25x per level)
+		BossLevel = 10,   -- 10 Unique Biomes (1 Level = 1 Biome!)
+		GameSpeed = 101,  -- 1.00x -> 2.00x (+0.01x per level, x2 Gamepass multiplies on top!)
 		Luck = 15,
-		RollSlots = 6,   -- 1 pedestal -> 6 pedestals max!
-		Damage = 15,     -- +25% damage per level
-		Coins = 15,
+		RollSlots = 6,    -- 1 pedestal -> 6 pedestals max!
+		Damage = 15,      -- +25% damage per level
+		Coins = 15,       -- x1 -> x15 coins
+		BaseHp = 20,      -- 100 -> 1050 Base Castle HP (+50 HP per level)
 	} :: { [string]: number },
 
 	-- On-Plot 6-Pedestal Lever Hero Roll Machine (FREE to pull; active slots scale 1..6 via RollSlots upgrade!)
@@ -87,14 +91,9 @@ local ROLL_SLOT_COSTS = {
 	25000,  -- 5 -> 6 slots (MAX)
 }
 
--- Game Speed costs Purple Gems!
-local SPEED_COSTS = {
-	50, 120, 250, 500, 900, 1500, 2500, 4000,
-}
-
--- Boss Level costs Boss Hearts (dropped by defeating Bosses!)
+-- Boss Level costs Boss Hearts (grindy 10 -> 40 -> 110... rewarding biome jumps!)
 local BOSS_HEART_COSTS = {
-	1, 2, 3, 5, 8, 12, 18, 25, 35, 50, 70, 95, 130, 180,
+	10, 40, 110, 260, 620, 1450, 3400, 7800, 18000,
 }
 
 function Constants.GetMaxUpgradeLevel(kind: string): number
@@ -104,10 +103,19 @@ end
 function Constants.GetUpgradeCurrency(kind: string): "Coins" | "BossHearts" | "Gems"
 	if kind == "BossLevel" then
 		return "BossHearts"
-	elseif kind == "GameSpeed" then
-		return "Gems"
 	end
 	return "Coins"
+end
+
+function Constants.GetGameSpeedMultiplier(level: number, has2xSpeedPass: boolean?): number
+	local lvl = math.clamp(math.floor(level or 1), 1, 101)
+	local base = 1.0 + (lvl - 1) * 0.01
+	return if has2xSpeedPass then base * 2.0 else base
+end
+
+function Constants.GetBaseMaxHp(baseHpLevel: number): number
+	local lvl = math.max(1, math.floor(baseHpLevel or 1))
+	return Constants.BASE_STARTING_HP + (lvl - 1) * Constants.BASE_HP_PER_LEVEL
 end
 
 function Constants.GetUpgradeCost(kind: string, currentLevel: number): number
@@ -117,11 +125,14 @@ function Constants.GetUpgradeCost(kind: string, currentLevel: number): number
 		return 0
 	end
 	if kind == "BossLevel" then
-		return BOSS_HEART_COSTS[lvl] or math.floor(lvl * 15)
+		return BOSS_HEART_COSTS[lvl] or math.floor(10 * (2.6 ^ (lvl - 1)))
 	elseif kind == "RollSlots" then
 		return ROLL_SLOT_COSTS[lvl] or 25000
 	elseif kind == "GameSpeed" then
-		return SPEED_COSTS[lvl] or 100000
+		-- Starts at 1,000 Coins (1.00x -> 1.01x) and scales smoothly for serious progression!
+		return math.floor(1000 * (1.075 ^ (lvl - 1)) + 0.5)
+	elseif kind == "BaseHp" then
+		return math.floor(150 * (1.65 ^ (lvl - 1)) + 0.5)
 	end
 	return STANDARD_COSTS[lvl] or math.floor(100 * (2.5 ^ (lvl - 1)))
 end

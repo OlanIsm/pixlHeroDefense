@@ -11,6 +11,7 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local DataManager = require(script:WaitForChild("DataManager"))
 local StageManager = require(script:WaitForChild("StageManager"))
+local PlotBattleManager = require(script:WaitForChild("PlotBattleManager"))
 local HeroModels = require(Shared:WaitForChild("HeroModels"))
 
 local RequestAction = Remotes.Get("RequestAction")
@@ -153,6 +154,7 @@ local function releasePlot(player: Player)
 	plotPendingCoins[id] = 0
 	PlotCoinUpdate:FireAllClients(id, 0, 0, 0)
 	setPlotClaimPromptsEnabled(id, nil, false)
+	PlotBattleManager.UnbindPlot(id)
 	local pf = getPlotFolder(id)
 	if pf then
 		pf:SetAttribute("OwnerUserId", 0)
@@ -219,9 +221,18 @@ local function spawnPlacedUnitModel(plotId: number, ownerUserId: number, entry: 
 	local def = Units.ById[entry.UnitId]
 	if not def then return end
 
-	local worldPos = roadCF:PointToWorldSpace(Vector3.new(entry.LocalPos[1], entry.LocalPos[2], entry.LocalPos[3]))
+	local worldPos: Vector3
+	if entry.PlateIndex then
+		local platePos = PlotBattleManager.GetPlateWorldPos(plotId, entry.PlateIndex)
+		worldPos = platePos or roadCF:PointToWorldSpace(Vector3.new(entry.LocalPos[1], entry.LocalPos[2], entry.LocalPos[3]))
+	else
+		worldPos = roadCF:PointToWorldSpace(Vector3.new(entry.LocalPos[1], entry.LocalPos[2], entry.LocalPos[3]))
+	end
 	local hero = HeroModels.BuildCharacter(entry.UnitId, Vector3.zero)
 	hero.Name = entry.Id
+	if entry.PlateIndex then
+		hero:SetAttribute("PlateIndex", entry.PlateIndex)
+	end
 
 	local root = hero.PrimaryPart
 	if root then
@@ -275,10 +286,36 @@ local function rebuildPlayerPlacedUnits(player: Player, plotId: number)
 	local placedFolder = pf:FindFirstChild("PlacedUnits")
 	if placedFolder then placedFolder:ClearAllChildren() end
 	local profile = DataManager.Get(player)
+	local maxPlates = PlotBattleManager.GetPlateCount(plotId)
+	local usedPlates: { [number]: boolean } = {}
+	local kept: { DataManager.PlacedUnitEntry } = {}
 	for _, entry in ipairs(profile.PlacedUnits or {}) do
-		spawnPlacedUnitModel(plotId, player.UserId, entry)
+		local pIdx = entry.PlateIndex
+		if not pIdx or pIdx < 1 or pIdx > maxPlates or usedPlates[pIdx] then
+			pIdx = nil
+			for k = 1, maxPlates do
+				if not usedPlates[k] then
+					pIdx = k
+					break
+				end
+			end
+		end
+		if pIdx then
+			usedPlates[pIdx] = true
+			entry.PlateIndex = pIdx
+			table.insert(kept, entry)
+			spawnPlacedUnitModel(plotId, player.UserId, entry)
+		else
+			table.insert(profile.InventoryUnits, {
+				InstanceId = entry.Id,
+				UnitId = entry.UnitId,
+				Level = entry.Level,
+			})
+		end
 	end
+	profile.PlacedUnits = kept
 	updatePlotWaveInfoBoard(plotId, profile)
+	PlotBattleManager.RefreshTroopState(plotId)
 end
 
 handleRemovePlotUnit = function(player: Player, placedId: string)
@@ -312,6 +349,7 @@ handleRemovePlotUnit = function(player: Player, placedId: string)
 	if mdl then mdl:Destroy() end
 
 	updatePlotWaveInfoBoard(pid, profile)
+	PlotBattleManager.RefreshTroopState(pid)
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
 
@@ -343,9 +381,75 @@ local function handlePickUpAllUnits(player: Player)
 	if placedFolder then placedFolder:ClearAllChildren() end
 
 	updatePlotWaveInfoBoard(pid, profile)
+	PlotBattleManager.RefreshTroopState(pid)
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
 	ToastMessage:FireClient(player, string.format("Picked up %d Troops", count))
+end
+
+-- Place 1-to-1 Hero from Hotbar/Backpack squarely onto Bright-Green Plate #plateIndex (Press [E]!)
+local function handlePlaceOnPlate(player: Player, instanceId: any, plateIndex: any)
+	if type(instanceId) ~= "string" or type(plateIndex) ~= "number" then return end
+	local pid = playerPlots[player.UserId]
+	if not pid then return end
+	local roadCF = getPlotRoadAnchorCF(pid)
+	if not roadCF then return end
+
+	local pIdx = math.floor(plateIndex)
+	local maxPlates = PlotBattleManager.GetPlateCount(pid)
+	if pIdx < 1 or pIdx > maxPlates then return end
+
+	local profile = DataManager.Get(player)
+	if #profile.PlacedUnits >= math.min(Constants.MAX_PLACED_UNITS, maxPlates) then
+		ToastMessage:FireClient(player, string.format("Max %d Troops on this Biome", maxPlates))
+		return
+	end
+
+	for _, existing in ipairs(profile.PlacedUnits) do
+		if existing.PlateIndex == pIdx then
+			return
+		end
+	end
+
+	local foundIdx: number? = nil
+	local foundInst: DataManager.UnitInstance? = nil
+	for i, inst in ipairs(profile.InventoryUnits) do
+		if inst.InstanceId == instanceId then
+			foundIdx = i
+			foundInst = inst
+			break
+		end
+	end
+	if not foundIdx or not foundInst then return end
+
+	local plateWorld = PlotBattleManager.GetPlateWorldPos(pid, pIdx)
+	if not plateWorld then return end
+	local localPos = roadCF:PointToObjectSpace(plateWorld)
+
+	table.remove(profile.InventoryUnits, foundIdx)
+	local hbIdx = table.find(profile.HotbarIds, instanceId)
+	if hbIdx then
+		table.remove(profile.HotbarIds, hbIdx)
+	end
+
+	local entry: DataManager.PlacedUnitEntry = {
+		Id = foundInst.InstanceId,
+		UnitId = foundInst.UnitId,
+		Level = foundInst.Level,
+		PlateIndex = pIdx,
+		LocalPos = { localPos.X, localPos.Y, localPos.Z },
+		Yaw = 0,
+	}
+	table.insert(profile.PlacedUnits, entry)
+	spawnPlacedUnitModel(pid, player.UserId, entry)
+	updatePlotWaveInfoBoard(pid, profile)
+	PlotBattleManager.RefreshTroopState(pid)
+
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+
+	local def = Units.ById[foundInst.UnitId]
+	ToastMessage:FireClient(player, "Deployed " .. (if def then def.Name else foundInst.UnitId))
 end
 
 -- True 1-to-1 placement: consumes the exact InstanceId from InventoryUnits & HotbarIds -> moves it to PlacedUnits!
@@ -507,7 +611,7 @@ local UPGRADE_META: { [string]: { Field: string, ShortName: string, FormatVal: (
 	GameSpeed = {
 		Field = "GameSpeedLevel",
 		ShortName = "Speed",
-		FormatVal = function(n) return string.format("%.2gx", 1 + (n - 1) * 0.25) end,
+		FormatVal = function(n) return string.format("%.2fx", Constants.GetGameSpeedMultiplier(n, false)) end,
 	},
 	Luck = {
 		Field = "LuckLevel",
@@ -528,6 +632,11 @@ local UPGRADE_META: { [string]: { Field: string, ShortName: string, FormatVal: (
 		Field = "CoinLevel",
 		ShortName = "Coins",
 		FormatVal = function(n) return "x" .. tostring(n) end,
+	},
+	BaseHp = {
+		Field = "BaseHpLevel",
+		ShortName = "Base HP",
+		FormatVal = function(n) return tostring(Constants.GetBaseMaxHp(n)) .. " HP" end,
 	},
 }
 
@@ -571,6 +680,13 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 
 	local nextLvl = curLvl + 1
 	profile[meta.Field] = nextLvl
+
+	if kind == "BossLevel" then
+		PlotBattleManager.OnBossLevelUpgraded(pid, nextLvl)
+		rebuildPlayerPlacedUnits(player, pid)
+	elseif kind == "BaseHp" then
+		PlotBattleManager.OnBaseHpUpgraded(pid, nextLvl)
+	end
 
 	updatePlotWaveInfoBoard(pid, profile)
 	DataManager.UpdateLeaderstats(player)
@@ -812,22 +928,12 @@ local function bindCoinCollectors()
 end
 bindCoinCollectors()
 
--- Periodic enemy-kill / defender coin drops into each active player's CoinCollector (scales with CoinBoost & Party!)
-task.spawn(function()
-	while true do
-		task.wait(2.0)
-		for _, player in ipairs(Players:GetPlayers()) do
-			local pid = playerPlots[player.UserId]
-			if pid then
-				local profile = DataManager.Get(player)
-				local coinMult = profile.CoinLevel or 1
-				local partyBonus = math.max(1, #profile.Party)
-				local drop = math.floor((35 + partyBonus * 20) * coinMult)
-				addPlotPendingCoins(pid, drop)
-			end
-		end
-	end
-end)
+-- Boot 10-Biome On-Plot Battle Engine (100% of Coins now come from defeating enemies & bosses!)
+PlotBattleManager.Start({
+	AddPendingCoins = addPlotPendingCoins,
+	SyncPlayer = StageManager.SyncPlayer,
+	SavePlayer = DataManager.SavePlayer,
+})
 
 RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any, arg2: any, arg3: any)
 	if action == "PullPlotLever" then
@@ -844,12 +950,19 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		handleBuyPlotUpgrade(player, arg1)
 	elseif action == "TeleportArea" then
 		handleTeleportArea(player, arg1)
+	elseif action == "PlaceOnPlate" then
+		handlePlaceOnPlate(player, arg1, arg2)
 	elseif action == "PlacePlotUnit" then
 		handlePlacePlotUnit(player, arg1, arg2, arg3)
 	elseif action == "RemovePlotUnit" then
 		handleRemovePlotUnit(player, arg1)
 	elseif action == "PickUpAllUnits" then
 		handlePickUpAllUnits(player)
+	elseif action == "MeleeAttack" then
+		local pid = playerPlots[player.UserId]
+		if pid then
+			PlotBattleManager.HandlePlayerMelee(player, pid)
+		end
 	end
 end)
 
@@ -857,6 +970,7 @@ local function onPlayerAdded(player: Player)
 	DataManager.LoadPlayer(player)
 	local pid = assignPlot(player)
 	if pid then
+		PlotBattleManager.BindPlot(pid, player)
 		rebuildPlayerPlacedUnits(player, pid)
 	end
 

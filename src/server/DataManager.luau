@@ -18,6 +18,7 @@ export type PlacedUnitEntry = {
 	Id: string,
 	UnitId: string,
 	Level: number,
+	PlateIndex: number?,
 	LocalPos: { number },
 	Yaw: number,
 }
@@ -27,18 +28,20 @@ export type PlayerProfile = {
 	Coins: number,
 	BossHearts: number,
 	Wins: number,
+	Has2xSpeedPass: boolean,
 	-- Weapon (Hotbar Slot 1)
 	WeaponId: string,
 	OwnedWeapons: { [string]: boolean },
-	-- Red Board (Battle)
+	-- Purple Board (Battle)
 	BossLevel: number,
 	GameSpeedLevel: number,
 	-- Green Board (Roll / Gacha)
 	LuckLevel: number,
 	RollSlotsLevel: number,
-	-- Blue Board (Stage Boost)
+	-- Tall Blue Center Board (Stage Boost)
 	DamageLevel: number,
 	CoinLevel: number,
+	BaseHpLevel: number,
 	OwnedUnits: { [string]: number },
 	UnitLevels: { [string]: number },
 	DiscoveredUnits: { [string]: boolean },
@@ -77,6 +80,7 @@ local function createDefaultProfile(): PlayerProfile
 		Coins = Constants.STARTING_LOBBY_COINS,
 		BossHearts = Constants.STARTING_BOSS_HEARTS,
 		Wins = 0,
+		Has2xSpeedPass = false,
 		WeaponId = Constants.STARTER_WEAPON,
 		OwnedWeapons = { [Constants.STARTER_WEAPON] = true },
 		BossLevel = 1,
@@ -85,6 +89,7 @@ local function createDefaultProfile(): PlayerProfile
 		RollSlotsLevel = 1, -- Starts at 1 pedestal per roll; upgrades up to 6!
 		DamageLevel = 1,
 		CoinLevel = 1,
+		BaseHpLevel = 1,
 		OwnedUnits = owned,
 		UnitLevels = levels,
 		DiscoveredUnits = discovered,
@@ -114,6 +119,7 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		Coins = if type(raw.Coins) == "number" then math.max(0, math.floor(raw.Coins)) else def.Coins,
 		BossHearts = if type(raw.BossHearts) == "number" then math.max(0, math.floor(raw.BossHearts)) else def.BossHearts,
 		Wins = if type(raw.Wins) == "number" then math.max(0, math.floor(raw.Wins)) else 0,
+		Has2xSpeedPass = raw.Has2xSpeedPass == true,
 		WeaponId = if type(raw.WeaponId) == "string" and Constants.WEAPONS[raw.WeaponId] then raw.WeaponId else Constants.STARTER_WEAPON,
 		OwnedWeapons = { [Constants.STARTER_WEAPON] = true },
 		BossLevel = clampLevel(raw.BossLevel, "BossLevel"),
@@ -122,6 +128,7 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		RollSlotsLevel = clampLevel(raw.RollSlotsLevel, "RollSlots"),
 		DamageLevel = clampLevel(raw.DamageLevel, "Damage"),
 		CoinLevel = clampLevel(raw.CoinLevel, "Coins"),
+		BaseHpLevel = clampLevel(raw.BaseHpLevel, "BaseHp"),
 		OwnedUnits = {},
 		UnitLevels = {},
 		DiscoveredUnits = {},
@@ -185,6 +192,7 @@ local function sanitizeProfile(raw: any): PlayerProfile
 					Id = if type(entry.Id) == "string" then entry.Id else ("u_" .. tostring(#profile.PlacedUnits + 1)),
 					UnitId = entry.UnitId,
 					Level = if type(entry.Level) == "number" then math.max(1, math.floor(entry.Level)) else 1,
+					PlateIndex = if type(entry.PlateIndex) == "number" then math.floor(entry.PlateIndex) else nil,
 					LocalPos = { entry.LocalPos[1], entry.LocalPos[2], entry.LocalPos[3] },
 					Yaw = if type(entry.Yaw) == "number" then entry.Yaw else 0,
 				})

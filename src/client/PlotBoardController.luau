@@ -52,7 +52,53 @@ local KIND_TO_STATION: { [string]: string } = {
 	RollSlots = "UpgradeStation_Green",
 	Damage = "UpgradeStation_Blue",
 	Coins = "UpgradeStation_Blue",
+	BaseHp = "UpgradeStation_Blue",
 }
+
+-- Crisp 100% Scale Base Castle Heart-Shield Icon for "Increase Base HP" (zero CDN lag!)
+local function addBaseHpBadge(parent: Instance, size: UDim2, pos: UDim2, zBase: number)
+	local wrap = Instance.new("Frame")
+	wrap.Name = "BaseHpBadge"
+	wrap.Size = size
+	wrap.Position = pos
+	wrap.BackgroundTransparency = 1
+	wrap.ZIndex = zBase
+	wrap.Parent = parent
+
+	local ar = Instance.new("UIAspectRatioConstraint")
+	ar.AspectRatio = 1
+	ar.Parent = wrap
+
+	local shield = Instance.new("Frame")
+	shield.Size = UDim2.fromScale(0.86, 0.88)
+	shield.Position = UDim2.fromScale(0.07, 0.06)
+	shield.BackgroundColor3 = Color3.fromRGB(255, 86, 108)
+	shield.ZIndex = zBase
+	shield.Parent = wrap
+	local sc = Instance.new("UICorner"); sc.CornerRadius = UDim.new(0.28, 0); sc.Parent = shield
+	local ss = Instance.new("UIStroke"); ss.Color = Color3.fromRGB(16, 18, 24); ss.Thickness = 4.5; ss.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; ss.Parent = shield
+	local sg = Instance.new("UIGradient"); sg.Color = ColorSequence.new(Color3.fromRGB(255, 134, 152), Color3.fromRGB(214, 38, 66)); sg.Rotation = 90; sg.Parent = shield
+
+	local crossV = Instance.new("Frame")
+	crossV.Size = UDim2.fromScale(0.24, 0.56)
+	crossV.Position = UDim2.fromScale(0.38, 0.22)
+	crossV.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	crossV.BorderSizePixel = 0
+	crossV.ZIndex = zBase + 2
+	crossV.Parent = shield
+	local cvc = Instance.new("UICorner"); cvc.CornerRadius = UDim.new(0.25, 0); cvc.Parent = crossV
+
+	local crossH = Instance.new("Frame")
+	crossH.Size = UDim2.fromScale(0.56, 0.24)
+	crossH.Position = UDim2.fromScale(0.22, 0.38)
+	crossH.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	crossH.BorderSizePixel = 0
+	crossH.ZIndex = zBase + 2
+	crossH.Parent = shield
+	local chc = Instance.new("UICorner"); chc.CornerRadius = UDim.new(0.25, 0); chc.Parent = crossH
+
+	return wrap
+end
 
 local STAR_SPARKLE_TEX = "rbxthumb://type=Asset&id=17368097932&w=150&h=150"
 
@@ -323,11 +369,11 @@ type RowSpec = {
 	Currency: ("Coins" | "BossHearts" | "Gems")?,
 }
 
-local function buildRow(parent: Instance, props: RowSpec): RowRef
+local function buildRow(parent: Instance, props: RowSpec, rowHeightScale: number?): RowRef
 	local row = Instance.new("Frame")
 	row.Name = props.Name
 	row.LayoutOrder = props.Order
-	row.Size = UDim2.fromScale(1, 0.465)
+	row.Size = UDim2.fromScale(1, rowHeightScale or 0.465)
 	row.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	row.ClipsDescendants = false
 	row.Parent = parent
@@ -365,6 +411,8 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 
 	if props.Kind == "Coins" then
 		addStackedCoinsBadge(iconBox, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
+	elseif props.Kind == "BaseHp" then
+		addBaseHpBadge(iconBox, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
 	elseif props.NoOutline then
 		addCleanIcon(iconBox, props.Icon, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
 	else
@@ -555,7 +603,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 				BtnShadowColor = Color3.fromRGB(84, 30, 134),
 				BtnBorder = Color3.fromRGB(62, 22, 104),
 				Kind = "GameSpeed",
-				Currency = "Gems",
+				Currency = "Coins",
 			},
 		},
 	},
@@ -633,6 +681,22 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 				BtnBorder = Color3.fromRGB(92, 52, 12),
 				Kind = "Coins",
 			},
+			{
+				Name = "BaseHpRow",
+				Order = 3,
+				Title = "Increase Base HP",
+				Icon = BOSS_HEART_ICON,
+				CardTop = Color3.fromRGB(255, 132, 152),
+				CardBot = Color3.fromRGB(218, 56, 86),
+				NeonBorder = Color3.fromRGB(255, 206, 214),
+				InnerDarkBorder = Color3.fromRGB(118, 24, 42),
+				BtnTop = Color3.fromRGB(255, 152, 168),
+				BtnBot = Color3.fromRGB(224, 64, 92),
+				BtnShadowColor = Color3.fromRGB(132, 28, 48),
+				BtnBorder = Color3.fromRGB(88, 18, 32),
+				Kind = "BaseHp",
+				Currency = "Coins",
+			},
 		},
 	},
 }
@@ -671,12 +735,13 @@ local function mountOnPlot(plotId: number)
 				if ch:IsA("SurfaceGui") then ch.Enabled = false end
 			end
 
+			local is3Row = #spec.Rows >= 3
 			local sg = Instance.new("SurfaceGui")
 			sg.Name = "Interactive_" .. spec.ModelName
 			sg.Adornee = boardFace
 			sg.Face = Enum.NormalId.Front
 			sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-			sg.CanvasSize = Vector2.new(640, 380)
+			sg.CanvasSize = if is3Row then Vector2.new(640, 560) else Vector2.new(640, 380)
 			sg.LightInfluence = 0
 			sg.Brightness = 1.18
 			sg.MaxDistance = 95
@@ -688,12 +753,12 @@ local function mountOnPlot(plotId: number)
 			root.BackgroundColor3 = spec.BgColor
 			root.ClipsDescendants = true
 			root.Parent = sg
-			addStudOverlay(root, 0.055, 0.095, 0.72, 0)
+			addStudOverlay(root, 0.055, if is3Row then 0.065 else 0.095, 0.72, 0)
 
 			local rowsContainer = Instance.new("Frame")
 			rowsContainer.Name = "Rows"
-			rowsContainer.Size = UDim2.fromScale(0.94, 0.90)
-			rowsContainer.Position = UDim2.fromScale(0.03, 0.05)
+			rowsContainer.Size = UDim2.fromScale(0.94, 0.92)
+			rowsContainer.Position = UDim2.fromScale(0.03, 0.04)
 			rowsContainer.BackgroundTransparency = 1
 			rowsContainer.ZIndex = 2
 			rowsContainer.Parent = root
@@ -701,11 +766,12 @@ local function mountOnPlot(plotId: number)
 			local list = Instance.new("UIListLayout")
 			list.SortOrder = Enum.SortOrder.LayoutOrder
 			list.VerticalAlignment = Enum.VerticalAlignment.Center
-			list.Padding = UDim.new(0.06, 0)
+			list.Padding = UDim.new(if is3Row then 0.032 else 0.06, 0)
 			list.Parent = rowsContainer
 
+			local rowH = if is3Row then 0.308 else 0.465
 			for _, rSpec in ipairs(spec.Rows) do
-				rowRefs[rSpec.Kind] = buildRow(rowsContainer, rSpec)
+				rowRefs[rSpec.Kind] = buildRow(rowsContainer, rSpec, rowH)
 			end
 
 			table.insert(mountedGuis, sg)
@@ -781,17 +847,18 @@ function PlotBoardController.Render(profile: any)
 	if not profile then return end
 
 	local coins = profile.Coins or 0
-	local gems = profile.Gems or 0
 	local hearts = profile.BossHearts or 0
-	-- Red Board
+	local has2x = profile.Has2xSpeedPass == true
+	-- Purple Left Board
 	updateRowUI("BossLevel", profile.BossLevel or 1, hearts, function(n) return "Lv." .. tostring(n) end)
-	updateRowUI("GameSpeed", profile.GameSpeedLevel or 1, gems, function(n) return string.format("%.2gx", 1 + (n - 1) * 0.25) end)
-	-- Green Board
+	updateRowUI("GameSpeed", profile.GameSpeedLevel or 1, coins, function(n) return string.format("%.2fx", Constants.GetGameSpeedMultiplier(n, has2x)) end)
+	-- Green Right Board
 	updateRowUI("Luck", profile.LuckLevel or 1, coins, function(n) return "x" .. tostring(n) end)
 	updateRowUI("RollSlots", profile.RollSlotsLevel or 1, coins, function(n) return tostring(n) end)
-	-- Blue Board
+	-- Tall Blue Center Board (3 Rows!)
 	updateRowUI("Damage", profile.DamageLevel or 1, coins, function(n) return string.format("+%d%%", (n - 1) * 25) end)
 	updateRowUI("Coins", profile.CoinLevel or 1, coins, function(n) return "x" .. tostring(n) end)
+	updateRowUI("BaseHp", profile.BaseHpLevel or 1, coins, function(n) return tostring(Constants.GetBaseMaxHp(n)) .. " HP" end)
 end
 
 -- Physical 3D Upgrade Board Juice:
