@@ -17,6 +17,8 @@ local SOUNDS = {
 	Error       = "rbxassetid://137327891291996", -- duolingo wrong
 	RngRoll     = "rbxassetid://70482547486758",  -- rng roll
 	RollEnd     = "rbxassetid://116393804286896", -- rollEnd
+	CountUp     = "rbxassetid://124541655253143", -- counting up sound effect
+	BuyMoney    = "rbxassetid://111553084702267", -- Buy money sfx
 	ModalPop    = "rbxassetid://139719503904449", -- soft UI click on modal open
 	Chime       = "rbxasset://sounds/victory.wav",
 	Shoot       = "rbxasset://sounds/switch.wav",
@@ -32,6 +34,8 @@ local SFX_NAME_MAP: { [string]: string } = {
 	Error       = "duolingo wrong",
 	RngRoll     = "rng roll",
 	RollEnd     = "rollEnd",
+	CountUp     = "counting up sound effect",
+	BuyMoney    = "Buy money sfx",
 }
 
 local function resolveSoundId(key: string): string
@@ -299,8 +303,53 @@ function SoundController.PlayRollEnd(pitch: number?)
 	playOneShot(resolveSoundId("RollEnd"), 0.24, pitch or 1.0)
 end
 
+local activeCountUpSound: Sound? = nil
+local countUpStopToken = 0
+
+function SoundController.PlayCountUp(durationSec: number?)
+	if not sfxEnabled then return end
+	countUpStopToken += 1
+	local myToken = countUpStopToken
+	pcall(function()
+		if not activeCountUpSound or not activeCountUpSound.Parent then
+			local s = Instance.new("Sound")
+			s.Name = "ActiveCountUpSFX"
+			s.SoundId = resolveSoundId("CountUp")
+			s.Volume = 0.16
+			s.Looped = true
+			s.Parent = SoundService
+			activeCountUpSound = s
+		end
+		local snd = activeCountUpSound :: Sound
+		snd.SoundId = resolveSoundId("CountUp")
+		snd.Volume = 0.16
+		if not snd.IsPlaying then
+			snd.TimePosition = 0
+			snd:Play()
+		end
+		local hold = math.clamp(durationSec or 0.30, 0.16, 1.5)
+		task.delay(hold, function()
+			if countUpStopToken == myToken and activeCountUpSound then
+				activeCountUpSound:Stop()
+			end
+		end)
+	end)
+end
+
+function SoundController.StopCountUp()
+	countUpStopToken += 1
+	if activeCountUpSound and activeCountUpSound.IsPlaying then
+		activeCountUpSound:Stop()
+	end
+end
+
+function SoundController.PlayBuyMoney()
+	SoundController.StopCountUp()
+	playOneShot(resolveSoundId("BuyMoney"), 0.22, 1.0)
+end
+
 function SoundController.PlayGachaReveal(rarity: string)
-	if rarity == "Legendary" or rarity == "Mythic" or rarity == "Secret" then
+	if rarity == "Divine" or rarity == "Secret" or rarity == "Mythic" or rarity == "Legendary" then
 		SoundController.PlayRollEnd(1.08)
 	elseif rarity == "Epic" then
 		SoundController.PlayRollEnd(1.04)

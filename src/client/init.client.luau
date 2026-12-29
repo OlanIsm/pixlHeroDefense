@@ -94,6 +94,7 @@ HotbarController.Start({
 CoinCollectorController.Start({
 	ReserveCurrency = ui.ReserveCurrencyPickup,
 	DeliverCurrency = ui.DeliverCurrencyChunk,
+	PlayCurrencyBurst = ui.PlayCurrencyBurstToHUD,
 })
 
 print(string.format("[%s Client] Ready (v%s)", Constants.GAME_NAME, Constants.VERSION))

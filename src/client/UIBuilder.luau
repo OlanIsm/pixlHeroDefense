@@ -26,7 +26,7 @@ local ICONS = {
 	Quests = "rbxassetid://17368118782",      -- Glossy Quest Scroll / Note Icon (Simulator Icon Pack!)
 	BossHeart = "rbxassetid://109869490475403", -- Custom Boss Heart currency icon
 	PurpleGem = "rbxassetid://15402880202",   -- Transparent outlined purple gem
-	Coins = "rbxassetid://132123388448433",   -- Transparent outlined gold coins
+	Coins = "rbxassetid://132459073906689",   -- Custom Outlined Gold Star Coin PNG!
 	SmallGem = "rbxassetid://15402880202",
 	GemPile = "rbxassetid://15402885986",
 	GemBag = "rbxassetid://15402892798",
@@ -229,6 +229,8 @@ end
 
 type CurrencyTracker = {
 	Row: Frame,
+	IconWrap: Frame,
+	IconImage: string,
 	Label: TextLabel,
 	BaseLabelPos: UDim2,
 	RowScale: UIScale,
@@ -313,6 +315,8 @@ local function makeCleanStatRow(parent: Instance, name: string, iconImage: strin
 
 	return {
 		Row = row,
+		IconWrap = iconWrap,
+		IconImage = iconImage,
 		Label = lbl,
 		BaseLabelPos = lbl.Position,
 		RowScale = rowScale,
@@ -359,13 +363,14 @@ local function animateTrackerTo(tr: CurrencyTracker, newValue: number, durationS
 		return
 	end
 
-	-- Gained currency! Crisp fast count-up + elastic BOING pop-out on hit!
+	-- Gained currency! Crisp fast count-up + counting up SFX + elastic BOING pop-out on hit!
 	task.spawn(function()
+		local dur = durationSec or 0.24
+		SoundController.PlayCountUp(dur + 0.08)
 		tr.Label.TextColor3 = Color3.fromRGB(255, 255, 255)
-		TweenService:Create(tr.RowScale, TweenInfo.new(0.11, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.24 }):Play()
-		TweenService:Create(tr.IconScale, TweenInfo.new(0.11, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.32 }):Play()
+		TweenService:Create(tr.RowScale, TweenInfo.new(0.11, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.22 }):Play()
+		TweenService:Create(tr.IconScale, TweenInfo.new(0.11, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.30 }):Play()
 
-		local dur = durationSec or 0.20
 		local t0 = os.clock()
 		while tr.AnimToken == myToken do
 			local a = math.clamp((os.clock() - t0) / dur, 0, 1)
@@ -380,7 +385,6 @@ local function animateTrackerTo(tr: CurrencyTracker, newValue: number, durationS
 		if tr.AnimToken == myToken then
 			tr.Displayed = newValue
 			tr.Label.Text = Constants.FormatNumber(newValue)
-			-- Elastic spring settle back to 1.0 + warm color restore!
 			TweenService:Create(tr.RowScale, TweenInfo.new(0.30, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
 			TweenService:Create(tr.IconScale, TweenInfo.new(0.30, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
 			TweenService:Create(tr.Label, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextColor3 = tr.BaseColor }):Play()
@@ -1400,6 +1404,16 @@ function UIBuilder.Create(callbacks: {
 	end
 
 	-- ============================================================
+	-- SCREEN-SPACE CURRENCY BURST LAYER (PNG Icons Explode -> Hover -> Swoop into HUD!)
+	-- ============================================================
+	local currencyBurstLayer = Instance.new("Frame")
+	currencyBurstLayer.Name = "CurrencyBurstLayer"
+	currencyBurstLayer.Size = UDim2.fromScale(1, 1)
+	currencyBurstLayer.BackgroundTransparency = 1
+	currencyBurstLayer.ZIndex = 24
+	currencyBurstLayer.Parent = gui
+
+	-- ============================================================
 	-- BORDERLESS FLOATING FEEDBACK LAYER (Pure WHITE text + BLACK outline ONLY — ZERO box!)
 	-- ============================================================
 	local floatNotifLayer = Instance.new("Frame")
@@ -2153,13 +2167,179 @@ function UIBuilder.Create(callbacks: {
 		animateTrackerTo(tr, vis, 0.16)
 	end
 
+	-- Reusable Screen-Space PNG Burst -> Hover -> Swoop directly into HUD Currency GUI (Coins / Gems / BossHearts!)
+	-- No "+nominal" text: pure lively burst of PNG icons, pause, then curved swoop into the HUD icon + count-up SFX + Buy Money SFX at finish!
+	function api.PlayCurrencyBurstToHUD(currencyKey: string, totalAmount: number, worldOrigin: Vector3?, iconCount: number?)
+		local tr = trackersByKey[currencyKey]
+		if not tr or totalAmount <= 0 then return end
+
+		local count = math.clamp(iconCount or 14, 6, 22)
+		api.ReserveCurrencyPickup(currencyKey, totalAmount)
+
+		-- Project 3D world origin to 2D screen coordinates (fallback to center of viewport!)
+		local vpSize = gui.AbsoluteSize
+		local startX = vpSize.X * 0.5
+		local startY = vpSize.Y * 0.52
+		local cam = workspace.CurrentCamera
+		if cam and worldOrigin then
+			local sp, onScreen = cam:WorldToViewportPoint(worldOrigin)
+			if onScreen and sp.Z > 0 then
+				startX = math.clamp(sp.X, 90, math.max(120, vpSize.X - 90))
+				startY = math.clamp(sp.Y, 90, math.max(120, vpSize.Y - 120))
+			end
+		end
+
+		local baseChunk = math.floor(totalAmount / count)
+		local remainder = totalAmount - baseChunk * count
+		local arrivedCount = 0
+
+		for i = 1, count do
+			local chunkVal = baseChunk + (if i <= remainder then 1 else 0)
+			task.spawn(function()
+				local sz = math.random(38, 52)
+				local ico = Instance.new("ImageLabel")
+				ico.Name = "BurstIcon_" .. currencyKey
+				ico.AnchorPoint = Vector2.new(0.5, 0.5)
+				ico.Size = UDim2.fromOffset(sz, sz)
+				ico.Position = UDim2.fromOffset(startX, startY)
+				ico.BackgroundTransparency = 1
+				ico.Image = tr.IconImage
+				ico.ScaleType = Enum.ScaleType.Fit
+				ico.Rotation = math.random(-22, 22)
+				ico.ZIndex = 25
+				ico.Parent = currencyBurstLayer
+
+				local sc = Instance.new("UIScale")
+				sc.Scale = 0.15
+				sc.Parent = ico
+
+				-- Stage 1: Explosive radial burst outward with elastic pop!
+				local angle = ((i - 1) / count) * math.pi * 2 + (math.random() - 0.5) * 0.42
+				local dist = 65 + math.random() * 95
+				local burstX = math.clamp(startX + math.cos(angle) * dist, 40, math.max(60, vpSize.X - 40))
+				local burstY = math.clamp(startY + math.sin(angle) * dist * 0.85 - 18, 40, math.max(60, vpSize.Y - 40))
+
+				TweenService:Create(sc, TweenInfo.new(0.20, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.05 }):Play()
+				TweenService:Create(ico, TweenInfo.new(0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+					Position = UDim2.fromOffset(burstX, burstY),
+					Rotation = ico.Rotation + math.random(-35, 35),
+				}):Play()
+
+				-- Stage 2: Brief juicy float/hover pause before swooping into the GUI!
+				local pauseDur = 0.24 + (i - 1) * 0.022 + math.random() * 0.04
+				local tPause0 = os.clock()
+				while ico.Parent and os.clock() - tPause0 < pauseDur do
+					local elapsed = os.clock() - tPause0
+					if elapsed > 0.22 then
+						local bob = math.sin((elapsed - 0.22) * 14 + i) * 3.5
+						ico.Position = UDim2.fromOffset(burstX, burstY + bob)
+					end
+					RunService.RenderStepped:Wait()
+				end
+				if not ico.Parent then return end
+
+				-- Stage 3: Curved quadratic Bezier swoop straight into the target Currency Icon on the HUD!
+				local fromPos = Vector2.new(ico.Position.X.Offset, ico.Position.Y.Offset)
+				local sideSign = if i % 2 == 0 then 1 else -1
+				local flyDur = 0.34 + math.random() * 0.08
+				local tFly0 = os.clock()
+				local lastTrailAt = 0
+
+				while ico.Parent do
+					local a = math.clamp((os.clock() - tFly0) / flyDur, 0, 1)
+					-- Snappy accelerating pull into HUD icon
+					local ease = a * a * (1.3 - 0.3 * a)
+
+					local targetAbs = tr.IconWrap.AbsolutePosition + tr.IconWrap.AbsoluteSize * 0.5
+					local targetVec = Vector2.new(targetAbs.X, targetAbs.Y)
+					local dir = targetVec - fromPos
+					local perp = Vector2.new(-dir.Y, dir.X)
+					if perp.Magnitude > 1 then
+						perp = perp.Unit * (math.min(130, dir.Magnitude * 0.28) * sideSign)
+					end
+					local ctrl = fromPos:Lerp(targetVec, 0.45) + perp
+
+					local p1 = fromPos:Lerp(ctrl, ease)
+					local p2 = ctrl:Lerp(targetVec, ease)
+					local cur = p1:Lerp(p2, ease)
+
+					ico.Position = UDim2.fromOffset(cur.X, cur.Y)
+					ico.Rotation += 6 * sideSign
+					if a > 0.72 then
+						local sh = (a - 0.72) / 0.28
+						sc.Scale = math.max(0.35, 1.05 - sh * 0.70)
+					end
+
+					-- Subtle crisp white trail dots along the swoop curve!
+					local nowT = os.clock()
+					if nowT - lastTrailAt >= 0.032 and a < 0.90 then
+						lastTrailAt = nowT
+						local dot = Instance.new("Frame")
+						dot.AnchorPoint = Vector2.new(0.5, 0.5)
+						dot.Size = UDim2.fromOffset(10, 10)
+						dot.Position = UDim2.fromOffset(cur.X, cur.Y)
+						dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+						dot.BackgroundTransparency = 0.22
+						dot.BorderSizePixel = 0
+						dot.ZIndex = 24
+						dot.Parent = currencyBurstLayer
+						corner(dot, 6)
+						local tw = TweenService:Create(dot, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+							Size = UDim2.fromOffset(2, 2),
+							BackgroundTransparency = 1,
+						})
+						tw:Play()
+						tw.Completed:Connect(function()
+							if dot.Parent then dot:Destroy() end
+						end)
+					end
+
+					if a >= 1 then break end
+					RunService.RenderStepped:Wait()
+				end
+
+				if ico.Parent then ico:Destroy() end
+
+				-- Stage 4: Absorbed into Currency GUI! Count up + BOING!
+				arrivedCount += 1
+				if chunkVal > 0 then
+					api.DeliverCurrencyChunk(currencyKey, chunkVal)
+				end
+
+				-- Final icon arrived -> celebratory crisp "Buy money sfx" + extra juicy HUD pop!
+				if arrivedCount >= count then
+					SoundController.PlayBuyMoney()
+					TweenService:Create(tr.RowScale, TweenInfo.new(0.10, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.28 }):Play()
+					TweenService:Create(tr.IconScale, TweenInfo.new(0.10, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.38 }):Play()
+					task.delay(0.12, function()
+						TweenService:Create(tr.RowScale, TweenInfo.new(0.32, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+						TweenService:Create(tr.IconScale, TweenInfo.new(0.32, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+					end)
+				end
+			end)
+		end
+	end
+
 	function api.RenderState(state: any)
 		local profile = state.Profile
 		if not profile then return end
 
-		updateCurrencyTracker(bossHeartsRow, profile.BossHearts or 0)
-		updateCurrencyTracker(gemsRow, profile.Gems or 0)
-		updateCurrencyTracker(lobbyCoinsRow, profile.Coins or 0)
+		local char = player.Character
+		local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
+		local originPos: Vector3? = if hrp and hrp:IsA("BasePart") then hrp.Position + Vector3.new(0, 1.2, 0) else nil
+
+		local function syncCurrency(key: string, tr: CurrencyTracker, newVal: number)
+			if tr.Initialized and tr.Deferred == 0 and newVal > tr.ServerValue then
+				local delta = newVal - tr.ServerValue
+				local burstCount = math.clamp(math.floor(10 + math.log10(math.max(10, delta)) * 2.2), 10, 16)
+				api.PlayCurrencyBurstToHUD(key, delta, originPos, burstCount)
+			end
+			updateCurrencyTracker(tr, newVal)
+		end
+
+		syncCurrency("BossHearts", bossHeartsRow, profile.BossHearts or 0)
+		syncCurrency("Gems", gemsRow, profile.Gems or 0)
+		syncCurrency("Coins", lobbyCoinsRow, profile.Coins or 0)
 
 		local ownedMap = profile.OwnedUnits or {}
 		local levelsMap = profile.UnitLevels or {}

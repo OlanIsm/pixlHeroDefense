@@ -27,11 +27,12 @@ local GOLD_COLORS = {
 }
 
 local STAR_SPARKLE_TEX = "rbxthumb://type=Asset&id=17368097932&w=150&h=150" -- Crisp twinkling star glint!
-local SINGLE_COIN_ICON = "rbxassetid://132123388448433" -- Verified crisp transparent outlined gold star coin PNG!
+local SINGLE_COIN_ICON = "rbxassetid://132459073906689" -- Custom Outlined Gold Star Coin PNG!
 
 type PickupCallbacks = {
 	ReserveCurrency: ((currencyKey: string, amount: number) -> ())?,
 	DeliverCurrency: ((currencyKey: string, chunkAmount: number) -> ())?,
+	PlayCurrencyBurst: ((currencyKey: string, totalAmount: number, worldOrigin: Vector3?, iconCount: number?) -> ())?,
 }
 
 local pickupCallbacks: PickupCallbacks = {}
@@ -632,16 +633,12 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 		starGlints:Emit(24)
 		microSparkle:Emit(32)
 
-		local claimerPlayer: Player? = if claimerUserId then Players:GetPlayerByUserId(claimerUserId) else Players.LocalPlayer
-		CoinCollectorController.SpawnItemPickupFx(
-			anchor.Position + Vector3.new(0, 0.9, 0),
-			anchor.Position.Y,
-			claimerPlayer,
-			SINGLE_COIN_ICON,
-			claimedAmount,
-			"Coins",
-			5
-		)
+		local isLocalOwner = (claimerUserId == nil or claimerUserId == Players.LocalPlayer.UserId)
+		if isLocalOwner and pickupCallbacks.PlayCurrencyBurst then
+			-- Juicy 2D PNG burst -> hover -> swoop directly into HUD Currency GUI + count-up SFX + Buy Money SFX!
+			local burstCount = math.clamp(math.floor(10 + math.log10(math.max(10, claimedAmount)) * 2.5), 10, 18)
+			pickupCallbacks.PlayCurrencyBurst("Coins", claimedAmount, anchor.Position + Vector3.new(0, 1.2, 0), burstCount)
+		end
 		for _, ch in ipairs(pileFolder:GetChildren()) do
 			if ch:IsA("BasePart") then
 				local pop = TweenService:Create(ch, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.In), {

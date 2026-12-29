@@ -15,7 +15,7 @@ local PlotBoardController = {}
 
 local STUD_UI_TEX      = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 local CLOVER_ICON      = "rbxthumb://type=Asset&id=8975696466&w=150&h=150"
-local COINS_STACK_ICON = "rbxthumb://type=Asset&id=132123388448433&w=150&h=150"
+local COINS_STACK_ICON = "rbxassetid://132459073906689"
 local SWORD_ICON       = "rbxthumb://type=Asset&id=47433&w=150&h=150" -- Classic Roblox LinkedSword
 local SPEED_ARROW_ICON = "rbxassetid://15403015683"                   -- Glossy Right Arrow
 local PLAYER_SLOT_ICON = "rbxassetid://92109681457452"                -- Standing Character Icon

@@ -33,7 +33,7 @@ local PRELOAD_ASSET_IDS = {
 	"rbxassetid://109869490475403",  -- Boss Heart
 	"rbxassetid://98045667920759",   -- Boss Level
 	"rbxassetid://15402880202",      -- Purple Gem
-	"rbxassetid://132123388448433",  -- Gold Coins
+	"rbxassetid://132459073906689",  -- Gold Coins (outlined)
 	"rbxassetid://15403015683",      -- Speed Arrow
 	"rbxassetid://92109681457452",   -- Roll Slots
 	"rbxassetid://140451602298798",  -- Jazz 1
@@ -50,6 +50,8 @@ local PRELOAD_ASSET_IDS = {
 	"rbxassetid://70482547486758",   -- RNG Roll
 	"rbxassetid://116393804286896",  -- Roll End
 	"rbxassetid://128870158953504",  -- Drop Coin Bounce
+	"rbxassetid://124541655253143",  -- Counting Up Sound Effect
+	"rbxassetid://111553084702267",  -- Buy Money SFX
 }
 
 local function corner(parent: Instance, radius: number)
