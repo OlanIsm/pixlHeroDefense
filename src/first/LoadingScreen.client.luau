@@ -24,7 +24,8 @@ local STAR_SPARKLE_TEX = "rbxthumb://type=Asset&id=17368097932&w=150&h=150"
 -- Clean rbxassetid:// list ONLY (never pass rbxthumb:// or huge Workspace:GetDescendants() to PreloadAsync!)
 local PRELOAD_ASSET_IDS = {
 	TITLE_LOGO_ID,
-	"rbxassetid://95338657327605",   -- Units
+	"rbxassetid://107597280163164",  -- Troops Knight Helmet (outlined)
+	"rbxassetid://95338657327605",   -- Backpack
 	"rbxassetid://132000942692847",  -- Store
 	"rbxassetid://128940707580259",  -- Areas
 	"rbxassetid://127110909372919",  -- Index

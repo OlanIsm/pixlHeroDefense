@@ -18,7 +18,7 @@ local STUD_UI_TEX = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 
 -- Verified High-Res Marketplace Icons (Berry Basic UI + Simulator Icon Pack)
 local ICONS = {
-	Troops = "rbxthumb://type=Asset&id=13186053876&w=150&h=150", -- Crisp Knight Helmet icon for Troops!
+	Troops = "rbxassetid://107597280163164",                     -- Custom Outlined Knight Helmet (assets/icons/troops)!
 	Backpack = "rbxassetid://95338657327605",                     -- Glossy Backpack icon right above Hotbar!
 	Store = "rbxassetid://132000942692847",                       -- Glossy Shop Basket
 	Areas = "rbxassetid://128940707580259",   -- Glossy Teleport Portal
