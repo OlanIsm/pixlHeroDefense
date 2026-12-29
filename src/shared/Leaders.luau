@@ -169,19 +169,19 @@ local RAW_LEADERS: { RawLeader } = {
 	{ Id = "ldr_treasure_arch",  Name = "Lunar Empress Selene",    CartId = "cart_sapphire",  Rarity = "Mythic",    Chance = 10, IsBest = false, ModelUnitId = "blood_moon_witch",  Icon = "rbxassetid://105734917383618", Drop = 1.85, UpgGems = 6500 },
 	{ Id = "ldr_storm_emp",      Name = "Draco Rex Aurelius",      CartId = "cart_sapphire",  Rarity = "Mythic",    Chance = 4,  IsBest = true,  ModelUnitId = "golden_colossus",   Icon = "rbxassetid://113584988296497", Dmg = 2.25, Spd = 1.85, Coin = 2.35, Drop = 2.00, UpgGems = 8500 },
 
-	-- CART 4: ECLIPSE CART (85,000 Gems) — Slot #1 Custom Portrait + Ready for more!
+	-- CART 4: ECLIPSE CART (85,000 Gems) — Custom Leader Portraits!
 	{ Id = "ldr_inferno_over",   Name = "Tectonic Imperator Atlas",CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 40, IsBest = false, ModelUnitId = "godslayer",         Icon = "rbxassetid://140473104816802", Dmg = 2.65, UpgGems = 24000 },
-	{ Id = "ldr_blood_tycoon",   Name = "Blood Tycoon",            CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 28, IsBest = false, ModelUnitId = "astral_archon",     Coin = 2.90, UpgGems = 24000 },
-	{ Id = "ldr_valkyrie_prime", Name = "Valkyrie Prime",          CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 18, IsBest = false, ModelUnitId = "cosmic_hunter",     Spd = 2.10, UpgGems = 28000 },
-	{ Id = "ldr_abyss_coll",     Name = "Abyssal Collector",       CartId = "cart_crimson",   Rarity = "Secret",    Chance = 10, IsBest = false, ModelUnitId = "eclipse_matriarch", Drop = 2.35, UpgGems = 35000 },
-	{ Id = "ldr_demon_monarch",  Name = "Demon Monarch",           CartId = "cart_crimson",   Rarity = "Secret",    Chance = 4,  IsBest = true,  ModelUnitId = "world_bastion",     Dmg = 3.00, Spd = 2.25, Coin = 3.20, Drop = 2.50, UpgGems = 48000 },
+	{ Id = "ldr_blood_tycoon",   Name = "Blood Lord",              CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 28, IsBest = false, ModelUnitId = "astral_archon",     Icon = "rbxassetid://109750631174837", Coin = 2.90, UpgGems = 24000 },
+	{ Id = "ldr_valkyrie_prime", Name = "Zephyr Rex",              CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 18, IsBest = false, ModelUnitId = "cosmic_hunter",     Icon = "rbxassetid://123573087863603", Spd = 2.10, UpgGems = 28000 },
+	{ Id = "ldr_abyss_coll",     Name = "Aurora Freya",            CartId = "cart_crimson",   Rarity = "Secret",    Chance = 10, IsBest = false, ModelUnitId = "eclipse_matriarch", Icon = "rbxassetid://108772704224713", Drop = 2.35, UpgGems = 35000 },
+	{ Id = "ldr_demon_monarch",  Name = "Time King",               CartId = "cart_crimson",   Rarity = "Secret",    Chance = 4,  IsBest = true,  ModelUnitId = "world_bastion",     Icon = "rbxassetid://134115761962111", Dmg = 3.00, Spd = 2.25, Coin = 3.20, Drop = 2.50, UpgGems = 48000 },
 
-	-- CART 5: CELESTIAL CART (500,000 Gems)
-	{ Id = "ldr_solar_grand",    Name = "Solar Grandmaster",       CartId = "cart_celestial", Rarity = "Secret",    Chance = 40, IsBest = false, ModelUnitId = "nightfall_knight",  Dmg = 3.50, UpgGems = 120000 },
-	{ Id = "ldr_gold_augustus",  Name = "Golden Augustus",         CartId = "cart_celestial", Rarity = "Secret",    Chance = 28, IsBest = false, ModelUnitId = "rune_sage",         Coin = 3.85, UpgGems = 120000 },
-	{ Id = "ldr_chrono_seraph",  Name = "Chrono Seraph",           CartId = "cart_celestial", Rarity = "Divine",    Chance = 18, IsBest = false, ModelUnitId = "seraph_archer",     Spd = 2.50, UpgGems = 150000 },
-	{ Id = "ldr_astral_oracle",  Name = "Astral Oracle",           CartId = "cart_celestial", Rarity = "Divine",    Chance = 10, IsBest = false, ModelUnitId = "dawn_enchantress",  Drop = 3.00, UpgGems = 180000 },
-	{ Id = "ldr_divine_imp",     Name = "Divine Imperator",        CartId = "cart_celestial", Rarity = "Divine",    Chance = 4,  IsBest = true,  ModelUnitId = "sunblade_paladin",  Dmg = 4.20, Spd = 2.75, Coin = 4.50, Drop = 3.25, UpgGems = 240000 },
+	-- CART 5: CELESTIAL CART (500,000 Gems) — Custom Leader Portraits!
+	{ Id = "ldr_solar_grand",    Name = "Steam King",              CartId = "cart_celestial", Rarity = "Secret",    Chance = 40, IsBest = false, ModelUnitId = "nightfall_knight",  Icon = "rbxassetid://96161277603007",  Dmg = 3.50, UpgGems = 120000 },
+	{ Id = "ldr_gold_augustus",  Name = "Necromancer King",        CartId = "cart_celestial", Rarity = "Secret",    Chance = 28, IsBest = false, ModelUnitId = "rune_sage",         Icon = "rbxassetid://76275760122732",  Coin = 3.85, UpgGems = 120000 },
+	{ Id = "ldr_chrono_seraph",  Name = "Shadow Queen",            CartId = "cart_celestial", Rarity = "Divine",    Chance = 18, IsBest = false, ModelUnitId = "seraph_archer",     Icon = "rbxassetid://81901539456655",  Spd = 2.50, UpgGems = 150000 },
+	{ Id = "ldr_astral_oracle",  Name = "Necromancer Queen",       CartId = "cart_celestial", Rarity = "Divine",    Chance = 10, IsBest = false, ModelUnitId = "dawn_enchantress",  Icon = "rbxassetid://91441354852487",  Drop = 3.00, UpgGems = 180000 },
+	{ Id = "ldr_divine_imp",     Name = "Archon Demigod",          CartId = "cart_celestial", Rarity = "Divine",    Chance = 4,  IsBest = true,  ModelUnitId = "sunblade_paladin",  Icon = "rbxassetid://106698847561733", Dmg = 4.20, Spd = 2.75, Coin = 4.50, Drop = 3.25, UpgGems = 240000 },
 }
 
 Leaders.List = {} :: { LeaderDef }
