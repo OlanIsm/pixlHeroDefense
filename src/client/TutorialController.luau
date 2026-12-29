@@ -1,7 +1,10 @@
 --!strict
 
--- Interactive New-Player Guided Tutorial with Classic-Stud Chat Box,
--- 3D Glowing Guiding Beam + Bouncing 3D Target Arrow, and 2D GUI Pointer Arrow!
+-- Mandatory New-Player Guided Tutorial:
+-- * Clean Text-Only Green Classic-Stud Floating Box (NO character portrait, NO Skip, ZERO overlap!)
+-- * Marching Glowing Dashed 3D Light Path + Sharp Arrowhead (BulkMoveTo @30Hz)
+-- * Bouncing 3D Target Arrow + 2D Hotbar Slot 2 Pointer Arrow
+-- * Strict Step-by-Step Interaction Guard so new players can never get lost or soft-locked!
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,7 +14,6 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
-local Units = require(Shared:WaitForChild("Units"))
 
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
@@ -19,7 +21,8 @@ local TutorialController = {}
 
 local localPlayer = Players.LocalPlayer
 
-local STUD_TILE = "rbxassetid://6372755229"
+-- Exact circular-peg Classic Roblox Stud Texture used on Equip Best / Base buttons!
+local STUD_UI_TEX = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 local DOWN_ARROW_ICON = "rbxassetid://17368169201" -- DevJoob Down Arrow icon
 
 type TutorialCallbacks = {
@@ -31,7 +34,7 @@ local callbacksRef: TutorialCallbacks? = nil
 local tutorialGui: ScreenGui? = nil
 local active = false
 local completed = false
-local currentStep = 0 -- 1=Roll, 2=Buy, 3=Equip&Place, 4=ClaimCoins, 5=Upgrade, 6=Done
+local currentStep = 0 -- 1=Roll Lever, 2=Buy Hero, 3=Equip&Place, 4=ClaimCoins, 5=Upgrade, 6=Done
 local hasPulledLever = false
 local hasClaimedCoins = false
 local currentActiveSlot: number? = nil
@@ -42,19 +45,20 @@ local typeSeqId = 0
 -- UI elements
 local chatWrap: Frame? = nil
 local chatScale: UIScale? = nil
-local portraitScale: UIScale? = nil
 local stepBadgeLbl: TextLabel? = nil
 local bodyLbl: TextLabel? = nil
 local guiArrowWrap: Frame? = nil
-local guiArrowTag: TextLabel? = nil
 
--- 3D World Guiding Beam + Floating 3D Target Arrow
-local guideBeam: Beam? = nil
-local playerAttach: Attachment? = nil
+-- 3D Marching Dashed Light Path + Arrowhead + Bouncing 3D Target Arrow
+local MAX_DASHES = 10
+local pathFolder: Folder? = nil
+local dashParts: { Part } = {}
+local headWingL: Part? = nil
+local headWingR: Part? = nil
 local targetAnchorPart: Part? = nil
-local targetAttach: Attachment? = nil
 local worldArrowGui: BillboardGui? = nil
-local worldArrowImg: ImageLabel? = nil
+local bulkParts: { BasePart } = {}
+local bulkCFrames: { CFrame } = {}
 local renderConn: RBXScriptConnection? = nil
 
 local function getMyPlot(): Folder?
@@ -78,16 +82,43 @@ local function hasAnyUpgrade(profile: any): boolean
 		or (profile.BossLevel or 1) > 1
 end
 
-local function addStudTexture(parent: GuiObject, alpha: number?, tint: Color3?)
+-- Strict Interaction Guards (queried by CustomPromptController & PlotBoardController!)
+function TutorialController.IsActive(): boolean
+	return active and not completed
+end
+
+function TutorialController.IsUpgradeAllowed(): boolean
+	if not active or completed then return true end
+	return currentStep >= 5
+end
+
+function TutorialController.IsPromptAllowed(prompt: ProximityPrompt): boolean
+	if not active or completed then return true end
+	local myPlot = getMyPlot()
+	if not myPlot or not prompt:IsDescendantOf(myPlot) then
+		return false -- Keep focus on player's own plot during onboarding!
+	end
+	if currentStep == 1 then
+		return prompt.Name == "PullLeverPrompt"
+	elseif currentStep == 2 then
+		return prompt.Name == "ClaimHeroPrompt"
+	elseif currentStep == 3 then
+		return prompt.Name == "PlacePlatePrompt"
+	end
+	-- Steps 4 & 5 use CoinCollector step-on & Upgrade Board UI buttons (no distracting prompts!)
+	return false
+end
+
+local function addClassicStudOverlay(parent: GuiObject, alpha: number?)
 	local img = Instance.new("ImageLabel")
 	img.Name = "StudOverlay"
 	img.Size = UDim2.fromScale(1, 1)
 	img.BackgroundTransparency = 1
-	img.Image = STUD_TILE
-	img.ImageColor3 = tint or Color3.fromRGB(255, 255, 255)
-	img.ImageTransparency = alpha or 0.78
+	img.Image = STUD_UI_TEX
+	img.ImageColor3 = Color3.fromRGB(0, 0, 0)
+	img.ImageTransparency = alpha or 0.80
 	img.ScaleType = Enum.ScaleType.Tile
-	img.TileSize = UDim2.fromOffset(26, 26)
+	img.TileSize = UDim2.fromOffset(22, 22)
 	img.ZIndex = parent.ZIndex
 	img.Parent = parent
 end
@@ -97,16 +128,48 @@ local function destroy3DGuide()
 		renderConn:Disconnect()
 		renderConn = nil
 	end
-	if guideBeam then guideBeam:Destroy(); guideBeam = nil end
-	if playerAttach then playerAttach:Destroy(); playerAttach = nil end
-	if targetAnchorPart then targetAnchorPart:Destroy(); targetAnchorPart = nil end
-	targetAttach = nil
+	if pathFolder then pathFolder:Destroy(); pathFolder = nil end
+	table.clear(dashParts)
+	headWingL = nil
+	headWingR = nil
+	targetAnchorPart = nil
 	worldArrowGui = nil
-	worldArrowImg = nil
+end
+
+local function makeGlowBar(parent: Instance, name: string, size: Vector3, col: Color3): Part
+	local p = Instance.new("Part")
+	p.Name = name
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = col
+	p.Transparency = 0.12
+	p.Size = size
+	p.CFrame = CFrame.new(0, -500, 0)
+	p.Parent = parent
+	return p
 end
 
 local function ensure3DGuide()
-	if targetAnchorPart and targetAnchorPart.Parent then return end
+	if pathFolder and pathFolder.Parent then return end
+
+	local folder = Instance.new("Folder")
+	folder.Name = "TutorialDashedPathFX"
+	folder.Parent = Workspace
+	pathFolder = folder
+
+	table.clear(dashParts)
+	for i = 1, MAX_DASHES do
+		local bar = makeGlowBar(folder, "Dash_" .. tostring(i), Vector3.new(0.46, 0.14, 2.3), Color3.fromRGB(255, 240, 118))
+		table.insert(dashParts, bar)
+	end
+
+	-- Sharp glowing 3D chevron Arrowhead at the front of the dashed path!
+	headWingL = makeGlowBar(folder, "ArrowWingL", Vector3.new(0.46, 0.16, 1.85), Color3.fromRGB(255, 224, 64))
+	headWingR = makeGlowBar(folder, "ArrowWingR", Vector3.new(0.46, 0.16, 1.85), Color3.fromRGB(255, 224, 64))
 
 	local anchor = Instance.new("Part")
 	anchor.Name = "TutorialGuideTarget"
@@ -118,21 +181,16 @@ local function ensure3DGuide()
 	anchor.Transparency = 1
 	anchor.Size = Vector3.new(1, 1, 1)
 	anchor.Position = Vector3.new(0, -500, 0)
-	anchor.Parent = Workspace
+	anchor.Parent = folder
 	targetAnchorPart = anchor
 
-	local tAtt = Instance.new("Attachment")
-	tAtt.Name = "TargetAttach"
-	tAtt.Parent = anchor
-	targetAttach = tAtt
-
-	-- Floating bright golden bouncing 3D arrow above the target object!
+	-- Crisp bouncing golden 3D arrow above the target object!
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "TutorialWorldArrow"
 	bb.Adornee = anchor
 	bb.AlwaysOnTop = true
-	bb.Size = UDim2.fromScale(4.6, 4.6)
-	bb.StudsOffsetWorldSpace = Vector3.new(0, 6.2, 0)
+	bb.Size = UDim2.fromScale(4.2, 4.2)
+	bb.StudsOffsetWorldSpace = Vector3.new(0, 5.4, 0)
 	bb.MaxDistance = 260
 	bb.Parent = anchor
 	worldArrowGui = bb
@@ -145,72 +203,117 @@ local function ensure3DGuide()
 	img.ImageColor3 = Color3.fromRGB(255, 224, 54)
 	img.ScaleType = Enum.ScaleType.Fit
 	img.Parent = bb
-	worldArrowImg = img
+end
 
-	local beam = Instance.new("Beam")
-	beam.Name = "TutorialGuideBeam"
-	beam.Attachment1 = tAtt
-	beam.FaceCamera = true
-	beam.Width0 = 0.85
-	beam.Width1 = 1.15
-	beam.LightEmission = 0.9
-	beam.LightInfluence = 0
-	beam.Texture = "rbxassetid://446111271" -- crisp directional glowing trail
-	beam.TextureLength = 3.2
-	beam.TextureSpeed = 2.6
-	beam.TextureMode = Enum.TextureMode.Wrap
-	beam.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(108, 240, 255)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 228, 72)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 198, 48)),
-	})
-	beam.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.35),
-		NumberSequenceKeypoint.new(0.2, 0.08),
-		NumberSequenceKeypoint.new(0.85, 0.08),
-		NumberSequenceKeypoint.new(1, 0.25),
-	})
-	beam.Enabled = false
-	beam.Parent = anchor
-	guideBeam = beam
+local function hideDashedPath()
+	local off = CFrame.new(0, -500, 0)
+	table.clear(bulkParts)
+	table.clear(bulkCFrames)
+	for _, d in ipairs(dashParts) do
+		table.insert(bulkParts, d)
+		table.insert(bulkCFrames, off)
+	end
+	if headWingL then
+		table.insert(bulkParts, headWingL)
+		table.insert(bulkCFrames, off)
+	end
+	if headWingR then
+		table.insert(bulkParts, headWingR)
+		table.insert(bulkCFrames, off)
+	end
+	if #bulkParts > 0 then
+		Workspace:BulkMoveTo(bulkParts, bulkCFrames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+local function updateDashedPath(fromPos: Vector3, toPos: Vector3, t: number)
+	local flatFrom = Vector3.new(fromPos.X, fromPos.Y, fromPos.Z)
+	local flatTo = Vector3.new(toPos.X, math.max(41.2, toPos.Y), toPos.Z)
+	local diff = flatTo - flatFrom
+	local dist = diff.Magnitude
+	if dist < 5.5 then
+		hideDashedPath()
+		return
+	end
+
+	local dir = diff.Unit
+	local lookCF = CFrame.lookAt(Vector3.zero, dir)
+	local off = CFrame.new(0, -500, 0)
+
+	-- Keep dashes crisp with steady ~4.2 stud spacing, gliding smoothly toward target!
+	local startPad = 2.6
+	local endPad = 2.8
+	local usable = math.max(0, dist - startPad - endPad)
+	local spacing = 4.2
+	local march = (t * 7.5) % spacing -- Smooth forward marching motion!
+
+	table.clear(bulkParts)
+	table.clear(bulkCFrames)
+
+	for i, d in ipairs(dashParts) do
+		local along = startPad + ((i - 1) * spacing) + march
+		table.insert(bulkParts, d)
+		if along < dist - endPad - 0.8 then
+			local pos = flatFrom + dir * along
+			-- Slight elevation curve so dashes stay cleanly above ground & studs!
+			local alpha = math.clamp(along / dist, 0, 1)
+			local y = flatFrom.Y * (1 - alpha) + flatTo.Y * alpha + 0.35
+			table.insert(bulkCFrames, CFrame.new(pos.X, y, pos.Z) * lookCF)
+		else
+			table.insert(bulkCFrames, off)
+		end
+	end
+
+	-- Sharp glowing Arrowhead (`>`) right at the target end of the dashed line!
+	local tipPos = flatFrom + dir * math.max(startPad + 1.0, dist - endPad)
+	local tipAlpha = math.clamp((dist - endPad) / dist, 0, 1)
+	local tipY = flatFrom.Y * (1 - tipAlpha) + flatTo.Y * tipAlpha + 0.38
+	local tipCF = CFrame.new(tipPos.X, tipY, tipPos.Z) * lookCF
+	if headWingL then
+		table.insert(bulkParts, headWingL)
+		table.insert(bulkCFrames, tipCF * CFrame.new(-0.56, 0, 0.56) * CFrame.Angles(0, math.rad(38), 0))
+	end
+	if headWingR then
+		table.insert(bulkParts, headWingR)
+		table.insert(bulkCFrames, tipCF * CFrame.new(0.56, 0, 0.56) * CFrame.Angles(0, math.rad(-38), 0))
+	end
+
+	Workspace:BulkMoveTo(bulkParts, bulkCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
 local function findStep3DTarget(): (Vector3?, number)
 	local plot = getMyPlot()
-	if not plot then return nil, 5.5 end
+	if not plot then return nil, 5.2 end
 
 	if currentStep == 1 then
-		-- Point straight to the Roll Machine Lever!
+		-- Point DEAD-CENTER on the RED LEVER (`PullLeverPrompt` / `LeverKnob`)!
 		local rm = plot:FindFirstChild("PlotRollMachine")
 		if rm then
-			local leverPrompt = rm:FindFirstChild("LeverPrompt", true)
-			local host = if leverPrompt then leverPrompt.Parent else nil
-			if host and host:IsA("BasePart") then
-				return host.Position, 5.2
+			local leverPrompt = rm:FindFirstChild("PullLeverPrompt", true)
+			if leverPrompt and leverPrompt.Parent and leverPrompt.Parent:IsA("BasePart") then
+				return leverPrompt.Parent.Position, 4.4
 			end
-			local lever = rm:FindFirstChild("LeverHandle", true) or rm:FindFirstChild("Lever", true)
-			if lever and lever:IsA("BasePart") then
-				return lever.Position, 5.2
-			end
-			if rm:IsA("Model") then
-				return rm:GetPivot().Position + Vector3.new(0, 2, 0), 6.0
+			local knob = rm:FindFirstChild("LeverKnob", true)
+			if knob and knob:IsA("BasePart") then
+				return knob.Position, 4.4
 			end
 		end
 	elseif currentStep == 2 then
-		-- Point to any active rolled hero pedestal (or back to Lever if all empty!)
+		-- Point directly to the enabled ClaimHeroPrompt pedestal!
 		local rm = plot:FindFirstChild("PlotRollMachine")
 		if rm then
 			for _, d in ipairs(rm:GetDescendants()) do
-				if d:IsA("ProximityPrompt") and d.Enabled and d.Name ~= "LeverPrompt" then
+				if d:IsA("ProximityPrompt") and d.Name == "ClaimHeroPrompt" and d.Enabled then
 					local host = d.Parent
 					if host and host:IsA("BasePart") then
-						return host.Position, 5.6
+						return host.Position + Vector3.new(0, 1.5, 0), 5.8
 					end
 				end
 			end
-			local leverPrompt = rm:FindFirstChild("LeverPrompt", true)
-			if leverPrompt and leverPrompt.Parent and leverPrompt.Parent:IsA("BasePart") then
-				return leverPrompt.Parent.Position, 5.2
+			-- Fallback while roll animation is still spinning: point to pedestal 5 center
+			local slot5 = rm:FindFirstChild("RollSlot_5", true) or rm:FindFirstChild("PadOuter", true)
+			if slot5 and slot5:IsA("BasePart") then
+				return slot5.Position + Vector3.new(0, 1.5, 0), 5.8
 			end
 		end
 	elseif currentStep == 3 then
@@ -245,7 +348,7 @@ local function findStep3DTarget(): (Vector3?, number)
 				end
 			end
 			if bestPos then
-				return bestPos + Vector3.new(0, 1.2, 0), 5.6
+				return bestPos + Vector3.new(0, 1.0, 0), 5.4
 			end
 		end
 	elseif currentStep == 4 then
@@ -254,11 +357,23 @@ local function findStep3DTarget(): (Vector3?, number)
 		if col then
 			local pad = col:FindFirstChild("CoinPileAnchor") or col:FindFirstChild("ClaimPad")
 			if pad and pad:IsA("BasePart") then
-				return pad.Position + Vector3.new(0, 1.5, 0), 6.2
+				return pad.Position + Vector3.new(0, 1.4, 0), 6.2
 			end
 		end
 	elseif currentStep == 5 then
-		-- Point to center Blue Upgrade Board (Damage / Coins / Base HP)!
+		-- If player still needs a few more Coins to afford their first Damage upgrade (600), point to CoinCollector;
+		-- the instant they have enough Coins, switch the dashed arrow straight to the Blue Upgrade Board!
+		local dmgCost = Constants.GetUpgradeCost("Damage", 1)
+		local coins = if lastProfile then (lastProfile.Coins or 0) else 0
+		if coins < dmgCost then
+			local col = plot:FindFirstChild("CoinCollector")
+			if col then
+				local pad = col:FindFirstChild("CoinPileAnchor") or col:FindFirstChild("ClaimPad")
+				if pad and pad:IsA("BasePart") then
+					return pad.Position + Vector3.new(0, 1.4, 0), 6.2
+				end
+			end
+		end
 		local st = plot:FindFirstChild("UpgradeStation_Blue") or plot:FindFirstChild("UpgradeStation_Green")
 		if st then
 			local face = st:FindFirstChild("UpgradeBoardFace", true)
@@ -268,18 +383,12 @@ local function findStep3DTarget(): (Vector3?, number)
 		end
 	end
 
-	return nil, 5.5
+	return nil, 5.2
 end
 
-local function setDialogueText(stepLabel: string, message: string, bouncePortrait: boolean?)
+local function setDialogueText(stepLabel: string, message: string)
 	if stepBadgeLbl then
 		stepBadgeLbl.Text = stepLabel
-	end
-	if bouncePortrait and portraitScale then
-		portraitScale.Scale = 1.18
-		TweenService:Create(portraitScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			Scale = 1.0,
-		}):Play()
 	end
 	if message == lastSubMessage then return end
 	lastSubMessage = message
@@ -294,13 +403,13 @@ local function setDialogueText(stepLabel: string, message: string, bouncePortrai
 			if typeSeqId ~= mySeq or not bodyLbl or not bodyLbl.Parent then return end
 			bodyLbl.Text = string.sub(message, 1, i)
 			if i % 2 == 0 then
-				task.wait(0.014)
+				task.wait(0.013)
 			end
 		end
 	end)
 end
 
-local function finishTutorial(skipped: boolean?)
+local function finishTutorial()
 	if completed then return end
 	completed = true
 	active = false
@@ -313,18 +422,9 @@ local function finishTutorial(skipped: boolean?)
 		callbacksRef.OnComplete()
 	end
 
-	if skipped then
-		if tutorialGui then
-			tutorialGui:Destroy()
-			tutorialGui = nil
-		end
-		return
-	end
-
-	-- Celebratory wrap-up message, then smoothly tuck away!
 	SoundController.PlayUpgrade()
-	setDialogueText("COMPLETE!", "You're ready to defend the Castle! Roll rarer Heroes, beat Wave 10 Bosses, and unlock all 10 Biomes!", true)
-	task.delay(4.2, function()
+	setDialogueText("COMPLETE!", "You're ready! Roll rarer Heroes, beat Wave 10 Bosses, and unlock all 10 Biomes!")
+	task.delay(4.0, function()
 		if chatScale and chatScale.Parent then
 			TweenService:Create(chatScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
 				Scale = 0.01,
@@ -355,20 +455,21 @@ local function buildTutorialGui()
 	tutorialGui = sg
 
 	-- ============================================================
-	-- CLASSIC-STUD GUIDE DIALOGUE BOX (Top-Center below EquipBest/Base — Responsive & Zero Overlap!)
+	-- CLEAN TEXT-ONLY GREEN CLASSIC-STUD FLOATING BOX
+	-- (NO character portrait, NO Skip button, positioned cleanly below Equip Best & Base!)
 	-- ============================================================
 	local wrap = Instance.new("Frame")
 	wrap.Name = "StudGuideBox"
 	wrap.AnchorPoint = Vector2.new(0.5, 0)
-	wrap.Position = UDim2.new(0.5, 0, 0, 78)
-	wrap.Size = UDim2.new(0.74, 0, 0, 104)
+	wrap.Position = UDim2.new(0.5, 0, 0, 108)
+	wrap.Size = UDim2.new(0.68, 0, 0, 82)
 	wrap.BackgroundTransparency = 1
 	wrap.Parent = sg
 	chatWrap = wrap
 
 	local szCon = Instance.new("UISizeConstraint")
-	szCon.MinSize = Vector2.new(320, 88)
-	szCon.MaxSize = Vector2.new(540, 108)
+	szCon.MinSize = Vector2.new(300, 72)
+	szCon.MaxSize = Vector2.new(500, 88)
 	szCon.Parent = wrap
 
 	local sc = Instance.new("UIScale")
@@ -376,107 +477,49 @@ local function buildTutorialGui()
 	sc.Parent = wrap
 	chatScale = sc
 
-	-- Chunky 3D solid stud shadow plate underneath
+	-- Solid dark-green 3D stud shadow underneath
 	local shadow = Instance.new("Frame")
 	shadow.Size = UDim2.fromScale(1, 1)
-	shadow.Position = UDim2.fromOffset(0, 6)
-	shadow.BackgroundColor3 = Color3.fromRGB(22, 46, 108)
+	shadow.Position = UDim2.fromOffset(0, 5)
+	shadow.BackgroundColor3 = Color3.fromRGB(20, 96, 32)
 	shadow.BorderSizePixel = 0
 	shadow.ZIndex = 1
 	shadow.Parent = wrap
-	local shC = Instance.new("UICorner"); shC.CornerRadius = UDim.new(0, 18); shC.Parent = shadow
+	local shC = Instance.new("UICorner"); shC.CornerRadius = UDim.new(0, 16); shC.Parent = shadow
 
-	-- Main Vibrant Classic-Stud Blue Dialogue Card!
+	-- Vibrant Classic-Stud Green Floating Card!
 	local card = Instance.new("Frame")
 	card.Name = "Card"
 	card.Size = UDim2.fromScale(1, 1)
-	card.BackgroundColor3 = Color3.fromRGB(48, 128, 236)
+	card.BackgroundColor3 = Color3.fromRGB(72, 218, 92)
 	card.BorderSizePixel = 0
 	card.ClipsDescendants = true
 	card.ZIndex = 2
 	card.Parent = wrap
-	local cC = Instance.new("UICorner"); cC.CornerRadius = UDim.new(0, 18); cC.Parent = card
+	local cC = Instance.new("UICorner"); cC.CornerRadius = UDim.new(0, 16); cC.Parent = card
 	local cGrad = Instance.new("UIGradient")
-	cGrad.Color = ColorSequence.new(Color3.fromRGB(76, 162, 255), Color3.fromRGB(38, 102, 212))
+	cGrad.Color = ColorSequence.new(Color3.fromRGB(98, 236, 114), Color3.fromRGB(42, 174, 60))
 	cGrad.Rotation = 90
 	cGrad.Parent = card
 	local cStroke = Instance.new("UIStroke")
-	cStroke.Color = Color3.fromRGB(16, 22, 34)
+	cStroke.Color = Color3.fromRGB(14, 24, 16)
 	cStroke.Thickness = 4
 	cStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	cStroke.Parent = card
-	addStudTexture(card, 0.72, Color3.fromRGB(255, 255, 255))
+	addClassicStudOverlay(card, 0.78)
 
-	-- Top Golden Stud Accent Strip
-	local topStrip = Instance.new("Frame")
-	topStrip.Size = UDim2.new(1, 0, 0, 8)
-	topStrip.BackgroundColor3 = Color3.fromRGB(255, 214, 56)
-	topStrip.BorderSizePixel = 0
-	topStrip.ZIndex = 3
-	topStrip.Parent = card
-
-	-- Guide Hero Portrait Frame (Left)
-	local pFrame = Instance.new("Frame")
-	pFrame.Name = "GuidePortrait"
-	pFrame.Size = UDim2.fromOffset(82, 82)
-	pFrame.Position = UDim2.fromOffset(14, 18)
-	pFrame.BackgroundColor3 = Color3.fromRGB(255, 206, 48)
-	pFrame.BorderSizePixel = 0
-	pFrame.ZIndex = 4
-	pFrame.Parent = card
-	local pC = Instance.new("UICorner"); pC.CornerRadius = UDim.new(0, 14); pC.Parent = pFrame
-	local pStroke = Instance.new("UIStroke"); pStroke.Color = Color3.fromRGB(16, 22, 34); pStroke.Thickness = 3.5; pStroke.Parent = pFrame
-	addStudTexture(pFrame, 0.68, Color3.fromRGB(255, 255, 255))
-
-	local pScale = Instance.new("UIScale")
-	pScale.Scale = 1
-	pScale.Parent = pFrame
-	portraitScale = pScale
-
-	local guideUnit = Units.ById["royal_knight"] or Units.List[1]
-	local pImg = Instance.new("ImageLabel")
-	pImg.Size = UDim2.fromScale(0.92, 0.92)
-	pImg.Position = UDim2.fromScale(0.04, 0.04)
-	pImg.BackgroundTransparency = 1
-	pImg.Image = if guideUnit then guideUnit.Icon else "rbxassetid://107597280163164"
-	pImg.ScaleType = Enum.ScaleType.Fit
-	pImg.ZIndex = 5
-	pImg.Parent = pFrame
-
-	-- Guide Name Stud Pill ("CAPTAIN ROLL")
-	local namePill = Instance.new("Frame")
-	namePill.Size = UDim2.fromOffset(148, 28)
-	namePill.Position = UDim2.fromOffset(108, -12)
-	namePill.BackgroundColor3 = Color3.fromRGB(255, 208, 42)
-	namePill.BorderSizePixel = 0
-	namePill.ZIndex = 8
-	namePill.Parent = wrap
-	local npC = Instance.new("UICorner"); npC.CornerRadius = UDim.new(0, 9); npC.Parent = namePill
-	local npS = Instance.new("UIStroke"); npS.Color = Color3.fromRGB(16, 22, 34); npS.Thickness = 3; npS.Parent = namePill
-	addStudTexture(namePill, 0.72)
-
-	local nameLbl = Instance.new("TextLabel")
-	nameLbl.Size = UDim2.fromScale(1, 1)
-	nameLbl.BackgroundTransparency = 1
-	nameLbl.FontFace = Constants.GAME_FONT
-	nameLbl.Text = "CAPTAIN ROLL"
-	nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	nameLbl.TextSize = 16
-	nameLbl.ZIndex = 9
-	nameLbl.Parent = namePill
-	local nlS = Instance.new("UIStroke"); nlS.Color = Color3.fromRGB(16, 22, 34); nlS.Thickness = 2.6; nlS.Parent = nameLbl
-
-	-- Step Progress Stud Pill ("STEP 1/5")
+	-- Clean centered Step Pill perched cleanly on top edge
 	local stepPill = Instance.new("Frame")
-	stepPill.Size = UDim2.fromOffset(96, 26)
-	stepPill.Position = UDim2.fromOffset(264, -11)
-	stepPill.BackgroundColor3 = Color3.fromRGB(74, 214, 92)
+	stepPill.AnchorPoint = Vector2.new(0.5, 0)
+	stepPill.Size = UDim2.fromOffset(104, 24)
+	stepPill.Position = UDim2.new(0.5, 0, 0, -12)
+	stepPill.BackgroundColor3 = Color3.fromRGB(255, 210, 48)
 	stepPill.BorderSizePixel = 0
 	stepPill.ZIndex = 8
 	stepPill.Parent = wrap
-	local spC = Instance.new("UICorner"); spC.CornerRadius = UDim.new(0, 9); spC.Parent = stepPill
-	local spS = Instance.new("UIStroke"); spS.Color = Color3.fromRGB(16, 22, 34); spS.Thickness = 3; spS.Parent = stepPill
-	addStudTexture(stepPill, 0.72)
+	local spC = Instance.new("UICorner"); spC.CornerRadius = UDim.new(0, 8); spC.Parent = stepPill
+	local spS = Instance.new("UIStroke"); spS.Color = Color3.fromRGB(14, 24, 16); spS.Thickness = 3; spS.Parent = stepPill
+	addClassicStudOverlay(stepPill, 0.80)
 
 	local stLbl = Instance.new("TextLabel")
 	stLbl.Size = UDim2.fromScale(1, 1)
@@ -484,52 +527,28 @@ local function buildTutorialGui()
 	stLbl.FontFace = Constants.GAME_FONT
 	stLbl.Text = "STEP 1/5"
 	stLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	stLbl.TextSize = 15
+	stLbl.TextSize = 14
 	stLbl.ZIndex = 9
 	stLbl.Parent = stepPill
-	local slS = Instance.new("UIStroke"); slS.Color = Color3.fromRGB(16, 22, 34); slS.Thickness = 2.4; slS.Parent = stLbl
+	local slS = Instance.new("UIStroke"); slS.Color = Color3.fromRGB(14, 24, 16); slS.Thickness = 2.4; slS.Parent = stLbl
 	stepBadgeLbl = stLbl
 
-	-- Clean Small Skip Stud Button (Top-Right of Dialogue Box)
-	local skipBtn = Instance.new("TextButton")
-	skipBtn.Name = "SkipTutorialBtn"
-	skipBtn.Size = UDim2.fromOffset(64, 26)
-	skipBtn.AnchorPoint = Vector2.new(1, 0)
-	skipBtn.Position = UDim2.new(1, -12, 0, -11)
-	skipBtn.BackgroundColor3 = Color3.fromRGB(156, 166, 184)
-	skipBtn.BorderSizePixel = 0
-	skipBtn.FontFace = Constants.GAME_FONT
-	skipBtn.Text = "SKIP"
-	skipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	skipBtn.TextSize = 14
-	skipBtn.ZIndex = 9
-	skipBtn.Parent = wrap
-	local skC = Instance.new("UICorner"); skC.CornerRadius = UDim.new(0, 8); skC.Parent = skipBtn
-	local skS = Instance.new("UIStroke"); skS.Color = Color3.fromRGB(16, 22, 34); skS.Thickness = 2.6; skS.Parent = skipBtn
-	local skT = Instance.new("UIStroke"); skT.Color = Color3.fromRGB(16, 22, 34); skT.Thickness = 2.2; skT.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual; skT.Parent = skipBtn
-	addStudTexture(skipBtn, 0.72)
-
-	skipBtn.MouseButton1Click:Connect(function()
-		SoundController.PlayClose()
-		finishTutorial(true)
-	end)
-
-	-- Dialogue Text Body
+	-- Centered Crisp White Dialogue Text with Black Outline
 	local bLbl = Instance.new("TextLabel")
 	bLbl.Name = "DialogueText"
-	bLbl.Position = UDim2.fromOffset(108, 22)
-	bLbl.Size = UDim2.new(1, -122, 1, -30)
+	bLbl.Position = UDim2.fromOffset(16, 14)
+	bLbl.Size = UDim2.new(1, -32, 1, -20)
 	bLbl.BackgroundTransparency = 1
 	bLbl.FontFace = Constants.GAME_FONT
 	bLbl.Text = ""
 	bLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	bLbl.TextSize = 21
 	bLbl.TextWrapped = true
-	bLbl.TextXAlignment = Enum.TextXAlignment.Left
+	bLbl.TextXAlignment = Enum.TextXAlignment.Center
 	bLbl.TextYAlignment = Enum.TextYAlignment.Center
 	bLbl.ZIndex = 5
 	bLbl.Parent = card
-	local bS = Instance.new("UIStroke"); bS.Color = Color3.fromRGB(14, 20, 32); bS.Thickness = 2.6; bS.Parent = bLbl
+	local bS = Instance.new("UIStroke"); bS.Color = Color3.fromRGB(12, 22, 14); bS.Thickness = 2.8; bS.Parent = bLbl
 	bodyLbl = bLbl
 
 	-- ============================================================
@@ -538,7 +557,7 @@ local function buildTutorialGui()
 	local aWrap = Instance.new("Frame")
 	aWrap.Name = "GuiPointerArrow"
 	aWrap.AnchorPoint = Vector2.new(0.5, 1)
-	aWrap.Size = UDim2.fromOffset(110, 88)
+	aWrap.Size = UDim2.fromOffset(116, 88)
 	aWrap.BackgroundTransparency = 1
 	aWrap.Visible = false
 	aWrap.ZIndex = 25
@@ -557,7 +576,6 @@ local function buildTutorialGui()
 	aTag.ZIndex = 26
 	aTag.Parent = aWrap
 	local atS = Instance.new("UIStroke"); atS.Color = Color3.fromRGB(14, 18, 28); atS.Thickness = 3.2; atS.Parent = aTag
-	guiArrowTag = aTag
 
 	local aImg = Instance.new("ImageLabel")
 	aImg.Name = "ArrowImg"
@@ -571,30 +589,35 @@ local function buildTutorialGui()
 	aImg.ZIndex = 26
 	aImg.Parent = aWrap
 
-	-- Pop in the Stud Guide Box!
-	TweenService:Create(sc, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+	TweenService:Create(sc, TweenInfo.new(0.30, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 		Scale = 1.0,
 	}):Play()
 end
 
-local function updateStepPresentation(stepChanged: boolean)
+local function updateStepPresentation()
 	if not active or completed then return end
 
 	if currentStep == 1 then
-		setDialogueText("STEP 1/5", "Welcome! Follow the arrow to the Roll Machine and press [E] on the Lever to roll a Hero for FREE!", stepChanged)
+		setDialogueText("STEP 1/5", "Follow the arrow to the Red Lever and press [E] to roll your first Hero for FREE!")
 	elseif currentStep == 2 then
-		setDialogueText("STEP 2/5", "Nice roll! Walk up to a Hero on the pedestal and press [E] to recruit them with your Coins!", stepChanged)
+		setDialogueText("STEP 2/5", "Walk up to your rolled Hero on the pedestal and press [E] to buy them!")
 	elseif currentStep == 3 then
 		local holdingHero = (currentActiveSlot ~= nil and currentActiveSlot > 1)
 		if not holdingHero then
-			setDialogueText("STEP 3/5", "Now tap Slot 2 (or press [2]) below to hold your Hero in your hand!", stepChanged)
+			setDialogueText("STEP 3/5", "Click Slot 2 (or press [2]) below to hold your Hero!")
 		else
-			setDialogueText("STEP 3/5", "Great! Walk onto a bright Green Plate in the battle arena and press [E] to deploy your Hero!", false)
+			setDialogueText("STEP 3/5", "Follow the arrow to a Green Plate and press [E] to place your Hero!")
 		end
 	elseif currentStep == 4 then
-		setDialogueText("STEP 4/5", "Battle started! Once enemies drop Coins, step onto the glowing Coin Collector pad to collect them!", stepChanged)
+		setDialogueText("STEP 4/5", "Your Hero is battling! Step onto the Coin Collector pad to collect your Coins!")
 	elseif currentStep == 5 then
-		setDialogueText("STEP 5/5", "Awesome loot! Walk to the Upgrade Boards and click any upgrade button to power up your Plot!", stepChanged)
+		local dmgCost = Constants.GetUpgradeCost("Damage", 1)
+		local coins = if lastProfile then (lastProfile.Coins or 0) else 0
+		if coins >= dmgCost then
+			setDialogueText("STEP 5/5", "Walk to the Blue Upgrade Board and click Increase Damage to power up!")
+		else
+			setDialogueText("STEP 5/5", string.format("Collect %s Coins from battles, then buy an upgrade at the Blue Board!", Constants.FormatNumber(dmgCost)))
+		end
 	end
 end
 
@@ -636,16 +659,15 @@ local function evaluateProgress()
 	end
 
 	if nextStep >= 6 then
-		finishTutorial(false)
+		finishTutorial()
 		return
 	end
 
-	local changed = (nextStep ~= currentStep)
-	if changed then
+	if nextStep ~= currentStep then
 		currentStep = nextStep
 		SoundController.PlayClick()
 	end
-	updateStepPresentation(changed)
+	updateStepPresentation()
 end
 
 local function startTutorialFlow()
@@ -656,7 +678,7 @@ local function startTutorialFlow()
 	ensure3DGuide()
 	evaluateProgress()
 
-	-- Lightweight 30Hz RenderStepped driver for bouncing 3D arrow, 3D guiding beam, and 2D Hotbar pointer arrow!
+	-- Lightweight 30Hz driver for Marching Dashed 3D Light Path, Bouncing 3D Arrow & 2D Hotbar Arrow!
 	local accum = 0
 	renderConn = RunService.RenderStepped:Connect(function(dt: number)
 		if not active or completed then return end
@@ -667,7 +689,7 @@ local function startTutorialFlow()
 		local t = os.clock()
 		local bounce = math.sin(t * 6.5)
 
-		-- 1. 2D Bouncing Pointer Arrow directly over Hotbar Slot 2 when on Step 3 & not holding hero!
+		-- 1. 2D Bouncing Pointer Arrow directly over Hotbar Slot 2 on Step 3A!
 		local show2D = (currentStep == 3 and (currentActiveSlot == nil or currentActiveSlot <= 1))
 		if guiArrowWrap then
 			if show2D and callbacksRef then
@@ -685,32 +707,24 @@ local function startTutorialFlow()
 			end
 		end
 
-		-- 2. 3D Guiding Beam + Floating Bouncing 3D Arrow above current target object!
+		-- 2. Marching Glowing Dashed 3D Light Path + Floating Bouncing 3D Arrow!
 		local targetPos, arrowHeight = findStep3DTarget()
 		local char = localPlayer.Character
 		local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 
-		if targetPos and targetAnchorPart and guideBeam and worldArrowGui then
+		if targetPos and targetAnchorPart and worldArrowGui then
 			targetAnchorPart.Position = targetPos
 			worldArrowGui.Enabled = true
-			worldArrowGui.StudsOffsetWorldSpace = Vector3.new(0, arrowHeight + bounce * 0.9, 0)
+			worldArrowGui.StudsOffsetWorldSpace = Vector3.new(0, arrowHeight + bounce * 0.85, 0)
 
 			if hrp and hrp:IsA("BasePart") then
-				if not playerAttach or playerAttach.Parent ~= hrp then
-					if playerAttach then playerAttach:Destroy() end
-					local att = Instance.new("Attachment")
-					att.Name = "TutorialPlayerAttach"
-					att.Position = Vector3.new(0, -1.2, 0)
-					att.Parent = hrp
-					playerAttach = att
-				end
-				guideBeam.Attachment0 = playerAttach
-				guideBeam.Enabled = ((hrp.Position - targetPos).Magnitude > 6.5)
+				local feetPos = Vector3.new(hrp.Position.X, hrp.Position.Y - 2.3, hrp.Position.Z)
+				updateDashedPath(feetPos, targetPos, t)
 			else
-				guideBeam.Enabled = false
+				hideDashedPath()
 			end
 		else
-			if guideBeam then guideBeam.Enabled = false end
+			hideDashedPath()
 			if worldArrowGui then worldArrowGui.Enabled = false end
 		end
 	end)
@@ -721,15 +735,19 @@ function TutorialController.OnStateSync(profile: any)
 	if type(profile) ~= "table" then return end
 
 	if profile.TutorialCompleted == true then
+		completed = true
 		if active then
-			finishTutorial(true)
-		else
-			completed = true
+			active = false
+			destroy3DGuide()
+			if tutorialGui then
+				tutorialGui:Destroy()
+				tutorialGui = nil
+			end
 		end
 		return
 	end
 
-	-- Auto-skip for veteran players who already have deployed units + upgrades from earlier sessions!
+	-- Auto-complete for returning players who already deployed units & upgraded!
 	local placedCount = if type(profile.PlacedUnits) == "table" then #profile.PlacedUnits else 0
 	if not active and placedCount >= 1 and hasAnyUpgrade(profile) then
 		completed = true
@@ -747,7 +765,7 @@ end
 function TutorialController.OnActiveHotbarSlotChanged(slotIndex: number?)
 	currentActiveSlot = slotIndex
 	if active and currentStep == 3 then
-		updateStepPresentation(false)
+		updateStepPresentation()
 	end
 end
 

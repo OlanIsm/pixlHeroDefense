@@ -675,7 +675,7 @@ end
 function Biomes.GetWaveCoinTotal(bossLevel: number, wave: number, coinMult: number): number
 	local biome = Biomes.Get(bossLevel)
 	local w = math.clamp(math.floor(wave or 1), 1, 10)
-	local mult = math.max(1, math.floor(coinMult or 1))
+	local mult = math.max(1, coinMult or 1)
 	local total = 0
 
 	if w >= 10 then

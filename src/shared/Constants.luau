@@ -77,18 +77,30 @@ local Constants = {
 	} :: { [number]: { number } },
 }
 
-local STANDARD_COSTS = {
-	100, 250, 600, 1500, 4000,
-	10000, 25000, 60000, 150000, 200000,
-	450000, 1000000, 2500000, 6000000,
+local DAMAGE_COSTS = {
+	600, 1800, 5000, 14000, 38000,
+	100000, 280000, 750000, 2000000, 5500000,
+	15000000, 40000000, 110000000, 300000000,
+}
+
+local COIN_UPGRADE_COSTS = {
+	750, 2200, 6500, 18000, 50000,
+	140000, 380000, 1000000, 2800000, 7500000,
+	20000000, 55000000, 150000000, 420000000,
+}
+
+local LUCK_COSTS = {
+	1000, 3500, 12000, 40000, 130000,
+	420000, 1300000, 4200000, 13000000, 42000000,
+	130000000, 400000000, 1200000000, 3800000000,
 }
 
 local ROLL_SLOT_COSTS = {
-	250,    -- 1 -> 2 slots
-	750,    -- 2 -> 3 slots
-	2500,   -- 3 -> 4 slots
-	8000,   -- 4 -> 5 slots
-	25000,  -- 5 -> 6 slots (MAX)
+	20000,      -- 1 -> 2 slots (20K)
+	200000,     -- 2 -> 3 slots (200K)
+	1000000,    -- 3 -> 4 slots (1M)
+	15000000,   -- 4 -> 5 slots (15M)
+	150000000,  -- 5 -> 6 slots (150M MAX)
 }
 
 -- Boss Level costs Boss Hearts (grindy 10 -> 40 -> 110... rewarding biome jumps!)
@@ -105,6 +117,11 @@ function Constants.GetUpgradeCurrency(kind: string): "Coins" | "BossHearts" | "G
 		return "BossHearts"
 	end
 	return "Coins"
+end
+
+function Constants.GetCoinMultiplier(coinLevel: number): number
+	local lvl = math.max(1, math.floor(coinLevel or 1))
+	return 1.0 + (lvl - 1) * 0.25 -- x1.00 -> x1.25 -> x1.50 -> x1.75 ...
 end
 
 function Constants.GetGameSpeedMultiplier(level: number, has2xSpeedPass: boolean?): number
@@ -127,24 +144,33 @@ function Constants.GetUpgradeCost(kind: string, currentLevel: number): number
 	if kind == "BossLevel" then
 		return BOSS_HEART_COSTS[lvl] or math.floor(10 * (2.6 ^ (lvl - 1)))
 	elseif kind == "RollSlots" then
-		return ROLL_SLOT_COSTS[lvl] or 25000
+		return ROLL_SLOT_COSTS[lvl] or 150000000
 	elseif kind == "GameSpeed" then
-		-- Starts at 1,000 Coins (1.00x -> 1.01x) and scales smoothly for serious progression!
-		return math.floor(1000 * (1.075 ^ (lvl - 1)) + 0.5)
+		-- MOST EXPENSIVE upgrade! Starts at 50K Coins (1.00x -> 1.01x) and scales into Millions/Billions!
+		return math.floor(50000 * (1.14 ^ (lvl - 1)) + 0.5)
+	elseif kind == "Luck" then
+		return LUCK_COSTS[lvl] or math.floor(1000 * (3.2 ^ (lvl - 1)))
+	elseif kind == "Coins" then
+		return COIN_UPGRADE_COSTS[lvl] or math.floor(750 * (2.8 ^ (lvl - 1)))
 	elseif kind == "BaseHp" then
-		return math.floor(150 * (1.65 ^ (lvl - 1)) + 0.5)
+		return math.floor(800 * (2.6 ^ (lvl - 1)) + 0.5)
 	end
-	return STANDARD_COSTS[lvl] or math.floor(100 * (2.5 ^ (lvl - 1)))
+	return DAMAGE_COSTS[lvl] or math.floor(600 * (2.7 ^ (lvl - 1)))
 end
 
 function Constants.GetWaveReward(bossLevel: number, coinLevel: number): number
 	local bl = math.max(1, math.floor(bossLevel))
-	local cl = math.max(1, math.floor(coinLevel))
-	return math.floor((150 + (bl - 1) * 90) * cl)
+	return math.floor((150 + (bl - 1) * 90) * Constants.GetCoinMultiplier(coinLevel))
 end
 
 function Constants.FormatNumber(n: number): string
-	if n >= 1000000 then
+	if n >= 1000000000 then
+		local val = n / 1000000000
+		if val == math.floor(val) then
+			return string.format("%dB", val)
+		end
+		return string.format("%.1fB", val)
+	elseif n >= 1000000 then
 		local val = n / 1000000
 		if val == math.floor(val) then
 			return string.format("%dM", val)

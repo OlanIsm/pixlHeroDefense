@@ -701,10 +701,10 @@ local function pushBattleHud(st: PlotBattleState, force: boolean?)
 	-- Always keep the fixed world-space Castle HP Bar, Wave X/10 sign & Plot Stats board up to date!
 	updateCastleHpSign(st.PlotId, st.BaseHp, st.BaseMaxHp)
 	updateArenaWaveSign(st.PlotId, st.Wave)
-	local coinMult = 1
+	local coinMult = 1.0
 	if st.Owner and st.Owner.Parent then
 		local prof = DataManager.Get(st.Owner)
-		coinMult = prof.CoinLevel or 1
+		coinMult = Constants.GetCoinMultiplier(prof.CoinLevel or 1)
 	end
 	updateWaveInfoBoardAmount(st.PlotId, st.BiomeLevel, st.Wave, coinMult)
 
@@ -849,7 +849,7 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 		local owner = st.Owner
 		if owner and owner.Parent then
 			local profile = DataManager.Get(owner)
-			local coinMult = profile.CoinLevel or 1
+			local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1)
 			local totalGold = math.max(1, math.floor(e.Gold * coinMult))
 			if onAddPendingCoins then
 				onAddPendingCoins(st.PlotId, totalGold)

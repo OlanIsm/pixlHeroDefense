@@ -894,7 +894,7 @@ function PlotBoardController.Render(profile: any)
 	updateRowUI("RollSlots", profile.RollSlotsLevel or 1, coins, function(n) return tostring(n) end)
 	-- Tall Blue Center Board (3 Rows!)
 	updateRowUI("Damage", profile.DamageLevel or 1, coins, function(n) return string.format("+%d%%", (n - 1) * 25) end)
-	updateRowUI("Coins", profile.CoinLevel or 1, coins, function(n) return "x" .. tostring(n) end)
+	updateRowUI("Coins", profile.CoinLevel or 1, coins, function(n) return string.format("x%.2f", Constants.GetCoinMultiplier(n)) end)
 	updateRowUI("BaseHp", profile.BaseHpLevel or 1, coins, function(n) return tostring(Constants.GetBaseMaxHp(n)) .. " HP" end)
 end
 

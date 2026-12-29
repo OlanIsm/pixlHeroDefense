@@ -16,6 +16,7 @@ local CustomPromptController = {}
 local localPlayer = Players.LocalPlayer
 local promptContainer: ScreenGui? = nil
 local activePrompts: { [ProximityPrompt]: { Gui: BillboardGui, Cleanup: () -> () } } = {}
+local promptFilterFn: ((ProximityPrompt) -> boolean)? = nil
 
 local function getContainer(): ScreenGui
 	if promptContainer and promptContainer.Parent then
@@ -305,7 +306,9 @@ local function adoptPrompt(inst: Instance)
 	end
 end
 
-function CustomPromptController.Start()
+function CustomPromptController.Start(isPromptAllowed: ((ProximityPrompt) -> boolean)?)
+	promptFilterFn = isPromptAllowed
+
 	-- Adopt every existing & future ProximityPrompt in Workspace so ALL use our sleek custom pill!
 	for _, d in ipairs(Workspace:GetDescendants()) do
 		adoptPrompt(d)
@@ -313,6 +316,9 @@ function CustomPromptController.Start()
 	Workspace.DescendantAdded:Connect(adoptPrompt)
 
 	ProximityPromptService.PromptShown:Connect(function(prompt: ProximityPrompt, inputType: Enum.ProximityPromptInputType)
+		if promptFilterFn and not promptFilterFn(prompt) then
+			return -- Blocked during guided tutorial step!
+		end
 		if prompt.Style ~= Enum.ProximityPromptStyle.Custom then
 			prompt.Style = Enum.ProximityPromptStyle.Custom
 		end

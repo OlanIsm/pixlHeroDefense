@@ -176,7 +176,8 @@ local function updatePlotWaveInfoBoard(plotId: number, profile: DataManager.Play
 	if not sg then return end
 
 	local curWave = PlotBattleManager.GetCurrentWave(plotId)
-	local waveCoins = Biomes.GetWaveCoinTotal(profile.BossLevel or 1, curWave, profile.CoinLevel or 1)
+	local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1)
+	local waveCoins = Biomes.GetWaveCoinTotal(profile.BossLevel or 1, curWave, coinMult)
 	local amtLbl = sg:FindFirstChild("WaveCoinsAmount", true)
 	if amtLbl and amtLbl:IsA("TextLabel") then
 		amtLbl.Text = Constants.FormatNumber(waveCoins) .. " COINS"
@@ -310,6 +311,7 @@ handleRemovePlotUnit = function(player: Player, placedId: string)
 	local pid = playerPlots[player.UserId]
 	if not pid then return end
 	local profile = DataManager.Get(player)
+	if not profile.TutorialCompleted then return end -- Keep first troop deployed until tutorial finishes!
 	local removedEntry: DataManager.PlacedUnitEntry? = nil
 	for idx, entry in ipairs(profile.PlacedUnits) do
 		if entry.Id == placedId then
@@ -728,7 +730,7 @@ local UPGRADE_META: { [string]: { Field: string, ShortName: string, FormatVal: (
 	Coins = {
 		Field = "CoinLevel",
 		ShortName = "Coins",
-		FormatVal = function(n) return "x" .. tostring(n) end,
+		FormatVal = function(n) return string.format("x%.2f", Constants.GetCoinMultiplier(n)) end,
 	},
 	BaseHp = {
 		Field = "BaseHpLevel",
@@ -744,6 +746,13 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 
 	local pid = playerPlots[player.UserId] or 1
 	local profile: any = DataManager.Get(player)
+
+	-- Strict Tutorial Guard: disallow buying upgrades before recruiting & placing first Hero!
+	if not profile.TutorialCompleted and #(profile.PlacedUnits or {}) == 0 then
+		PlotUpgradeFx:FireAllClients(pid, kind, false, nil, nil, player.UserId)
+		return
+	end
+
 	local curLvl = (profile[meta.Field] :: number?) or 1
 	local maxLvl = Constants.GetMaxUpgradeLevel(kind)
 	if curLvl >= maxLvl then
@@ -815,6 +824,17 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 	end
 
 	local profile = DataManager.Get(player)
+
+	-- Strict Tutorial Guard: if player hasn't recruited their first hero yet and ALREADY has an affordable unclaimed hero on pedestal, don't re-roll over it!
+	local needsFirstHero = (not profile.TutorialCompleted) and (#(profile.InventoryUnits or {}) == 0) and (#(profile.PlacedUnits or {}) == 0)
+	if needsFirstHero and plotRolledOffers[pid] then
+		for _, off in pairs(plotRolledOffers[pid]) do
+			if not off.Claimed and off.Price <= profile.Coins then
+				return
+			end
+		end
+	end
+
 	local rollSlotsLvl = math.clamp(profile.RollSlotsLevel or 1, 1, Constants.PLOT_ROLL_SLOTS)
 	local activeSlots = Constants.ROLL_SLOT_PATTERNS[rollSlotsLvl] or { 5 }
 
@@ -829,8 +849,21 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 	local clientPayload = {}
 	local _, indexLuckPct = Units.GetIndexLuckBonusPercent(profile.DiscoveredUnits)
 	local effectiveLuck = (profile.LuckLevel or 1) * (1 + indexLuckPct / 100)
-	for _, slotIndex in ipairs(activeSlots) do
-		local unit, lvl = Units.RollHeroWithLevel(effectiveLuck)
+	for idx, slotIndex in ipairs(activeSlots) do
+		local unit, lvl
+		if needsFirstHero and idx == 1 then
+			-- Guaranteed affordable starter Common hero (Lv.1) during tutorial Step 1 so player can ALWAYS afford & progress!
+			local affordablePool = {}
+			for _, u in ipairs(Units.List) do
+				if u.Rarity == "Common" and Units.GetBuyPrice(u.Id, 1) <= math.min(profile.Coins, 200) then
+					table.insert(affordablePool, u)
+				end
+			end
+			unit = if #affordablePool > 0 then affordablePool[math.random(1, #affordablePool)] else Units.List[1]
+			lvl = 1
+		else
+			unit, lvl = Units.RollHeroWithLevel(effectiveLuck)
+		end
 		local price = Units.GetBuyPrice(unit.Id, lvl)
 		offersBySlot[slotIndex] = {
 			SlotIndex = slotIndex,

@@ -89,7 +89,9 @@ end)
 SprintController.Start(nil)
 WorldAmbience.Start()
 SoundController.StartBGM()
-CustomPromptController.Start()
+CustomPromptController.Start(function(prompt: ProximityPrompt)
+	return TutorialController.IsPromptAllowed(prompt)
+end)
 TutorialController.Start({
 	GetHotbarSlotButton = ui.GetHotbarSlotButton,
 	OnComplete = function()
@@ -97,6 +99,10 @@ TutorialController.Start({
 	end,
 })
 PlotBoardController.Start(function(kind: string)
+	if not TutorialController.IsUpgradeAllowed() then
+		SoundController.PlayError()
+		return
+	end
 	RequestAction:FireServer("BuyPlotUpgrade", kind)
 end)
 PlotRollController.Start()
