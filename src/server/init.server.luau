@@ -730,14 +730,81 @@ end
 
 local function handleTeleportArea(player: Player, areaId: string)
 	if type(areaId) ~= "string" then return end
+	local char = player.Character
+	if not char then return end
 
 	if areaId == "MyPlot" then
 		local pid = assignPlot(player) or 1
 		local cf = getPlotFacingCFrame(pid)
-		if cf and player.Character then
-			player.Character:PivotTo(cf)
+		if cf then
+			char:PivotTo(cf)
 		end
 		return
+	end
+
+	-- Helper: drop player neatly at a zone/part facing a look-at target (MerchantNPC / Portal / Table) on flat ground!
+	local function pivotFacing(pos: Vector3, lookTarget: Vector3?)
+		local standPos = Vector3.new(pos.X, math.max(43.8, pos.Y + 3.6), pos.Z)
+		if lookTarget then
+			local flatLook = Vector3.new(lookTarget.X, standPos.Y, lookTarget.Z)
+			if (flatLook - standPos).Magnitude > 0.5 then
+				char:PivotTo(CFrame.lookAt(standPos, flatLook))
+				return
+			end
+		end
+		char:PivotTo(CFrame.new(standPos))
+	end
+
+	local hv = LobbyIsland:FindFirstChild("HubVendors")
+
+	-- Vendor shops with exact front-counter Zone parts + MerchantNPC look targets!
+	local vendorZones: { [string]: { ModelName: string, ZoneName: string } } = {
+		WeaponShop = { ModelName = "WeaponShop",   ZoneName = "WeaponShopZone" },
+		LeaderShop = { ModelName = "LeaderShop",   ZoneName = "LeaderShopZone" },
+		RaidShop   = { ModelName = "RaidShop",     ZoneName = "RaidShopZone" },
+		SellUnits  = { ModelName = "UnitSellShop", ZoneName = "UnitSellZone" },
+	}
+	local vSpec = vendorZones[areaId]
+	if vSpec and hv then
+		local mdl = hv:FindFirstChild(vSpec.ModelName)
+		local zone = if mdl then mdl:FindFirstChild(vSpec.ZoneName, true) else nil
+		local npc = if mdl then mdl:FindFirstChild("MerchantNPC") else nil
+		if zone and zone:IsA("BasePart") then
+			local lookPos = if npc and npc:IsA("Model") then npc:GetPivot().Position else nil
+			pivotFacing(zone.Position, lookPos)
+			return
+		end
+	end
+
+	if areaId == "Traits" and hv then
+		local alch = hv:FindFirstChild("AlchemyZone")
+		if alch and alch:IsA("Model") then
+			local center = alch:GetBoundingBox().Position
+			-- Stand 10 studs toward lobby center so player lands right beside the Enchanting Table facing it!
+			local towardHub = Vector3.new(-center.X, 0, -center.Z)
+			local dir = if towardHub.Magnitude > 0.1 then towardHub.Unit else Vector3.new(0, 0, 1)
+			pivotFacing(Vector3.new(center.X, 40.2, center.Z) + dir * 10.5, center)
+			return
+		end
+	elseif areaId == "Raid" and hv then
+		local rp = hv:FindFirstChild("RaidPortal")
+		local zone = if rp then rp:FindFirstChild("RaidPortalZone", true) else nil
+		if zone and zone:IsA("BasePart") then
+			-- Stand 12 studs in front of the giant Raid Portal facing directly into the gate!
+			local towardHub = Vector3.new(-zone.Position.X, 0, -zone.Position.Z)
+			local dir = if towardHub.Magnitude > 0.1 then towardHub.Unit else Vector3.new(-1, 0, 1).Unit
+			pivotFacing(Vector3.new(zone.Position.X, 40.2, zone.Position.Z) + dir * 12.0, zone.Position)
+			return
+		end
+	elseif areaId == "Leaderboard" and hv then
+		local lb = hv:FindFirstChild("Leaderboard")
+		if lb and lb:IsA("Model") then
+			local center = lb:GetBoundingBox().Position
+			local towardHub = Vector3.new(-center.X, 0, -center.Z)
+			local dir = if towardHub.Magnitude > 0.1 then towardHub.Unit else Vector3.new(0, 0, -1)
+			pivotFacing(Vector3.new(center.X, 40.2, center.Z) + dir * 15.0, center)
+			return
+		end
 	end
 
 	local targetPartName: string? = nil
@@ -749,8 +816,8 @@ local function handleTeleportArea(player: Player, areaId: string)
 
 	if not targetPartName then return end
 	local part = LobbyIsland:FindFirstChild(targetPartName, true)
-	if part and part:IsA("BasePart") and player.Character then
-		player.Character:PivotTo(part.CFrame + Vector3.new(0, 4, 0))
+	if part and part:IsA("BasePart") then
+		char:PivotTo(part.CFrame + Vector3.new(0, 4, 0))
 	end
 end
 

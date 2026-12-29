@@ -41,6 +41,13 @@ local ICONS = {
 	Home = "rbxassetid://15403180857",                           -- DevJoob Misc/House
 	Waterfall = "rbxassetid://136316479415717",                  -- DevJoob Menus/Teleport
 	SettingsGear = "rbxassetid://17368089841",                   -- DevJoob Menus/Settings
+	WeaponSword = "rbxassetid://17368087730",                    -- DevJoob Stats/Power2
+	LeaderCrown = "rbxassetid://16912465495",                    -- DevJoob Menus/VIP Crown
+	TraitsPotion = "rbxassetid://15403263527",                   -- DevJoob Potions/PurplePotion
+	RaidSkull = "rbxassetid://17368093079",                      -- DevJoob Stats/Kills
+	RaidShopBag = "rbxassetid://17368217589",                    -- DevJoob Menus/Shop
+	CoinStack = "rbxassetid://15402844695",                      -- DevJoob Coins/CoinStack
+	Trophy = "rbxassetid://12129301834",                         -- DevJoob Stats/Trophies/Wins
 }
 
 local function corner(parent: Instance, radius: number)
@@ -1304,12 +1311,12 @@ function UIBuilder.Create(callbacks: {
 
 	-- ============================================================
 	-- ============================================================
-	-- MODAL 3: AREAS FAST-TELEPORT POPUP (Cyan-Blue Stud Header matching Areas Button + Translucent Body!)
+	-- MODAL 3: AREAS FAST-TELEPORT POPUP (Compact Scrollable Bento-Grid — 1-Click Direct Teleport!)
 	-- ============================================================
 	local areasModal = Instance.new("Frame")
 	areasModal.Name = "AreasModal"
 	areasModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	areasModal.Size = UDim2.fromOffset(500, 336)
+	areasModal.Size = UDim2.fromOffset(580, 418)
 	areasModal.Position = UDim2.fromScale(0.5, 0.5)
 	areasModal.BackgroundColor3 = Color3.fromRGB(16, 22, 30)
 	areasModal.BackgroundTransparency = 0.34
@@ -1326,22 +1333,76 @@ function UIBuilder.Create(callbacks: {
 		"CloseAreas"
 	)
 
-	local areasList = Instance.new("Frame")
-	areasList.Size = UDim2.new(1, -32, 1, -86)
-	areasList.Position = UDim2.new(0, 16, 0, 74)
-	areasList.BackgroundTransparency = 1
-	areasList.ZIndex = 7
-	areasList.Parent = areasModal
+	local areasScroll = Instance.new("ScrollingFrame")
+	areasScroll.Name = "AreasScroll"
+	areasScroll.Size = UDim2.new(1, -24, 1, -78)
+	areasScroll.Position = UDim2.new(0, 12, 0, 70)
+	areasScroll.BackgroundTransparency = 1
+	areasScroll.BorderSizePixel = 0
+	areasScroll.Active = true
+	areasScroll.ScrollBarThickness = 7
+	areasScroll.ScrollBarImageColor3 = Color3.fromRGB(98, 214, 255)
+	areasScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	areasScroll.CanvasSize = UDim2.fromOffset(0, 0)
+	areasScroll.ZIndex = 7
+	areasScroll.Parent = areasModal
+
+	local aPad = Instance.new("UIPadding")
+	aPad.PaddingTop = UDim.new(0, 6)
+	aPad.PaddingBottom = UDim.new(0, 10)
+	aPad.PaddingLeft = UDim.new(0, 4)
+	aPad.PaddingRight = UDim.new(0, 10)
+	aPad.Parent = areasScroll
 
 	local aLayout = Instance.new("UIListLayout")
 	aLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	aLayout.Padding = UDim.new(0, 10)
-	aLayout.Parent = areasList
+	aLayout.Parent = areasScroll
 
-	local areaDefs = {
-		{ Id = "MainLobby", Title = "Sacred Tree Hub", Sub = "Center Lobby — Shops, Raids & Leaderboard", Icon = ICONS.Home, Color = Color3.fromRGB(64, 168, 245), Outline = Color3.fromRGB(136, 218, 255) },
-		{ Id = "MyPlot", Title = "My Plot (TD Base)", Sub = "Your Personal Plot — Roll, Upgrade & Defend!", Icon = ICONS.Areas, Color = Color3.fromRGB(246, 164, 48), Outline = Color3.fromRGB(255, 216, 112) },
-		{ Id = "Waterfall", Title = "Waterfall Sanctuary", Sub = "NW Mountain Cliff — Sunken Moving Lagoon", Icon = ICONS.Waterfall, Color = Color3.fromRGB(48, 188, 232), Outline = Color3.fromRGB(142, 236, 255) },
+	-- Exact Bento-Grid Rows matching user's sketch (distinct colors, crisp icons, direct 1-click teleport — NO nested GO button!)
+	type AreaTileSpec = {
+		Id: string,
+		Title: string,
+		Icon: string,
+		TopCol: Color3,
+		BotCol: Color3,
+		Weight: number, -- Relative horizontal width in row (1 = normal col, 2 = wide featured tile like Raid!)
+	}
+	local areaRows: { { Height: number, Tiles: { AreaTileSpec } } } = {
+		-- Row 1: Shop (Weapon) | Leader | Traits
+		{
+			Height = 104,
+			Tiles = {
+				{ Id = "WeaponShop", Title = "Weapon Shop", Icon = ICONS.WeaponSword,  TopCol = Color3.fromRGB(255, 168, 56), BotCol = Color3.fromRGB(216, 92, 22),  Weight = 1 },
+				{ Id = "LeaderShop", Title = "Leader",      Icon = ICONS.LeaderCrown,  TopCol = Color3.fromRGB(194, 106, 255), BotCol = Color3.fromRGB(120, 42, 214), Weight = 1 },
+				{ Id = "Traits",     Title = "Traits",      Icon = ICONS.TraitsPotion, TopCol = Color3.fromRGB(64, 232, 184),  BotCol = Color3.fromRGB(24, 148, 122), Weight = 1 },
+			},
+		},
+		-- Row 2: Wide Featured RAID (2 cols) | Raid Shop (1 col)
+		{
+			Height = 112,
+			Tiles = {
+				{ Id = "Raid",     Title = "Raid",      Icon = ICONS.RaidSkull,   TopCol = Color3.fromRGB(255, 86, 98),  BotCol = Color3.fromRGB(182, 26, 44),  Weight = 2 },
+				{ Id = "RaidShop", Title = "Raid Shop", Icon = ICONS.RaidShopBag, TopCol = Color3.fromRGB(252, 96, 178), BotCol = Color3.fromRGB(182, 34, 114), Weight = 1 },
+			},
+		},
+		-- Row 3: Sell | Base | Main Hub
+		{
+			Height = 104,
+			Tiles = {
+				{ Id = "SellUnits", Title = "Sell",     Icon = ICONS.CoinStack, TopCol = Color3.fromRGB(255, 222, 62), BotCol = Color3.fromRGB(224, 134, 22), Weight = 1 },
+				{ Id = "MyPlot",    Title = "Base",     Icon = ICONS.Home,      TopCol = Color3.fromRGB(72, 206, 255), BotCol = Color3.fromRGB(28, 116, 236), Weight = 1 },
+				{ Id = "MainLobby", Title = "Main Hub", Icon = ICONS.Waterfall, TopCol = Color3.fromRGB(98, 240, 108), BotCol = Color3.fromRGB(36, 168, 52),  Weight = 1 },
+			},
+		},
+		-- Row 4 (scrollable extra spots): Waterfall | Leaderboard
+		{
+			Height = 96,
+			Tiles = {
+				{ Id = "Waterfall",   Title = "Waterfall",   Icon = ICONS.Areas,  TopCol = Color3.fromRGB(56, 224, 248), BotCol = Color3.fromRGB(22, 142, 196), Weight = 1 },
+				{ Id = "Leaderboard", Title = "Leaderboard", Icon = ICONS.Trophy, TopCol = Color3.fromRGB(118, 146, 255), BotCol = Color3.fromRGB(56, 76, 198), Weight = 1 },
+			},
+		},
 	}
 
 	-- ============================================================
@@ -2161,76 +2222,113 @@ function UIBuilder.Create(callbacks: {
 		TweenService:Create(sc, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
 	end
 
-	-- Wire Area rows
-	for idx, area in ipairs(areaDefs) do
-		local rowBtn = Instance.new("TextButton")
-		rowBtn.Name = "Area_" .. area.Id
-		rowBtn.LayoutOrder = idx
-		rowBtn.Size = UDim2.new(1, 0, 0, 62)
-		rowBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-		rowBtn.Text = ""
-		rowBtn.AutoButtonColor = true
-		rowBtn.ClipsDescendants = true
-		rowBtn.Parent = areasList
-		corner(rowBtn, 12)
-		borderStroke(rowBtn, Color3.fromRGB(18, 22, 34), 3.5)
-		addButtonGradient(rowBtn, area.Color)
-		addStudOverlay(rowBtn, 18, 0.77, 12, Color3.fromRGB(0, 0, 0))
+	-- Wire Scrollable Bento-Grid Area Tiles (Single direct click = instant teleport!)
+	for rIdx, rowSpec in ipairs(areaRows) do
+		local rowFrame = Instance.new("Frame")
+		rowFrame.Name = "AreaRow_" .. tostring(rIdx)
+		rowFrame.LayoutOrder = rIdx
+		rowFrame.Size = UDim2.new(1, 0, 0, rowSpec.Height)
+		rowFrame.BackgroundTransparency = 1
+		rowFrame.ZIndex = 8
+		rowFrame.Parent = areasScroll
 
-		local ico = Instance.new("ImageLabel")
-		ico.Size = UDim2.fromOffset(44, 44)
-		ico.Position = UDim2.new(0, 12, 0.5, -22)
-		ico.BackgroundTransparency = 1
-		ico.Image = area.Icon
-		ico.ScaleType = Enum.ScaleType.Fit
-		ico.ZIndex = 3
-		ico.Parent = rowBtn
+		local totalWeight = 0
+		for _, t in ipairs(rowSpec.Tiles) do
+			totalWeight += t.Weight
+		end
+		local gapPx = 10
+		local totalGap = gapPx * math.max(0, #rowSpec.Tiles - 1)
+		local accWeight = 0
 
-		local t1 = Instance.new("TextLabel")
-		t1.Size = UDim2.new(1, -140, 0, 28)
-		t1.Position = UDim2.new(0, 66, 0, 6)
-		t1.BackgroundTransparency = 1
-		t1.FontFace = Constants.GAME_FONT
-		t1.Text = area.Title
-		t1.TextColor3 = Color3.fromRGB(255, 255, 255)
-		t1.TextXAlignment = Enum.TextXAlignment.Left
-		t1.TextScaled = true
-		t1.ZIndex = 3
-		t1.Parent = rowBtn
-		textOutline(t1, 2.2)
+		for tIdx, tile in ipairs(rowSpec.Tiles) do
+			local fracW = tile.Weight / math.max(1, totalWeight)
+			local startFrac = accWeight / math.max(1, totalWeight)
+			accWeight += tile.Weight
 
-		local t2 = Instance.new("TextLabel")
-		t2.Size = UDim2.new(1, -140, 0, 20)
-		t2.Position = UDim2.new(0, 66, 0, 35)
-		t2.BackgroundTransparency = 1
-		t2.FontFace = Constants.GAME_FONT
-		t2.Text = area.Sub
-		t2.TextColor3 = Color3.fromRGB(242, 248, 255)
-		t2.TextXAlignment = Enum.TextXAlignment.Left
-		t2.TextScaled = true
-		t2.ZIndex = 3
-		t2.Parent = rowBtn
-		textOutline(t2, 1.4)
+			local btn = Instance.new("TextButton")
+			btn.Name = "Area_" .. tile.Id
+			btn.Size = UDim2.new(fracW, -totalGap * fracW, 1, 0)
+			btn.Position = UDim2.new(startFrac, (tIdx - 1) * gapPx - startFrac * totalGap, 0, 0)
+			btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			btn.Text = ""
+			btn.AutoButtonColor = true
+			btn.ClipsDescendants = true
+			btn.ZIndex = 9
+			btn.Parent = rowFrame
+			corner(btn, 10)
+			borderStroke(btn, Color3.fromRGB(10, 12, 18), 3.6)
+			addButtonGradient(btn, tile.TopCol, tile.BotCol)
+			addStudOverlay(btn, 18, 0.78, 10, Color3.fromRGB(0, 0, 0))
 
-		local tpBadge = Instance.new("TextLabel")
-		tpBadge.Size = UDim2.fromOffset(64, 34)
-		tpBadge.Position = UDim2.new(1, -76, 0.5, -17)
-		tpBadge.BackgroundColor3 = Color3.fromRGB(20, 26, 40)
-		tpBadge.FontFace = Constants.GAME_FONT
-		tpBadge.Text = "GO"
-		tpBadge.TextColor3 = Color3.fromRGB(255, 255, 255)
-		tpBadge.TextScaled = true
-		tpBadge.ZIndex = 3
-		tpBadge.Parent = rowBtn
-		corner(tpBadge, 8)
-		borderStroke(tpBadge, area.Outline, 2)
-		textOutline(tpBadge, 2)
+			local isWide = (tile.Weight >= 2)
+			if isWide then
+				-- Horizontal showcase layout for wide featured tiles (e.g. RAID!)
+				local ico = Instance.new("ImageLabel")
+				ico.Size = UDim2.fromOffset(72, 72)
+				ico.Position = UDim2.new(0, 22, 0.5, -36)
+				ico.BackgroundTransparency = 1
+				ico.Image = tile.Icon
+				ico.ScaleType = Enum.ScaleType.Fit
+				ico.ZIndex = 11
+				ico.Parent = btn
 
-		rowBtn.MouseButton1Click:Connect(function()
-			SoundController.PlayClick()
-			closeAllModals()
-			callbacks.OnAction("TeleportArea", area.Id)
-		end)
+				local lbl = Instance.new("TextLabel")
+				lbl.Size = UDim2.new(1, -118, 0, 48)
+				lbl.Position = UDim2.new(0, 106, 0.5, -24)
+				lbl.BackgroundTransparency = 1
+				lbl.FontFace = Constants.GAME_FONT
+				lbl.Text = tile.Title
+				lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+				lbl.TextXAlignment = Enum.TextXAlignment.Left
+				lbl.TextScaled = true
+				lbl.ZIndex = 11
+				lbl.Parent = btn
+				textOutline(lbl, 3.4)
+			else
+				-- Crisp Icon-Top + Bold Label-Bottom square card layout!
+				local ico = Instance.new("ImageLabel")
+				ico.Size = UDim2.fromOffset(54, 54)
+				ico.Position = UDim2.new(0.5, -27, 0, 8)
+				ico.BackgroundTransparency = 1
+				ico.Image = tile.Icon
+				ico.ScaleType = Enum.ScaleType.Fit
+				ico.ZIndex = 11
+				ico.Parent = btn
+
+				local lbl = Instance.new("TextLabel")
+				lbl.Size = UDim2.new(1, -14, 0, 28)
+				lbl.Position = UDim2.new(0, 7, 1, -34)
+				lbl.BackgroundTransparency = 1
+				lbl.FontFace = Constants.GAME_FONT
+				lbl.Text = tile.Title
+				lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+				lbl.TextScaled = true
+				lbl.ZIndex = 11
+				lbl.Parent = btn
+				textOutline(lbl, 2.8)
+			end
+
+			local sc = Instance.new("UIScale")
+			sc.Scale = 1
+			sc.Parent = btn
+			btn.MouseEnter:Connect(function()
+				TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.04 }):Play()
+			end)
+			btn.MouseLeave:Connect(function()
+				TweenService:Create(sc, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+			end)
+			btn.MouseButton1Down:Connect(function()
+				TweenService:Create(sc, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.94 }):Play()
+			end)
+			btn.MouseButton1Up:Connect(function()
+				TweenService:Create(sc, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.02 }):Play()
+			end)
+			btn.MouseButton1Click:Connect(function()
+				SoundController.PlayClick()
+				closeAllModals()
+				callbacks.OnAction("TeleportArea", tile.Id)
+			end)
+		end
 	end
 
 	-- Nav & Modal Wiring
