@@ -15,7 +15,7 @@ local PlotBoardController = {}
 
 local STUD_UI_TEX      = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 local CLOVER_ICON      = "rbxthumb://type=Asset&id=8975696466&w=150&h=150"
-local COINS_STACK_ICON = "rbxassetid://132123388448433"
+local COINS_STACK_ICON = "rbxthumb://type=Asset&id=132123388448433&w=150&h=150"
 local SWORD_ICON       = "rbxthumb://type=Asset&id=47433&w=150&h=150" -- Classic Roblox LinkedSword
 local SPEED_ARROW_ICON = "rbxassetid://15403015683"                   -- Glossy Right Arrow
 local PLAYER_SLOT_ICON = "rbxassetid://92109681457452"                -- Standing Character Icon
@@ -192,11 +192,35 @@ local function addOutlinedIcon(parent: Instance, img: string, size: UDim2, pos: 
 	return wrap
 end
 
+local function addCleanIcon(parent: Instance, img: string, size: UDim2, pos: UDim2, zBase: number)
+	local wrap = Instance.new("Frame")
+	wrap.Size = size
+	wrap.Position = pos
+	wrap.BackgroundTransparency = 1
+	wrap.ZIndex = zBase
+	wrap.Parent = parent
+
+	local ar = Instance.new("UIAspectRatioConstraint")
+	ar.AspectRatio = 1
+	ar.Parent = wrap
+
+	local main = Instance.new("ImageLabel")
+	main.Name = "Icon"
+	main.Size = UDim2.fromScale(1, 1)
+	main.BackgroundTransparency = 1
+	main.Image = img
+	main.ScaleType = Enum.ScaleType.Fit
+	main.ZIndex = zBase + 1
+	main.Parent = wrap
+	return wrap
+end
+
 type RowSpec = {
 	Name: string,
 	Order: number,
 	Title: string,
 	Icon: string,
+	NoOutline: boolean?,
 	CardTop: Color3,
 	CardBot: Color3,
 	NeonBorder: Color3,
@@ -249,7 +273,11 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 	iconBox.ZIndex = 3
 	iconBox.Parent = innerCard
 
-	addOutlinedIcon(iconBox, props.Icon, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
+	if props.NoOutline then
+		addCleanIcon(iconBox, props.Icon, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
+	else
+		addOutlinedIcon(iconBox, props.Icon, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
+	end
 
 	-- Top-Right Title ("Increase Damage", "Increase Roll Luck", etc.)
 	local titleLbl = Instance.new("TextLabel")
@@ -464,6 +492,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 				Order = 2,
 				Title = "Increase Roll Slots",
 				Icon = PLAYER_SLOT_ICON,
+				NoOutline = true,
 				CardTop = Color3.fromRGB(112, 246, 198),
 				CardBot = Color3.fromRGB(52, 188, 146),
 				NeonBorder = Color3.fromRGB(192, 255, 232),
@@ -501,6 +530,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 				Order = 2,
 				Title = "Increase Coins",
 				Icon = COINS_STACK_ICON,
+				NoOutline = true,
 				CardTop = Color3.fromRGB(255, 226, 98),
 				CardBot = Color3.fromRGB(234, 162, 42),
 				NeonBorder = Color3.fromRGB(255, 248, 176),
