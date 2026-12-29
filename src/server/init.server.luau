@@ -344,7 +344,8 @@ local function updatePlotLeaderPodium(plotId: number, profile: DataManager.Playe
 
 	local bbCF, bbSz = giant:GetBoundingBox()
 	local feetOff = giant:GetPivot().Position.Y - (bbCF.Position.Y - bbSz.Y * 0.5)
-	local topY = anchor.Position.Y + anchor.Size.Y * 0.5
+	local anchorHalfH = if anchor:IsA("Part") and anchor.Shape == Enum.PartType.Cylinder then anchor.Size.X * 0.5 else anchor.Size.Y * 0.5
+	local topY = anchor.Position.Y + anchorHalfH
 	local groundCF = CFrame.new(road.Position.X, 40.0, road.Position.Z) * (road.CFrame - road.Position)
 	-- Face +Z cleanly looking out over the player's entire Battle Arena & Plaza!
 	local faceArena = groundCF * CFrame.Angles(0, math.rad(180), 0)
