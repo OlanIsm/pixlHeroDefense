@@ -41,8 +41,10 @@ type RowRef = {
 }
 
 local mountedGuis: { SurfaceGui } = {}
+local mountedByModel: { [string]: SurfaceGui } = {}
 local rowRefs: { [string]: RowRef } = {}
 local boundPlotId: number? = nil
+local lastRenderedProfile: any = nil
 local onBuyCallback: ((string) -> ())? = nil
 local boardRestPivots: { [Model]: CFrame } = {}
 local boardAnimTokens: { [Model]: number } = {}
@@ -542,11 +544,17 @@ local function buildRow(parent: Instance, props: RowSpec, rowHeightScale: number
 			Position = UDim2.fromScale(0, 0),
 		}):Play()
 	end)
-	btn.MouseButton1Click:Connect(function()
+	local lastClickAt = 0
+	local function triggerBuy()
+		local now = os.clock()
+		if now - lastClickAt < 0.14 then return end
+		lastClickAt = now
 		if onBuyCallback then
 			onBuyCallback(props.Kind)
 		end
-	end)
+	end
+	btn.Activated:Connect(triggerBuy)
+	btn.MouseButton1Click:Connect(triggerBuy)
 
 	return {
 		Kind = props.Kind,
@@ -704,37 +712,46 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 }
 
 local function mountOnPlot(plotId: number)
-	if boundPlotId == plotId and #mountedGuis == 3 then
-		local allAlive = true
-		for _, g in ipairs(mountedGuis) do
-			if not g.Parent or not g.Adornee then
-				allAlive = false
-				break
-			end
-		end
-		if allAlive then return end
-	end
-
 	local world = Workspace:FindFirstChild("World")
 	local lobby = if world then world:FindFirstChild("LobbyIsland") else nil
 	local plots = if lobby then lobby:FindFirstChild("PlayerPlots") else nil
 	local plot = if plots then plots:FindFirstChild("Plot_" .. tostring(plotId)) else nil
 	if not plot then return end
 
-	for _, g in ipairs(mountedGuis) do
-		g:Destroy()
+	-- If switched to a different plot, clear old mounted GUIs cleanly
+	if boundPlotId ~= plotId then
+		for _, g in ipairs(mountedGuis) do
+			g:Destroy()
+		end
+		table.clear(mountedGuis)
+		table.clear(mountedByModel)
+		table.clear(rowRefs)
+		boundPlotId = plotId
 	end
-	table.clear(mountedGuis)
-	table.clear(rowRefs)
 
 	local playerGui = Players.LocalPlayer:WaitForChild("PlayerGui")
+	local mountedNew = false
 
+	-- StreamingEnabled-safe per-board mount: mounts each board the instant it streams in!
 	for _, spec in ipairs(BOARD_SPECS) do
 		local upgStation = plot:FindFirstChild(spec.ModelName)
 		local boardFace = if upgStation then upgStation:FindFirstChild("UpgradeBoardFace", true) else nil
 		if boardFace and boardFace:IsA("BasePart") then
+			-- Always ensure static Edit-mode PreviewBoardGui is disabled & non-blocking!
 			for _, ch in ipairs(boardFace:GetChildren()) do
-				if ch:IsA("SurfaceGui") then ch.Enabled = false end
+				if ch:IsA("SurfaceGui") then
+					ch.Enabled = false
+					ch.Active = false
+				end
+			end
+
+			local existingSg = mountedByModel[spec.ModelName]
+			if existingSg and existingSg.Parent == playerGui and existingSg.Adornee == boardFace then
+				continue
+			end
+			if existingSg then
+				existingSg:Destroy()
+				mountedByModel[spec.ModelName] = nil
 			end
 
 			local is3Row = #spec.Rows >= 3
@@ -742,6 +759,7 @@ local function mountOnPlot(plotId: number)
 			sg.Name = "Interactive_" .. spec.ModelName
 			sg.Adornee = boardFace
 			sg.Face = Enum.NormalId.Front
+			sg.Active = true
 			sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 			sg.CanvasSize = if is3Row then Vector2.new(640, 580) else Vector2.new(640, 380)
 			sg.LightInfluence = 0
@@ -776,12 +794,15 @@ local function mountOnPlot(plotId: number)
 				rowRefs[rSpec.Kind] = buildRow(rowsContainer, rSpec, rowH)
 			end
 
+			mountedByModel[spec.ModelName] = sg
 			table.insert(mountedGuis, sg)
+			mountedNew = true
 		end
 	end
 
-	if #mountedGuis > 0 then
-		boundPlotId = plotId
+	-- Re-apply latest profile immediately once streamed-in boards mount so button costs/colors are 100% live!
+	if mountedNew and lastRenderedProfile then
+		PlotBoardController.Render(lastRenderedProfile)
 	end
 end
 
@@ -796,6 +817,17 @@ function PlotBoardController.Start(onBuy: (kind: string) -> ())
 	end
 	player:GetAttributeChangedSignal("AssignedPlotId"):Connect(tryBind)
 	task.defer(tryBind)
+
+	-- StreamingEnabled self-healing watcher: guarantees all 3 boards mount even if they stream in after spawn!
+	task.spawn(function()
+		while true do
+			task.wait(0.6)
+			local pid = player:GetAttribute("AssignedPlotId")
+			if type(pid) == "number" then
+				mountOnPlot(pid)
+			end
+		end
+	end)
 end
 
 local function updateRowUI(kind: string, curLvl: number, balance: number, formatVal: (number) -> string)
@@ -842,6 +874,9 @@ local function updateRowUI(kind: string, curLvl: number, balance: number, format
 end
 
 function PlotBoardController.Render(profile: any)
+	if profile then
+		lastRenderedProfile = profile
+	end
 	local pid = Players.LocalPlayer:GetAttribute("AssignedPlotId")
 	if type(pid) == "number" then
 		mountOnPlot(pid)

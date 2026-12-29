@@ -33,7 +33,8 @@ local PRELOAD_ASSET_IDS = {
 	"rbxassetid://17368089841",      -- DevJoob Settings Gear
 	"rbxassetid://109869490475403",  -- Boss Heart
 	"rbxassetid://98045667920759",   -- Boss Level
-	"rbxassetid://15402880202",      -- DevJoob Purple Gem
+	"rbxassetid://17368064384",      -- DevJoob Purple Gem (GemIcon)
+	"rbxassetid://15402880202",      -- DevJoob SmallGemIcon
 	"rbxassetid://17368060122",      -- DevJoob Gold Coin
 	"rbxassetid://17368061789",      -- DevJoob Gold Coin Stack
 	"rbxassetid://17368084270",      -- DevJoob Luck Clover

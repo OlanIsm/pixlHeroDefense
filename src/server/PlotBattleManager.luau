@@ -221,9 +221,9 @@ function PlotBattleManager.BuildPlotBiome(plotId: number, bossLevel: number)
 		end
 	end
 
-	-- 2. Clear previous lanes, portals, pads, and biome props (KEEP BaseCastle untouched!)
+	-- 2. Clear previous lanes, portals, pads, and biome props (KEEP BaseCastle, ActiveEnemies & ArenaWaveSign untouched!)
 	for _, ch in ipairs(arena:GetChildren()) do
-		if ch.Name ~= "BaseCastle" and ch.Name ~= "ActiveEnemies" then
+		if ch.Name ~= "BaseCastle" and ch.Name ~= "ActiveEnemies" and ch.Name ~= "ArenaWaveSign" then
 			ch:Destroy()
 		end
 	end
@@ -581,9 +581,82 @@ local function updateCastleHpSign(plotId: number, hp: number, maxHp: number)
 	end
 end
 
+-- ============================================================
+-- BIG BORDERLESS WHITE WORLD-SPACE WAVE TEXT ("1/10".."10/10") ABOVE BATTLE ARENA
+-- (Pure white Comic Neue Angular Bold + thick black outline ONLY, fixed non-perspective!)
+-- ============================================================
+local function ensureArenaWaveSign(plotId: number): BasePart?
+	local pf = getPlotFolder(plotId)
+	local arena = if pf then pf:FindFirstChild("TDArena") else nil
+	local groundCF = getGroundRoadCF(plotId)
+	if not arena or not groundCF then return nil end
+
+	local existing = arena:FindFirstChild("ArenaWaveSign")
+	if existing and existing:IsA("BasePart") then
+		return existing
+	end
+
+	local part = Instance.new("Part")
+	part.Name = "ArenaWaveSign"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(28, 7.5, 0.2)
+	-- Centered high above the Battle Arena (local X=0, Y=26, Z=-80), fixed facing the plaza/player!
+	part.CFrame = groundCF * CFrame.new(0, 26.5, -80) * CFrame.Angles(0, math.rad(180), 0)
+	part.Parent = arena
+
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+		local sg = Instance.new("SurfaceGui")
+		sg.Name = "WaveTextGui_" .. face.Name
+		sg.Face = face
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		sg.CanvasSize = Vector2.new(640, 180)
+		sg.LightInfluence = 0
+		sg.Brightness = 1.15
+		sg.MaxDistance = 500
+		sg.Parent = part
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Name = "WaveText"
+		lbl.Size = UDim2.fromScale(1, 1)
+		lbl.BackgroundTransparency = 1
+		lbl.FontFace = Constants.GAME_FONT
+		lbl.Text = "1/10"
+		lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		lbl.TextScaled = true
+		lbl.Parent = sg
+		local st = Instance.new("UIStroke")
+		st.Color = Color3.fromRGB(12, 14, 20)
+		st.Thickness = 8
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		st.Parent = lbl
+	end
+
+	return part
+end
+
+local function updateArenaWaveSign(plotId: number, wave: number)
+	local sign = ensureArenaWaveSign(plotId)
+	if not sign then return end
+	local txt = string.format("%d/10", math.clamp(math.floor(wave), 1, 10))
+	for _, sg in ipairs(sign:GetChildren()) do
+		if sg:IsA("SurfaceGui") then
+			local lbl = sg:FindFirstChild("WaveText", true)
+			if lbl and lbl:IsA("TextLabel") then
+				lbl.Text = txt
+			end
+		end
+	end
+end
+
 local function pushBattleHud(st: PlotBattleState, force: boolean?)
-	-- Always keep the fixed world-space Castle HP Bar above BaseCastle up to date!
+	-- Always keep the fixed world-space Castle HP Bar & big Wave X/10 text up to date!
 	updateCastleHpSign(st.PlotId, st.BaseHp, st.BaseMaxHp)
+	updateArenaWaveSign(st.PlotId, st.Wave)
 
 	local owner = st.Owner
 	if not owner or not owner.Parent then return end
@@ -914,6 +987,7 @@ function PlotBattleManager.Start(callbacks: {
 		end
 		PlotBattleManager.BuildPlotBiome(pid, 1)
 		updateCastleHpSign(pid, Constants.BASE_STARTING_HP, Constants.BASE_STARTING_HP)
+		updateArenaWaveSign(pid, 1)
 	end
 
 	-- Main 20Hz Battle Tick Loop across all 6 plots!
