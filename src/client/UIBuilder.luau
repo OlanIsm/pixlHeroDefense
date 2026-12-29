@@ -49,6 +49,9 @@ local ICONS = {
 	RaidShopBag = "rbxassetid://17368217589",                    -- DevJoob Menus/Shop
 	CoinStack = "rbxassetid://15402844695",                      -- DevJoob Coins/CoinStack
 	Trophy = "rbxassetid://12129301834",                         -- DevJoob Stats/Trophies/Wins
+	StatDmg = "rbxassetid://136312469685469",                    -- Custom Damage (Sword) stat icon
+	StatAtkSpd = "rbxassetid://136326608548032",                 -- Custom Attack Speed (Claw) stat icon
+	StatRange = "rbxassetid://131796384769312",                  -- Custom Range (Arrow) stat icon
 }
 
 local function corner(parent: Instance, radius: number)
@@ -1919,18 +1922,56 @@ function UIBuilder.Create(callbacks: {
 	corner(trStatsCard, 10)
 	borderStroke(trStatsCard, Color3.fromRGB(48, 58, 82), 2.5)
 
-	local trStatsLbl = Instance.new("TextLabel")
-	trStatsLbl.Size = UDim2.new(1, -16, 1, -10)
-	trStatsLbl.Position = UDim2.new(0, 8, 0, 5)
-	trStatsLbl.BackgroundTransparency = 1
-	trStatsLbl.FontFace = Constants.GAME_FONT
-	trStatsLbl.Text = "Damage: 20 → 31\nAttack Speed: 0.85s → 0.80s\nRange: 24 → 26"
-	trStatsLbl.TextColor3 = Color3.fromRGB(242, 248, 255)
-	trStatsLbl.TextXAlignment = Enum.TextXAlignment.Left
-	trStatsLbl.TextScaled = true
-	trStatsLbl.ZIndex = 10
-	trStatsLbl.Parent = trStatsCard
-	textOutline(trStatsLbl, 2.2)
+	local trStatsLayout = Instance.new("UIListLayout")
+	trStatsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	trStatsLayout.Padding = UDim.new(0, 3)
+	trStatsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	trStatsLayout.Parent = trStatsCard
+
+	local trStatsPad = Instance.new("UIPadding")
+	trStatsPad.PaddingLeft = UDim.new(0, 10)
+	trStatsPad.PaddingRight = UDim.new(0, 10)
+	trStatsPad.PaddingTop = UDim.new(0, 5)
+	trStatsPad.PaddingBottom = UDim.new(0, 5)
+	trStatsPad.Parent = trStatsCard
+
+	local function makeStatRow(order: number, iconId: string): TextLabel
+		local row = Instance.new("Frame")
+		row.LayoutOrder = order
+		row.Size = UDim2.new(1, 0, 0, 28)
+		row.BackgroundTransparency = 1
+		row.ZIndex = 10
+		row.Parent = trStatsCard
+
+		local ico = Instance.new("ImageLabel")
+		ico.Size = UDim2.fromOffset(26, 26)
+		ico.Position = UDim2.new(0, 0, 0.5, -13)
+		ico.BackgroundTransparency = 1
+		ico.Image = iconId
+		ico.ScaleType = Enum.ScaleType.Fit
+		ico.ZIndex = 11
+		ico.Parent = row
+
+		local valLbl = Instance.new("TextLabel")
+		valLbl.Size = UDim2.new(1, -34, 1, 0)
+		valLbl.Position = UDim2.fromOffset(34, 0)
+		valLbl.BackgroundTransparency = 1
+		valLbl.FontFace = Constants.GAME_FONT
+		valLbl.RichText = true
+		valLbl.Text = ": 0"
+		valLbl.TextColor3 = Color3.fromRGB(246, 250, 255)
+		valLbl.TextXAlignment = Enum.TextXAlignment.Left
+		valLbl.TextScaled = true
+		valLbl.ZIndex = 11
+		valLbl.Parent = row
+		textOutline(valLbl, 2.2)
+
+		return valLbl
+	end
+
+	local trDmgValLbl = makeStatRow(1, ICONS.StatDmg)
+	local trSpdValLbl = makeStatRow(2, ICONS.StatAtkSpd)
+	local trRngValLbl = makeStatRow(3, ICONS.StatRange)
 
 	local trUpgradeBtn = makeButton({
 		Name = "RightTroopUpgradeBtn",
@@ -1993,17 +2034,20 @@ function UIBuilder.Create(callbacks: {
 
 		if isMax then
 			trLvlBadge.Text = string.format("Level %d (MAX)", curLvl)
-			trStatsLbl.Text = string.format("Damage: %s\nAttack Speed: %.2fs\nRange: %d",
-				Constants.FormatNumber(curSt.Damage), curSt.Cooldown, math.floor(curSt.Range))
+			trDmgValLbl.Text = ":  " .. Constants.FormatNumber(curSt.Damage)
+			trSpdValLbl.Text = string.format(":  %.2fs", curSt.Cooldown)
+			trRngValLbl.Text = string.format(":  %d", math.floor(curSt.Range))
 			trUpgradeBtn.Text = "MAX LEVEL"
 			addButtonGradient(trUpgradeBtn, Color3.fromRGB(168, 176, 192), Color3.fromRGB(108, 116, 132))
 		else
 			local cost = curSt.UpgradeCost
 			local canAfford = (lastKnownProfile.Coins or 0) >= cost
 			trLvlBadge.Text = string.format("Lv.%d  →  Lv.%d", curLvl, curLvl + 1)
-			trStatsLbl.Text = string.format("Damage: %s → %s\nAttack Speed: %.2fs → %.2fs\nRange: %d → %d",
-				Constants.FormatNumber(curSt.Damage), Constants.FormatNumber(nextSt.Damage),
-				curSt.Cooldown, nextSt.Cooldown,
+			trDmgValLbl.Text = string.format(':  %s  →  <font color="#74FF7E">%s</font>',
+				Constants.FormatNumber(curSt.Damage), Constants.FormatNumber(nextSt.Damage))
+			trSpdValLbl.Text = string.format(':  %.2fs  →  <font color="#74FF7E">%.2fs</font>',
+				curSt.Cooldown, nextSt.Cooldown)
+			trRngValLbl.Text = string.format(':  %d  →  <font color="#74FF7E">%d</font>',
 				math.floor(curSt.Range), math.floor(nextSt.Range))
 			trUpgradeBtn.Text = "UPGRADE  " .. Constants.FormatNumber(cost) .. " C"
 			if canAfford then
