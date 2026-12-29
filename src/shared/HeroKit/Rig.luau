@@ -64,21 +64,26 @@ export type RigContext = {
 
 function Rig.EnsureStudMaterials()
 	local function ensureOne(name: string, studsPerTile: number)
-		local mv = MaterialService:FindFirstChild(name)
-		if not mv or not mv:IsA("MaterialVariant") then
-			if mv then
-				mv:Destroy()
-			end
-			mv = Instance.new("MaterialVariant")
-			mv.Name = name
-			mv.Parent = MaterialService
+		local existing = MaterialService:FindFirstChild(name)
+		if existing and existing:IsA("MaterialVariant") then
+			-- Already baked in MaterialService: NEVER write BaseMaterial/ColorMap at runtime (Plugin-only capability!)
+			return
 		end
-		mv.BaseMaterial = Enum.Material.Plastic
-		mv.ColorMap = STUD_COLOR_MAP
-		mv.NormalMap = STUD_NORMAL_MAP
-		mv.RoughnessMap = STUD_ROUGHNESS_MAP
-		mv.MaterialPattern = Enum.MaterialPattern.Regular
-		mv.StudsPerTile = studsPerTile
+		-- Only runs in Studio Edit / Plugin context when baking fresh materials
+		pcall(function()
+			if existing then
+				existing:Destroy()
+			end
+			local mv = Instance.new("MaterialVariant")
+			mv.Name = name
+			mv.BaseMaterial = Enum.Material.Plastic
+			mv.ColorMap = STUD_COLOR_MAP
+			mv.NormalMap = STUD_NORMAL_MAP
+			mv.RoughnessMap = STUD_ROUGHNESS_MAP
+			mv.MaterialPattern = Enum.MaterialPattern.Regular
+			mv.StudsPerTile = studsPerTile
+			mv.Parent = MaterialService
+		end)
 	end
 	ensureOne(Rig.MV_4X, 1.0)
 	ensureOne(Rig.MV_025X, 0.25)

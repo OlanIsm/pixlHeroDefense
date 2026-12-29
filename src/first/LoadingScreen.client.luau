@@ -21,7 +21,7 @@ local TITLE_LOGO_ID = "rbxassetid://114485932300031" -- Custom ROLL HEROES DEFEN
 local STUD_UI_TEX = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 local STAR_SPARKLE_TEX = "rbxassetid://17368097932" -- DevJoob Stars/Star
 
--- Clean rbxassetid:// list ONLY (DevJoob Simulator Icon Pack + Custom Assets + Audio!)
+-- Clean image rbxassetid:// list ONLY (Audio is preloaded via Sound instances below to avoid type mismatch warnings!)
 local PRELOAD_ASSET_IDS = {
 	TITLE_LOGO_ID,
 	"rbxassetid://107597280163164",  -- Troops Knight Helmet
@@ -52,23 +52,9 @@ local PRELOAD_ASSET_IDS = {
 	"rbxassetid://17368052918",      -- DevJoob Game Speed
 	"rbxassetid://92109681457452",   -- DevJoob Roll Slots Player
 	"rbxassetid://78913206684330",   -- Transparent Cartoon Fist
-	"rbxassetid://140451602298798",  -- Jazz 1
-	"rbxassetid://115115619185822",  -- Jazz 2
-	"rbxassetid://101443293051695",  -- Jazz 3
-	"rbxassetid://138532500892337",  -- Jazz 4
-	"rbxassetid://79463407625396",   -- Jazz 5
-	"rbxassetid://139719503904449",  -- UI Click Hover
-	"rbxassetid://133216848606395",  -- UI Simple Button Hover
-	"rbxassetid://88442833509532",   -- UI Simple Close Click
-	"rbxassetid://607665037",        -- Coins Get
-	"rbxassetid://107132538017055",  -- Coins Drop Pile
-	"rbxassetid://130452529897520",  -- Buy SFX
-	"rbxassetid://137327891291996",  -- Duolingo Wrong
-	"rbxassetid://70482547486758",   -- RNG Roll
-	"rbxassetid://116393804286896",  -- Roll End
-	"rbxassetid://128870158953504",  -- Drop Coin Bounce
-	"rbxassetid://124541655253143",  -- Counting Up Sound Effect
-	"rbxassetid://111553084702267",  -- Buy Money SFX
+	"rbxassetid://78561505969133",   -- Custom PBR Stud ColorMap
+	"rbxassetid://118017137625525",  -- Custom PBR Stud NormalMap
+	"rbxassetid://137789665252639",  -- Custom PBR Stud RoughnessMap
 }
 
 local function corner(parent: Instance, radius: number)
@@ -511,6 +497,18 @@ task.spawn(function()
 	local coinTmpl = ReplicatedStorage:FindFirstChild("CoinTemplate")
 	if coinTmpl then
 		table.insert(preloadList, coinTmpl)
+	end
+
+	-- Preload Audio cleanly as Sound instances (zero Asset type mismatch warnings!)
+	for _, folderName in ipairs({ "SFX", "BGMPlaylist" }) do
+		local f = SoundService:FindFirstChild(folderName)
+		if f then
+			for _, ch in ipairs(f:GetChildren()) do
+				if ch:IsA("Sound") then
+					table.insert(preloadList, ch)
+				end
+			end
+		end
 	end
 
 	totalCount = math.max(1, #preloadList)

@@ -349,7 +349,8 @@ local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 		end
 	end
 	pcall(function()
-		hero:ScaleTo(0.45)
+		-- Scale RELATIVE to current model scale (our 4x-baked HeroTemplates have GetScale() == 0.25!)
+		hero:ScaleTo(hero:GetScale() * 0.42)
 	end)
 
 	local root = hero.PrimaryPart
