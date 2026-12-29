@@ -240,6 +240,19 @@ function PlotBattleManager.BuildPlotBiome(plotId: number, bossLevel: number)
 
 	local allPortalWpsWorld: { { Vector3 } } = {}
 	local segId = 0
+	local SAND_W = 9.4
+	local BORDER_W = 11.4
+	local drawnSandCorners: { [string]: boolean } = {}
+	local drawnBorderCorners: { [string]: boolean } = {}
+	local drawnSegments: { [string]: boolean } = {}
+
+	local function placeCorner(folder: Instance, cache: { [string]: boolean }, prefix: string, wp: Vector3, w: number, h: number, yCenter: number, col: Color3)
+		local key = string.format("%d_%d", math.floor(wp.X + 0.5), math.floor(wp.Z + 0.5))
+		if cache[key] then return end
+		cache[key] = true
+		segId += 1
+		makeStud(folder, prefix .. segId, Vector3.new(w, h, w), groundCF * CFrame.new(wp.X, yCenter, wp.Z), col)
+	end
 
 	for pIdx, pDef in ipairs(biome.Portals) do
 		-- Spawn Ornate Full-Nether EnemyPortal at pDef.PortalPos
@@ -259,19 +272,39 @@ function PlotBattleManager.BuildPlotBiome(plotId: number, bossLevel: number)
 		end
 		table.insert(allPortalWpsWorld, wpsWorld)
 
-		-- Draw classic-stud sand lane + border along each segment!
+		-- Draw classic-stud sand lane + border with ZERO corner or multi-portal Z-fighting!
+		for _, wp in ipairs(pDef.Waypoints) do
+			placeCorner(lanesFolder, drawnBorderCorners, "LaneBorderJoint_", wp, BORDER_W, 0.22, 0.11, biome.LaneBorderColor)
+			placeCorner(lanesFolder, drawnSandCorners, "LaneSandJoint_", wp, SAND_W, 0.34, 0.17, biome.LaneColor)
+		end
+
 		for i = 1, #pDef.Waypoints - 1 do
 			local a = pDef.Waypoints[i]
 			local b = pDef.Waypoints[i + 1]
 			local diff = b - a
 			local len = Vector2.new(diff.X, diff.Z).Magnitude
 			if len > 0.5 then
-				segId += 1
+				local k1 = string.format("%d_%d", math.floor(a.X + 0.5), math.floor(a.Z + 0.5))
+				local k2 = string.format("%d_%d", math.floor(b.X + 0.5), math.floor(b.Z + 0.5))
+				local segKey = if k1 < k2 then (k1 .. "|" .. k2) else (k2 .. "|" .. k1)
+				if drawnSegments[segKey] then continue end
+				drawnSegments[segKey] = true
+
 				local mid = (a + b) * 0.5
 				local yaw = math.atan2(diff.X, diff.Z)
 				local segCF = groundCF * CFrame.new(mid.X, 0, mid.Z) * CFrame.Angles(0, yaw, 0)
-				makeStud(lanesFolder, "LaneBorder_" .. segId, Vector3.new(11.4, 0.22, len + 11.4), segCF * CFrame.new(0, 0.11, 0), biome.LaneBorderColor)
-				makeStud(lanesFolder, "LaneSand_" .. segId, Vector3.new(9.4, 0.34, len + 9.4), segCF * CFrame.new(0, 0.17, 0), biome.LaneColor)
+
+				local borderTrimLen = len - BORDER_W
+				if borderTrimLen > 0.05 then
+					segId += 1
+					makeStud(lanesFolder, "LaneBorder_" .. segId, Vector3.new(BORDER_W, 0.22, borderTrimLen), segCF * CFrame.new(0, 0.11, 0), biome.LaneBorderColor)
+				end
+
+				local sandTrimLen = len - SAND_W
+				if sandTrimLen > 0.05 then
+					segId += 1
+					makeStud(lanesFolder, "LaneSand_" .. segId, Vector3.new(SAND_W, 0.34, sandTrimLen), segCF * CFrame.new(0, 0.17, 0), biome.LaneColor)
+				end
 			end
 		end
 	end
