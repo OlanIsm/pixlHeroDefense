@@ -33,7 +33,8 @@ local PRELOAD_ASSET_IDS = {
 	"rbxassetid://109869490475403",  -- Boss Heart
 	"rbxassetid://98045667920759",   -- Boss Level
 	"rbxassetid://15402880202",      -- Purple Gem
-	"rbxassetid://132459073906689",  -- Gold Coins (outlined)
+	"rbxassetid://117105957386330",  -- Gold Coins (sleek thin outline)
+	"rbxassetid://78913206684330",   -- Transparent Cartoon Fist
 	"rbxassetid://15403015683",      -- Speed Arrow
 	"rbxassetid://92109681457452",   -- Roll Slots
 	"rbxassetid://140451602298798",  -- Jazz 1

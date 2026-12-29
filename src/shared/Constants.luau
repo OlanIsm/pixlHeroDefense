@@ -28,7 +28,7 @@ local Constants = {
 			Damage = 12,
 			Cooldown = 0.42,
 			Price = 0,
-			Icon = "rbxthumb://type=Asset&id=12277103040&w=150&h=150",
+			Icon = "rbxassetid://78913206684330", -- Crisp transparent cartoon Fist icon!
 		},
 		WoodenSword = {
 			Id = "WoodenSword",

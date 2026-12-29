@@ -15,7 +15,7 @@ local PlotBoardController = {}
 
 local STUD_UI_TEX      = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 local CLOVER_ICON      = "rbxthumb://type=Asset&id=8975696466&w=150&h=150"
-local COINS_STACK_ICON = "rbxassetid://132459073906689"
+local COINS_STACK_ICON = "rbxassetid://117105957386330"
 local SWORD_ICON       = "rbxthumb://type=Asset&id=47433&w=150&h=150" -- Classic Roblox LinkedSword
 local SPEED_ARROW_ICON = "rbxassetid://15403015683"                   -- Glossy Right Arrow
 local PLAYER_SLOT_ICON = "rbxassetid://92109681457452"                -- Standing Character Icon
@@ -729,7 +729,7 @@ local function mountOnPlot(plotId: number)
 
 	for _, spec in ipairs(BOARD_SPECS) do
 		local upgStation = plot:FindFirstChild(spec.ModelName)
-		local boardFace = if upgStation then upgStation:FindFirstChild("UpgradeBoardFace") else nil
+		local boardFace = if upgStation then upgStation:FindFirstChild("UpgradeBoardFace", true) else nil
 		if boardFace and boardFace:IsA("BasePart") then
 			for _, ch in ipairs(boardFace:GetChildren()) do
 				if ch:IsA("SurfaceGui") then ch.Enabled = false end
@@ -741,10 +741,10 @@ local function mountOnPlot(plotId: number)
 			sg.Adornee = boardFace
 			sg.Face = Enum.NormalId.Front
 			sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-			sg.CanvasSize = if is3Row then Vector2.new(640, 560) else Vector2.new(640, 380)
+			sg.CanvasSize = if is3Row then Vector2.new(640, 580) else Vector2.new(640, 380)
 			sg.LightInfluence = 0
 			sg.Brightness = 1.18
-			sg.MaxDistance = 95
+			sg.MaxDistance = 120
 			sg.ResetOnSpawn = false
 			sg.Parent = playerGui
 
@@ -753,7 +753,7 @@ local function mountOnPlot(plotId: number)
 			root.BackgroundColor3 = spec.BgColor
 			root.ClipsDescendants = true
 			root.Parent = sg
-			addStudOverlay(root, 0.055, if is3Row then 0.065 else 0.095, 0.72, 0)
+			addStudOverlay(root, 0.055, if is3Row then 0.062 else 0.095, 0.72, 0)
 
 			local rowsContainer = Instance.new("Frame")
 			rowsContainer.Name = "Rows"
@@ -766,10 +766,10 @@ local function mountOnPlot(plotId: number)
 			local list = Instance.new("UIListLayout")
 			list.SortOrder = Enum.SortOrder.LayoutOrder
 			list.VerticalAlignment = Enum.VerticalAlignment.Center
-			list.Padding = UDim.new(if is3Row then 0.032 else 0.06, 0)
+			list.Padding = UDim.new(if is3Row then 0.036 else 0.06, 0)
 			list.Parent = rowsContainer
 
-			local rowH = if is3Row then 0.308 else 0.465
+			local rowH = if is3Row then 0.295 else 0.465
 			for _, rSpec in ipairs(spec.Rows) do
 				rowRefs[rSpec.Kind] = buildRow(rowsContainer, rSpec, rowH)
 			end

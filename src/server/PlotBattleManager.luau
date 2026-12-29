@@ -482,7 +482,109 @@ local function clearPlotEnemies(st: PlotBattleState)
 	table.clear(st.SpawnQueue)
 end
 
+-- ============================================================
+-- FIXED-ORIENTATION WORLD-SPACE CASTLE HP BAR ABOVE BaseCastle
+-- (Same fixed non-perspective SurfaceGui behavior as Roll overhead sign — visible from afar, ONLY "100/100"!)
+-- ============================================================
+local function ensureCastleHpSign(plotId: number): BasePart?
+	local pf = getPlotFolder(plotId)
+	local arena = if pf then pf:FindFirstChild("TDArena") else nil
+	local castle = if arena then arena:FindFirstChild("BaseCastle") else nil
+	if not castle or not castle:IsA("Model") or not castle.PrimaryPart then return nil end
+
+	local sign = castle:FindFirstChild("CastleHpSign")
+	if sign and sign:IsA("BasePart") then
+		return sign
+	end
+
+	local cCF = castle.PrimaryPart.CFrame -- sits at Y=40.4, +Z faces front toward arena
+	local part = Instance.new("Part")
+	part.Name = "CastleHpSign"
+	part.Anchored = true
+	part.CanCollide = false
+	part.CanQuery = false
+	part.CanTouch = false
+	part.CastShadow = false
+	part.Transparency = 1
+	part.Size = Vector3.new(17.5, 3.0, 0.2)
+	-- Fixed orientation facing straight toward the plot arena/plaza (+Z), floating cleanly above Keep flagstaff!
+	part.CFrame = cCF * CFrame.new(0, 22.8, 0) * CFrame.Angles(0, math.rad(180), 0)
+	part.Parent = castle
+
+	for _, face in ipairs({ Enum.NormalId.Front, Enum.NormalId.Back }) do
+		local sg = Instance.new("SurfaceGui")
+		sg.Name = "CastleHpGui_" .. face.Name
+		sg.Face = face
+		sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
+		sg.CanvasSize = Vector2.new(640, 110)
+		sg.LightInfluence = 0
+		sg.Brightness = 1.15
+		sg.MaxDistance = 450
+		sg.Parent = part
+
+		local track = Instance.new("Frame")
+		track.Name = "HpTrack"
+		track.Size = UDim2.fromScale(0.96, 0.80)
+		track.Position = UDim2.fromScale(0.02, 0.10)
+		track.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
+		track.ClipsDescendants = true
+		track.Parent = sg
+		local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(0.28, 0); tc.Parent = track
+		local ts = Instance.new("UIStroke"); ts.Color = Color3.fromRGB(10, 12, 16); ts.Thickness = 6; ts.ApplyStrokeMode = Enum.ApplyStrokeMode.Border; ts.Parent = track
+
+		local fill = Instance.new("Frame")
+		fill.Name = "HpFill"
+		fill.Size = UDim2.fromScale(1, 1)
+		fill.BackgroundColor3 = Color3.fromRGB(82, 238, 98)
+		fill.BorderSizePixel = 0
+		fill.Parent = track
+		local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(0.26, 0); fc.Parent = fill
+
+		local lbl = Instance.new("TextLabel")
+		lbl.Name = "HpText"
+		lbl.Size = UDim2.fromScale(0.96, 0.86)
+		lbl.Position = UDim2.fromScale(0.02, 0.07)
+		lbl.BackgroundTransparency = 1
+		lbl.FontFace = Constants.GAME_FONT
+		lbl.Text = "100/100"
+		lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		lbl.TextScaled = true
+		lbl.ZIndex = 4
+		lbl.Parent = track
+		local ls = Instance.new("UIStroke"); ls.Color = Color3.fromRGB(12, 14, 20); ls.Thickness = 5; ls.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual; ls.Parent = lbl
+	end
+
+	return part
+end
+
+local function updateCastleHpSign(plotId: number, hp: number, maxHp: number)
+	local sign = ensureCastleHpSign(plotId)
+	if not sign then return end
+	local safeMax = math.max(1, math.floor(maxHp))
+	local safeHp = math.clamp(math.floor(hp), 0, safeMax)
+	local ratio = safeHp / safeMax
+	local barCol = if ratio > 0.5 then Color3.fromRGB(82, 238, 98) elseif ratio > 0.25 then Color3.fromRGB(255, 198, 52) else Color3.fromRGB(246, 68, 82)
+	local txt = string.format("%d/%d", safeHp, safeMax)
+
+	for _, sg in ipairs(sign:GetChildren()) do
+		if sg:IsA("SurfaceGui") then
+			local fill = sg:FindFirstChild("HpFill", true)
+			if fill and fill:IsA("Frame") then
+				fill.Size = UDim2.fromScale(ratio, 1)
+				fill.BackgroundColor3 = barCol
+			end
+			local lbl = sg:FindFirstChild("HpText", true)
+			if lbl and lbl:IsA("TextLabel") then
+				lbl.Text = txt
+			end
+		end
+	end
+end
+
 local function pushBattleHud(st: PlotBattleState, force: boolean?)
+	-- Always keep the fixed world-space Castle HP Bar above BaseCastle up to date!
+	updateCastleHpSign(st.PlotId, st.BaseHp, st.BaseMaxHp)
+
 	local owner = st.Owner
 	if not owner or not owner.Parent then return end
 	local now = os.clock()
@@ -811,6 +913,7 @@ function PlotBattleManager.Start(callbacks: {
 			}
 		end
 		PlotBattleManager.BuildPlotBiome(pid, 1)
+		updateCastleHpSign(pid, Constants.BASE_STARTING_HP, Constants.BASE_STARTING_HP)
 	end
 
 	-- Main 20Hz Battle Tick Loop across all 6 plots!
