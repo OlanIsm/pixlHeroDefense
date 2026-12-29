@@ -33,8 +33,9 @@ function StageManager.BuildClientState(player: Player)
 			OwnedUnits = profile.OwnedUnits,
 			UnitLevels = profile.UnitLevels or {},
 			DiscoveredUnits = profile.DiscoveredUnits or {},
+			InventoryUnits = profile.InventoryUnits or {},
+			HotbarIds = profile.HotbarIds or {},
 			Party = profile.Party,
-			EquippedUnits = profile.Party,
 			PlacedUnits = profile.PlacedUnits or {},
 		},
 		Match = {

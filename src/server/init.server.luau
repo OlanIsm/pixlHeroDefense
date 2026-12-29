@@ -234,17 +234,21 @@ local function spawnPlacedUnitModel(plotId: number, ownerUserId: number, entry: 
 			d.CanCollide = false
 		end
 	end
-	hero:PivotTo(CFrame.new(worldPos + Vector3.new(0, 2.6, 0)) * CFrame.Angles(0, math.rad(entry.Yaw or 0), 0))
+	-- Exact 0.00-stud ground placement: compute exact bottom of hero boots from bounding box!
+	local bbCF, bbSize = hero:GetBoundingBox()
+	local bottomY = bbCF.Position.Y - bbSize.Y * 0.5
+	local pivotToFeet = hero:GetPivot().Position.Y - bottomY
+	hero:PivotTo(CFrame.new(worldPos.X, worldPos.Y + pivotToFeet, worldPos.Z) * CFrame.Angles(0, math.rad(entry.Yaw or 0), 0))
 
-	-- Subtle rarity-colored stud base disc under the placed unit
+	-- Subtle rarity-colored stud base ring flush right under the boots
 	local baseDisc = Instance.new("Part")
 	baseDisc.Name = "UnitBaseRing"
 	baseDisc.Anchored = true; baseDisc.CanCollide = false; baseDisc.CastShadow = false
-	baseDisc.Size = Vector3.new(4.2, 0.35, 4.2)
+	baseDisc.Size = Vector3.new(4.2, 0.16, 4.2)
 	baseDisc.Color = Units.RarityColors[def.Rarity] or Color3.fromRGB(255, 255, 255)
 	baseDisc.Material = Enum.Material.Plastic
 	baseDisc.TopSurface = Enum.SurfaceType.Studs
-	baseDisc.CFrame = CFrame.new(worldPos + Vector3.new(0, 0.18, 0)) * CFrame.Angles(0, math.rad(entry.Yaw or 0), 0)
+	baseDisc.CFrame = CFrame.new(worldPos.X, worldPos.Y + 0.08, worldPos.Z) * CFrame.Angles(0, math.rad(entry.Yaw or 0), 0)
 	baseDisc.Parent = hero
 
 	-- ProximityPrompt so owner can easily Pick Up / Remove their placed unit!
@@ -282,16 +286,25 @@ handleRemovePlotUnit = function(player: Player, placedId: string)
 	local pid = playerPlots[player.UserId]
 	if not pid then return end
 	local profile = DataManager.Get(player)
-	local removedName: string? = nil
+	local removedEntry: DataManager.PlacedUnitEntry? = nil
 	for idx, entry in ipairs(profile.PlacedUnits) do
 		if entry.Id == placedId then
-			local def = Units.ById[entry.UnitId]
-			removedName = if def then def.Name else entry.UnitId
+			removedEntry = entry
 			table.remove(profile.PlacedUnits, idx)
 			break
 		end
 	end
-	if not removedName then return end
+	if not removedEntry then return end
+
+	-- Move the exact 1-to-1 unit instance BACK into Backpack/InventoryUnits (+ auto-fill Hotbar if space!)
+	table.insert(profile.InventoryUnits, {
+		InstanceId = removedEntry.Id,
+		UnitId = removedEntry.UnitId,
+		Level = removedEntry.Level,
+	})
+	if #profile.HotbarIds < Constants.MAX_EQUIPPED_UNITS and not table.find(profile.HotbarIds, removedEntry.Id) then
+		table.insert(profile.HotbarIds, removedEntry.Id)
+	end
 
 	local pf = getPlotFolder(pid)
 	local placedFolder = if pf then pf:FindFirstChild("PlacedUnits") else nil
@@ -301,25 +314,66 @@ handleRemovePlotUnit = function(player: Player, placedId: string)
 	updatePlotWaveInfoBoard(pid, profile)
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
-	ToastMessage:FireClient(player, "Picked up " .. removedName)
+
+	local def = Units.ById[removedEntry.UnitId]
+	ToastMessage:FireClient(player, "Picked up " .. (if def then def.Name else removedEntry.UnitId))
 end
 
-local function handlePlacePlotUnit(player: Player, unitId: any, worldPos: any, yawDeg: any)
-	if type(unitId) ~= "string" or not Units.ById[unitId] or typeof(worldPos) ~= "Vector3" then return end
+local function handlePickUpAllUnits(player: Player)
+	local pid = playerPlots[player.UserId]
+	if not pid then return end
+	local profile = DataManager.Get(player)
+	if #profile.PlacedUnits == 0 then return end
+
+	local count = #profile.PlacedUnits
+	for _, entry in ipairs(profile.PlacedUnits) do
+		table.insert(profile.InventoryUnits, {
+			InstanceId = entry.Id,
+			UnitId = entry.UnitId,
+			Level = entry.Level,
+		})
+		if #profile.HotbarIds < Constants.MAX_EQUIPPED_UNITS and not table.find(profile.HotbarIds, entry.Id) then
+			table.insert(profile.HotbarIds, entry.Id)
+		end
+	end
+	table.clear(profile.PlacedUnits)
+
+	local pf = getPlotFolder(pid)
+	local placedFolder = if pf then pf:FindFirstChild("PlacedUnits") else nil
+	if placedFolder then placedFolder:ClearAllChildren() end
+
+	updatePlotWaveInfoBoard(pid, profile)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	ToastMessage:FireClient(player, string.format("Picked up %d Troops", count))
+end
+
+-- True 1-to-1 placement: consumes the exact InstanceId from InventoryUnits & HotbarIds -> moves it to PlacedUnits!
+local function handlePlacePlotUnit(player: Player, instanceId: any, worldPos: any, yawDeg: any)
+	if type(instanceId) ~= "string" or typeof(worldPos) ~= "Vector3" then return end
 	local pid = playerPlots[player.UserId]
 	if not pid then return end
 	local roadCF = getPlotRoadAnchorCF(pid)
 	if not roadCF then return end
 
 	local profile = DataManager.Get(player)
-	if (profile.OwnedUnits[unitId] or 0) <= 0 then return end
-
 	if #profile.PlacedUnits >= Constants.MAX_PLACED_UNITS then
-		ToastMessage:FireClient(player, string.format("Max %d Units Placed", Constants.MAX_PLACED_UNITS))
+		ToastMessage:FireClient(player, string.format("Max %d Troops Deployed", Constants.MAX_PLACED_UNITS))
 		return
 	end
 
-	-- Validate placement is in the Battle Arena half of this plot & not overlapping
+	-- Find & verify exact 1-to-1 unit instance in InventoryUnits (cannot place same unit twice!)
+	local foundIdx: number? = nil
+	local foundInst: DataManager.UnitInstance? = nil
+	for i, inst in ipairs(profile.InventoryUnits) do
+		if inst.InstanceId == instanceId then
+			foundIdx = i
+			foundInst = inst
+			break
+		end
+	end
+	if not foundIdx or not foundInst then return end
+
 	local localPos = roadCF:PointToObjectSpace(worldPos)
 	if math.abs(localPos.X) > 78 or math.abs(localPos.Z) > 155 then return end
 
@@ -331,11 +385,17 @@ local function handlePlacePlotUnit(player: Player, unitId: any, worldPos: any, y
 		end
 	end
 
-	local lvl = profile.UnitLevels[unitId] or 1
+	-- Consume from InventoryUnits & HotbarIds so it leaves Backpack & Hotbar immediately!
+	table.remove(profile.InventoryUnits, foundIdx)
+	local hbIdx = table.find(profile.HotbarIds, instanceId)
+	if hbIdx then
+		table.remove(profile.HotbarIds, hbIdx)
+	end
+
 	local entry: DataManager.PlacedUnitEntry = {
-		Id = string.format("U_%d_%d", math.floor(os.clock() * 1000), math.random(100, 999)),
-		UnitId = unitId,
-		Level = lvl,
+		Id = foundInst.InstanceId,
+		UnitId = foundInst.UnitId,
+		Level = foundInst.Level,
 		LocalPos = { localPos.X, math.clamp(localPos.Y, -0.5, 2.5), localPos.Z },
 		Yaw = if type(yawDeg) == "number" then yawDeg else 0,
 	}
@@ -346,8 +406,8 @@ local function handlePlacePlotUnit(player: Player, unitId: any, worldPos: any, y
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
 
-	local def = Units.ById[unitId]
-	ToastMessage:FireClient(player, "Placed " .. def.Name)
+	local def = Units.ById[foundInst.UnitId]
+	ToastMessage:FireClient(player, "Deployed " .. (if def then def.Name else foundInst.UnitId))
 end
 
 local function handleTeleportArea(player: Player, areaId: string)
@@ -376,24 +436,29 @@ local function handleTeleportArea(player: Player, areaId: string)
 	end
 end
 
-local function handleToggleParty(player: Player, unitId: string)
-	if type(unitId) ~= "string" or not Units.ById[unitId] then
-		return
-	end
+-- Toggle whether a specific InventoryUnit instance is pinned to Hotbar Slots 2..6!
+local function handleToggleHotbarUnit(player: Player, instanceId: any)
+	if type(instanceId) ~= "string" then return end
 	local profile = DataManager.Get(player)
-	if not profile.OwnedUnits[unitId] then
-		return
+	local exists = false
+	for _, inst in ipairs(profile.InventoryUnits) do
+		if inst.InstanceId == instanceId then
+			exists = true
+			break
+		end
 	end
+	if not exists then return end
 
-	local existingIdx = table.find(profile.Party, unitId)
+	local existingIdx = table.find(profile.HotbarIds, instanceId)
 	if existingIdx then
-		table.remove(profile.Party, existingIdx)
+		table.remove(profile.HotbarIds, existingIdx)
 	else
-		if #profile.Party >= Constants.MAX_EQUIPPED_UNITS then
-			ToastMessage:FireClient(player, "Max 5 Units Equipped")
+		if #profile.HotbarIds >= Constants.MAX_EQUIPPED_UNITS then
+			-- Replace oldest/last slot cleanly or notify max 5
+			ToastMessage:FireClient(player, "Hotbar Full (Max 5)")
 			return
 		end
-		table.insert(profile.Party, unitId)
+		table.insert(profile.HotbarIds, instanceId)
 	end
 
 	DataManager.SavePlayer(player)
@@ -402,38 +467,29 @@ end
 
 local function handleEquipBest(player: Player)
 	local profile = DataManager.Get(player)
-	local owned = {}
-	for _, unit in ipairs(Units.List) do
-		if (profile.OwnedUnits[unit.Id] or 0) > 0 then
-			table.insert(owned, unit)
-		end
-	end
-	if #owned == 0 then
-		ToastMessage:FireClient(player, "No Heroes Yet")
+	if #profile.InventoryUnits == 0 then
+		ToastMessage:FireClient(player, "Backpack Empty")
 		return
 	end
 
-	table.sort(owned, function(a, b)
-		local ra = Units.RarityRank[a.Rarity] or 1
-		local rb = Units.RarityRank[b.Rarity] or 1
-		if ra ~= rb then
-			return ra > rb
-		end
-		local la = profile.UnitLevels[a.Id] or 1
-		local lb = profile.UnitLevels[b.Id] or 1
-		if la ~= lb then
-			return la > lb
-		end
-		local dpsA = a.Damage / math.max(a.Cooldown, 0.1)
-		local dpsB = b.Damage / math.max(b.Cooldown, 0.1)
+	local sorted = table.clone(profile.InventoryUnits)
+	table.sort(sorted, function(a, b)
+		local ua = Units.ById[a.UnitId]
+		local ub = Units.ById[b.UnitId]
+		local ra = if ua then (Units.RarityRank[ua.Rarity] or 1) else 1
+		local rb = if ub then (Units.RarityRank[ub.Rarity] or 1) else 1
+		if ra ~= rb then return ra > rb end
+		if a.Level ~= b.Level then return a.Level > b.Level end
+		local dpsA = if ua then (ua.Damage / math.max(ua.Cooldown, 0.1)) else 0
+		local dpsB = if ub then (ub.Damage / math.max(ub.Cooldown, 0.1)) else 0
 		return dpsA > dpsB
 	end)
 
-	local newParty = {}
-	for i = 1, math.min(#owned, Constants.MAX_EQUIPPED_UNITS) do
-		table.insert(newParty, owned[i].Id)
+	local newHb: { string } = {}
+	for i = 1, math.min(#sorted, Constants.MAX_EQUIPPED_UNITS) do
+		table.insert(newHb, sorted[i].InstanceId)
 	end
-	profile.Party = newParty
+	profile.HotbarIds = newHb
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
 end
@@ -619,8 +675,15 @@ local function handleClaimPlotHero(player: Player, plotId: number, slotIndex: nu
 	profile.UnitLevels[def.Id] = math.max(profile.UnitLevels[def.Id] or 0, offer.Level)
 	profile.DiscoveredUnits[def.Id] = true
 
-	if not table.find(profile.Party, def.Id) and #profile.Party < Constants.MAX_EQUIPPED_UNITS then
-		table.insert(profile.Party, def.Id)
+	-- Add 1 unique 1-to-1 UnitInstance to Backpack (InventoryUnits) & auto-slot to Hotbar if < 5!
+	local newInstId = string.format("U_%d_%d", math.floor(os.clock() * 1000), math.random(1000, 9999))
+	table.insert(profile.InventoryUnits, {
+		InstanceId = newInstId,
+		UnitId = def.Id,
+		Level = offer.Level,
+	})
+	if #profile.HotbarIds < Constants.MAX_EQUIPPED_UNITS then
+		table.insert(profile.HotbarIds, newInstId)
 	end
 
 	local prompt = getSlotClaimPrompt(pid, slotIndex)
@@ -771,8 +834,8 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		if type(arg1) == "number" and type(arg2) == "number" then
 			handleClaimPlotHero(player, arg1, arg2)
 		end
-	elseif action == "ToggleParty" or action == "ToggleEquipUnit" then
-		handleToggleParty(player, arg1)
+	elseif action == "ToggleParty" or action == "ToggleEquipUnit" or action == "ToggleHotbarUnit" then
+		handleToggleHotbarUnit(player, arg1)
 	elseif action == "EquipBest" then
 		handleEquipBest(player)
 	elseif action == "BuyPlotUpgrade" then
@@ -783,6 +846,8 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		handlePlacePlotUnit(player, arg1, arg2, arg3)
 	elseif action == "RemovePlotUnit" then
 		handleRemovePlotUnit(player, arg1)
+	elseif action == "PickUpAllUnits" then
+		handlePickUpAllUnits(player)
 	end
 end)
 

@@ -8,6 +8,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Units = require(Shared:WaitForChild("Units"))
 
+export type UnitInstance = {
+	InstanceId: string,
+	UnitId: string,
+	Level: number,
+}
+
 export type PlacedUnitEntry = {
 	Id: string,
 	UnitId: string,
@@ -36,8 +42,10 @@ export type PlayerProfile = {
 	OwnedUnits: { [string]: number },
 	UnitLevels: { [string]: number },
 	DiscoveredUnits: { [string]: boolean },
-	Party: { string }, -- Equipped Units (Hotbar Slots 2..6, max 5)
-	PlacedUnits: { PlacedUnitEntry },
+	InventoryUnits: { UnitInstance }, -- Units in Backpack / Hotbar (NOT deployed in battle!)
+	HotbarIds: { string },            -- Up to 5 InstanceIds pinned to Hotbar Slots 2..6
+	Party: { string },                -- Legacy mirror of Hotbar UnitIds
+	PlacedUnits: { PlacedUnitEntry }, -- Deployed Troops currently ON BATTLE!
 }
 
 local DataManager = {}
@@ -80,6 +88,8 @@ local function createDefaultProfile(): PlayerProfile
 		OwnedUnits = owned,
 		UnitLevels = levels,
 		DiscoveredUnits = discovered,
+		InventoryUnits = {},
+		HotbarIds = {},
 		Party = party,
 		PlacedUnits = {},
 	}
@@ -115,6 +125,8 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		OwnedUnits = {},
 		UnitLevels = {},
 		DiscoveredUnits = {},
+		InventoryUnits = {},
+		HotbarIds = {},
 		Party = {},
 		PlacedUnits = {},
 	}
@@ -180,6 +192,59 @@ local function sanitizeProfile(raw: any): PlayerProfile
 					break
 				end
 			end
+		end
+	end
+
+	-- True 1-to-1 InventoryUnits (with clean migration from older OwnedUnits saves!)
+	local invById: { [string]: boolean } = {}
+	if type(raw.InventoryUnits) == "table" then
+		for _, inst in ipairs(raw.InventoryUnits) do
+			if type(inst) == "table" and type(inst.InstanceId) == "string" and type(inst.UnitId) == "string" and Units.ById[inst.UnitId] and not invById[inst.InstanceId] then
+				invById[inst.InstanceId] = true
+				table.insert(profile.InventoryUnits, {
+					InstanceId = inst.InstanceId,
+					UnitId = inst.UnitId,
+					Level = if type(inst.Level) == "number" then math.max(1, math.floor(inst.Level)) else 1,
+				})
+			end
+		end
+	else
+		-- Migrate legacy OwnedUnits (minus already placed counts) into 1-to-1 InventoryUnits
+		local placedCounts: { [string]: number } = {}
+		for _, p in ipairs(profile.PlacedUnits) do
+			placedCounts[p.UnitId] = (placedCounts[p.UnitId] or 0) + 1
+		end
+		local seq = 0
+		for unitId, count in pairs(profile.OwnedUnits) do
+			local remaining = math.max(0, count - (placedCounts[unitId] or 0))
+			local lvl = profile.UnitLevels[unitId] or 1
+			for _ = 1, remaining do
+				seq += 1
+				local id = string.format("M_%s_%d", unitId, seq)
+				invById[id] = true
+				table.insert(profile.InventoryUnits, {
+					InstanceId = id,
+					UnitId = unitId,
+					Level = lvl,
+				})
+			end
+		end
+	end
+
+	if type(raw.HotbarIds) == "table" then
+		local seenHb: { [string]: boolean } = {}
+		for _, iid in ipairs(raw.HotbarIds) do
+			if type(iid) == "string" and invById[iid] and not seenHb[iid] then
+				seenHb[iid] = true
+				table.insert(profile.HotbarIds, iid)
+				if #profile.HotbarIds >= Constants.MAX_EQUIPPED_UNITS then break end
+			end
+		end
+	else
+		-- Auto-fill hotbar slots 2..6 with first available InventoryUnits
+		for _, inst in ipairs(profile.InventoryUnits) do
+			table.insert(profile.HotbarIds, inst.InstanceId)
+			if #profile.HotbarIds >= Constants.MAX_EQUIPPED_UNITS then break end
 		end
 	end
 

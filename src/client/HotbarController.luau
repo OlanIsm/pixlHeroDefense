@@ -9,7 +9,6 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
-local Constants = require(Shared:WaitForChild("Constants"))
 local HeroModels = require(Shared:WaitForChild("HeroModels"))
 local Units = require(Shared:WaitForChild("Units"))
 
@@ -21,18 +20,21 @@ local localPlayer = Players.LocalPlayer
 local mouse = localPlayer:GetMouse()
 
 local currentProfile: any = nil
-local activeSlot: number? = nil -- nil = nothing held, 1 = Weapon (Fist), 2..6 = Equipped Unit
+local activeSlot: number? = nil -- nil = none, 1 = Weapon (Fist), 2..6 = Hotbar Unit Instance
 local placementYawDeg = 0
 local lastPunchTime = 0
 
 local heldModel: Model? = nil
-local ghostModel: Model? = nil
+local savedShoulderMotor: Motor6D? = nil
+local savedShoulderC0: CFrame? = nil
+
+local targetPad: Part? = nil
 local rangeDisc: Part? = nil
 local lastValidPos: Vector3? = nil
 local lastCanPlace = false
 
 local onActiveSlotChanged: ((number?) -> ())? = nil
-local onPlaceUnitCallback: ((unitId: string, pos: Vector3, yawDeg: number) -> ())? = nil
+local onPlaceUnitCallback: ((instanceId: string, pos: Vector3, yawDeg: number) -> ())? = nil
 
 local function getMyPlot(): Folder?
 	local pid = localPlayer:GetAttribute("AssignedPlotId")
@@ -44,17 +46,46 @@ local function getMyPlot(): Folder?
 	return if pf and pf:IsA("Folder") then pf else nil
 end
 
+local function lookupInventoryInstance(instanceId: string): { InstanceId: string, UnitId: string, Level: number }?
+	if not currentProfile or type(currentProfile.InventoryUnits) ~= "table" then return nil end
+	for _, inst in ipairs(currentProfile.InventoryUnits) do
+		if inst.InstanceId == instanceId then
+			return inst
+		end
+	end
+	return nil
+end
+
+function HotbarController.GetSelectedInstance(): { InstanceId: string, UnitId: string, Level: number }?
+	if not activeSlot or activeSlot <= 1 or not currentProfile then return nil end
+	local hbIds = currentProfile.HotbarIds or {}
+	local iid = hbIds[activeSlot - 1]
+	if type(iid) ~= "string" then return nil end
+	return lookupInventoryInstance(iid)
+end
+
+local function restoreShoulderPose()
+	if savedShoulderMotor and savedShoulderMotor.Parent and savedShoulderC0 then
+		TweenService:Create(savedShoulderMotor, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			C0 = savedShoulderC0,
+		}):Play()
+	end
+	savedShoulderMotor = nil
+	savedShoulderC0 = nil
+end
+
 local function clearHeldVisual()
 	if heldModel then
 		heldModel:Destroy()
 		heldModel = nil
 	end
+	restoreShoulderPose()
 end
 
-local function clearGhostVisual()
-	if ghostModel then
-		ghostModel:Destroy()
-		ghostModel = nil
+local function clearGroundIndicator()
+	if targetPad then
+		targetPad:Destroy()
+		targetPad = nil
 	end
 	if rangeDisc then
 		rangeDisc:Destroy()
@@ -64,18 +95,28 @@ local function clearGhostVisual()
 	lastCanPlace = false
 end
 
--- Scale & weld a miniature 3D classic-stud hero right into the player's hand!
-local function attachHeldUnit(unitId: string)
+-- Avatar physically holds the 3D miniature classic-stud hero in its outstretched Right Hand!
+local function attachHeldUnitToAvatar(unitId: string)
 	clearHeldVisual()
 	local char = localPlayer.Character
 	if not char then return end
 	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm") or char:FindFirstChild("HumanoidRootPart")
 	if not hand or not hand:IsA("BasePart") then return end
 
+	-- Gently raise the avatar's right arm forward so holding the hero looks super clear & natural!
+	local shoulder = char:FindFirstChild("RightShoulder", true) or char:FindFirstChild("Right Shoulder", true)
+	if shoulder and shoulder:IsA("Motor6D") then
+		savedShoulderMotor = shoulder
+		savedShoulderC0 = shoulder.C0
+		TweenService:Create(shoulder, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			C0 = shoulder.C0 * CFrame.Angles(math.rad(68), 0, math.rad(10)),
+		}):Play()
+	end
+
 	local hero = HeroModels.BuildCharacter(unitId, Vector3.zero)
-	hero.Name = "HeldUnitPreview"
+	hero.Name = "AvatarHeldUnit"
 	pcall(function()
-		hero:ScaleTo(0.42)
+		hero:ScaleTo(0.50)
 	end)
 
 	local root = hero.PrimaryPart
@@ -84,14 +125,18 @@ local function attachHeldUnit(unitId: string)
 		return
 	end
 
-	-- Position nicely held up in front of player's hand
-	local offsetCF = if hand.Name == "RightHand"
-		then CFrame.new(0, 0.35, -0.55) * CFrame.Angles(0, math.rad(180), 0)
-		elseif hand.Name == "Right Arm"
-		then CFrame.new(0, -0.85, -0.65) * CFrame.Angles(0, math.rad(180), 0)
-		else CFrame.new(1.2, 0.2, -1.8) * CFrame.Angles(0, math.rad(180), 0)
+	-- Compute exact foot bottom so the mini hero stands cleanly ON TOP of the avatar's hand!
+	local bbCF, bbSize = hero:GetBoundingBox()
+	local bottomY = bbCF.Position.Y - bbSize.Y * 0.5
+	local pivotToFeet = hero:GetPivot().Position.Y - bottomY
 
-	hero:PivotTo(hand.CFrame * offsetCF)
+	local gripCF = if hand.Name == "RightHand"
+		then hand.CFrame * CFrame.new(0, 0.25 + pivotToFeet, -0.35) * CFrame.Angles(0, math.rad(180), 0)
+		elseif hand.Name == "Right Arm"
+		then hand.CFrame * CFrame.new(0, -0.75 + pivotToFeet, -0.45) * CFrame.Angles(math.rad(-68), math.rad(180), 0)
+		else hand.CFrame * CFrame.new(1.3, 0.1 + pivotToFeet, -1.8) * CFrame.Angles(0, math.rad(180), 0)
+
+	hero:PivotTo(gripCF)
 
 	for _, d in ipairs(hero:GetDescendants()) do
 		if d:IsA("BasePart") then
@@ -119,37 +164,27 @@ local function attachHeldUnit(unitId: string)
 	heldModel = hero
 end
 
--- Create translucent 3D Placement Ghost + Range Ring for placing units around the Battle Plot!
-local function createGhostForUnit(unitId: string)
-	clearGhostVisual()
+-- Subtle clean ground placement pad + range ring ONLY (unit itself stays held in the avatar's hand!)
+local function createGroundIndicator(unitId: string)
+	clearGroundIndicator()
 	local def = Units.ById[unitId]
 	if not def then return end
 
-	local g = HeroModels.BuildCharacter(unitId, Vector3.new(0, -500, 0))
-	g.Name = "UnitPlacementGhost"
-	for _, d in ipairs(g:GetDescendants()) do
-		if d:IsA("BasePart") then
-			d.Anchored = true
-			d.CanCollide = false
-			d.CanQuery = false
-			d.CanTouch = false
-			d.CastShadow = false
-			if d ~= g.PrimaryPart then
-				d.Transparency = math.max(d.Transparency, 0.42)
-			else
-				d.Transparency = 1
-			end
-		end
-	end
-	local hl = Instance.new("Highlight")
-	hl.Name = "GhostHighlight"
-	hl.FillColor = Color3.fromRGB(72, 255, 118)
-	hl.FillTransparency = 0.55
-	hl.OutlineColor = Color3.fromRGB(160, 255, 180)
-	hl.OutlineTransparency = 0.1
-	hl.Parent = g
-	g.Parent = Workspace
-	ghostModel = g
+	local pad = Instance.new("Part")
+	pad.Name = "PlacementTargetPad"
+	pad.Anchored = true
+	pad.CanCollide = false
+	pad.CanQuery = false
+	pad.CanTouch = false
+	pad.CastShadow = false
+	pad.Material = Enum.Material.Plastic
+	pad.TopSurface = Enum.SurfaceType.Studs
+	pad.Color = Color3.fromRGB(72, 255, 118)
+	pad.Transparency = 0.35
+	pad.Size = Vector3.new(4.2, 0.22, 4.2)
+	pad.CFrame = CFrame.new(0, -500, 0)
+	pad.Parent = Workspace
+	targetPad = pad
 
 	local rd = Instance.new("Part")
 	rd.Name = "PlacementRangeRing"
@@ -161,20 +196,19 @@ local function createGhostForUnit(unitId: string)
 	rd.CastShadow = false
 	rd.Material = Enum.Material.SmoothPlastic
 	rd.Color = Color3.fromRGB(72, 255, 118)
-	rd.Transparency = 0.72
+	rd.Transparency = 0.78
 	local diam = math.clamp(def.Range * 1.15, 12, 34)
-	rd.Size = Vector3.new(0.18, diam, diam)
+	rd.Size = Vector3.new(0.14, diam, diam)
 	rd.CFrame = CFrame.new(0, -500, 0) * CFrame.Angles(0, 0, math.rad(90))
 	rd.Parent = Workspace
 	rangeDisc = rd
 end
 
--- Check if a world position is inside the player's Battle Arena side (past ArenaDivider, off the enemy road!)
 local function evaluateBattleSpot(plot: Folder, rawPos: Vector3): (Vector3, boolean)
 	local tdArena = plot:FindFirstChild("TDArena")
 	local snapPos = Vector3.new(rawPos.X, 40.0, rawPos.Z)
 
-	-- 1. Snap smoothly onto any TowerPad_* center within 5.0 studs!
+	-- 1. Snap cleanly onto any TowerPad_* center within 5.0 studs!
 	if tdArena then
 		for _, ch in ipairs(tdArena:GetChildren()) do
 			if ch.Name:sub(1, 9) == "TowerPad_" then
@@ -190,7 +224,7 @@ local function evaluateBattleSpot(plot: Folder, rawPos: Vector3): (Vector3, bool
 		end
 	end
 
-	-- 2. Verify point is on the Battle Arena half of the plot (closer to TDArena than FrontPlaza!)
+	-- 2. Must be inside Battle Arena half of the plot (past ArenaDivider!)
 	local plazaRoad = plot:FindFirstChild("PlazaRoadNS", true)
 	local tdRef = tdArena and (tdArena:FindFirstChild("EnemyPortal") or tdArena:FindFirstChild("BaseCrystal"))
 	if plazaRoad and plazaRoad:IsA("BasePart") and tdRef then
@@ -198,14 +232,13 @@ local function evaluateBattleSpot(plot: Folder, rawPos: Vector3): (Vector3, bool
 		local roadCF = plazaRoad.CFrame
 		local localArena = roadCF:PointToObjectSpace(arenaCenter)
 		local localPt = roadCF:PointToObjectSpace(snapPos)
-		-- Must be past the divider line (~30 studs from PlazaRoadNS center toward TDArena!)
 		local dirSign = if localArena.Z >= 0 then 1 else -1
 		if localPt.Z * dirSign < 26 then
 			return snapPos, false
 		end
 	end
 
-	-- 3. Reject if standing on enemy road path parts or portals
+	-- 3. Reject if touching enemy road path, portals, or crystal
 	if tdArena then
 		for _, d in ipairs(tdArena:GetDescendants()) do
 			if d:IsA("BasePart") then
@@ -236,7 +269,6 @@ local function evaluateBattleSpot(plot: Folder, rawPos: Vector3): (Vector3, bool
 	return snapPos, true
 end
 
--- Snappy Weapon Punch Swing animation (Fist in Slot 1 — ready to smack Wave Bosses!)
 local function playFistPunch()
 	local now = os.clock()
 	if now - lastPunchTime < 0.38 then return end
@@ -248,7 +280,6 @@ local function playFistPunch()
 	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	if not char or not hrp or not hrp:IsA("BasePart") then return end
 
-	-- Animate RightShoulder Motor6D swing forward!
 	local shoulder = char:FindFirstChild("RightShoulder", true) or char:FindFirstChild("Right Shoulder", true)
 	if shoulder and shoulder:IsA("Motor6D") then
 		local origC0 = shoulder.C0
@@ -264,7 +295,6 @@ local function playFistPunch()
 		end)
 	end
 
-	-- Crisp punch impact burst right in front of the player!
 	local hitPos = hrp.Position + hrp.CFrame.LookVector * 3.8 + Vector3.new(0, 0.5, 0)
 	local burst = Instance.new("Part")
 	burst.Name = "PunchImpactFX"
@@ -284,35 +314,28 @@ local function playFistPunch()
 	Debris:AddItem(burst, 0.22)
 end
 
-function HotbarController.GetSelectedUnitId(): string?
-	if not activeSlot or activeSlot <= 1 or not currentProfile then return nil end
-	local equipped = currentProfile.Party or {}
-	return equipped[activeSlot - 1]
-end
-
 function HotbarController.SelectSlot(slotIndex: number?)
-	-- Clicking the already-active slot toggles it OFF cleanly!
 	if slotIndex ~= nil and slotIndex == activeSlot then
 		slotIndex = nil
 	end
 
-	-- Validate slot 2..6 actually has an equipped unit
 	if slotIndex and slotIndex > 1 then
-		local equipped = if currentProfile then (currentProfile.Party or {}) else {}
-		if not equipped[slotIndex - 1] then
+		local hbIds = if currentProfile then (currentProfile.HotbarIds or {}) else {}
+		local iid = hbIds[slotIndex - 1]
+		if type(iid) ~= "string" or not lookupInventoryInstance(iid) then
 			slotIndex = nil
 		end
 	end
 
 	activeSlot = slotIndex
 	clearHeldVisual()
-	clearGhostVisual()
+	clearGroundIndicator()
 
 	if activeSlot and activeSlot > 1 then
-		local uid = HotbarController.GetSelectedUnitId()
-		if uid then
-			attachHeldUnit(uid)
-			createGhostForUnit(uid)
+		local inst = HotbarController.GetSelectedInstance()
+		if inst then
+			attachHeldUnitToAvatar(inst.UnitId)
+			createGroundIndicator(inst.UnitId)
 		end
 	end
 
@@ -323,32 +346,33 @@ end
 
 function HotbarController.Render(profile: any)
 	currentProfile = profile
-	-- If the currently held unit was unequipped, cleanly clear hand & ghost!
 	if activeSlot and activeSlot > 1 then
-		local uid = HotbarController.GetSelectedUnitId()
-		if not uid then
+		local inst = HotbarController.GetSelectedInstance()
+		if not inst then
 			HotbarController.SelectSlot(nil)
+		elseif not heldModel or heldModel:GetAttribute("InstanceId") ~= inst.InstanceId then
+			attachHeldUnitToAvatar(inst.UnitId)
+			if heldModel then heldModel:SetAttribute("InstanceId", inst.InstanceId) end
+			createGroundIndicator(inst.UnitId)
 		end
 	end
 end
 
 function HotbarController.Start(callbacks: {
 	OnActiveSlotChanged: ((number?) -> ())?,
-	OnPlaceUnit: ((unitId: string, pos: Vector3, yawDeg: number) -> ())?,
+	OnPlaceUnit: ((instanceId: string, pos: Vector3, yawDeg: number) -> ())?,
 })
 	onActiveSlotChanged = callbacks.OnActiveSlotChanged
 	onPlaceUnitCallback = callbacks.OnPlaceUnit
 
-	-- Re-attach held unit if character respawns
 	localPlayer.CharacterAdded:Connect(function()
 		task.wait(0.25)
-		local uid = HotbarController.GetSelectedUnitId()
-		if uid then
-			attachHeldUnit(uid)
+		local inst = HotbarController.GetSelectedInstance()
+		if inst then
+			attachHeldUnitToAvatar(inst.UnitId)
 		end
 	end)
 
-	-- Keyboard 1..6 hotbar shortcuts, R to rotate placement, Q to unequip from hand!
 	local KEY_TO_SLOT: { [Enum.KeyCode]: number } = {
 		[Enum.KeyCode.One] = 1,
 		[Enum.KeyCode.Two] = 2,
@@ -376,19 +400,20 @@ function HotbarController.Start(callbacks: {
 			if activeSlot == 1 then
 				playFistPunch()
 			elseif activeSlot and activeSlot > 1 then
-				local uid = HotbarController.GetSelectedUnitId()
-				if uid and lastValidPos and lastCanPlace and onPlaceUnitCallback then
-					onPlaceUnitCallback(uid, lastValidPos, placementYawDeg)
-				elseif uid and not lastCanPlace then
+				local inst = HotbarController.GetSelectedInstance()
+				if inst and lastValidPos and lastCanPlace and onPlaceUnitCallback then
+					onPlaceUnitCallback(inst.InstanceId, lastValidPos, placementYawDeg)
+					-- Immediately clear hand after deploying this 1-to-1 unit!
+					HotbarController.SelectSlot(nil)
+				elseif inst and lastValidPos and not lastCanPlace then
 					SoundController.PlayError()
 				end
 			end
 		end
 	end)
 
-	-- Smooth 60fps Battle Plot placement ghost tracking!
 	RunService.RenderStepped:Connect(function()
-		if not ghostModel or not rangeDisc then return end
+		if not targetPad or not rangeDisc then return end
 		local plot = getMyPlot()
 		if not plot then return end
 
@@ -410,23 +435,15 @@ function HotbarController.Start(callbacks: {
 			lastValidPos = snapPos
 			lastCanPlace = canPlace
 
-			local root = ghostModel.PrimaryPart
-			local footOffset = if root then 2.6 else 0
-			ghostModel:PivotTo(CFrame.new(snapPos + Vector3.new(0, footOffset, 0)) * CFrame.Angles(0, math.rad(placementYawDeg), 0))
-			rangeDisc.CFrame = CFrame.new(snapPos + Vector3.new(0, 0.14, 0)) * CFrame.Angles(0, 0, math.rad(90))
-
-			local hl = ghostModel:FindFirstChild("GhostHighlight")
-			local fillCol = if canPlace then Color3.fromRGB(72, 255, 118) else Color3.fromRGB(255, 72, 72)
-			local outCol = if canPlace then Color3.fromRGB(168, 255, 186) else Color3.fromRGB(255, 148, 148)
-			if hl and hl:IsA("Highlight") then
-				hl.FillColor = fillCol
-				hl.OutlineColor = outCol
-			end
-			rangeDisc.Color = fillCol
+			local col = if canPlace then Color3.fromRGB(72, 255, 118) else Color3.fromRGB(255, 72, 72)
+			targetPad.Color = col
+			rangeDisc.Color = col
+			targetPad.CFrame = CFrame.new(snapPos + Vector3.new(0, 0.14, 0)) * CFrame.Angles(0, math.rad(placementYawDeg), 0)
+			rangeDisc.CFrame = CFrame.new(snapPos + Vector3.new(0, 0.10, 0)) * CFrame.Angles(0, 0, math.rad(90))
 		else
 			lastValidPos = nil
 			lastCanPlace = false
-			ghostModel:PivotTo(CFrame.new(0, -500, 0))
+			targetPad.CFrame = CFrame.new(0, -500, 0)
 			rangeDisc.CFrame = CFrame.new(0, -500, 0)
 		end
 	end)

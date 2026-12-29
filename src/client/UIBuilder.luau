@@ -19,8 +19,9 @@ local STUD_UI_TEX = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 
 -- Verified High-Res Marketplace Icons (Berry Basic UI + Simulator Icon Pack)
 local ICONS = {
-	Units = "rbxassetid://95338657327605",
-	Store = "rbxassetid://132000942692847",   -- Glossy Shop Basket
+	Troops = "rbxthumb://type=Asset&id=13186053876&w=150&h=150", -- Crisp Knight Helmet icon for Troops!
+	Backpack = "rbxassetid://95338657327605",                     -- Glossy Backpack icon right above Hotbar!
+	Store = "rbxassetid://132000942692847",                       -- Glossy Shop Basket
 	Areas = "rbxassetid://128940707580259",   -- Glossy Teleport Portal
 	Index = "rbxassetid://127110909372919",   -- Glossy Index Book (Simulator Icon Pack!)
 	Quests = "rbxassetid://17368118782",      -- Glossy Quest Scroll / Note Icon (Simulator Icon Pack!)
@@ -608,7 +609,7 @@ function UIBuilder.Create(callbacks: {
 	navGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	navGridLayout.Parent = navGrid
 
-	local unitsNavBtn = makeGridTile({ Name = "UnitsTile", Label = "Units", IconImage = ICONS.Units, OutlineColor = Color3.fromRGB(82, 206, 255), TopColor = Color3.fromRGB(68, 174, 248), BottomColor = Color3.fromRGB(30, 96, 198), Order = 1, Parent = navGrid })
+	local unitsNavBtn = makeGridTile({ Name = "TroopsTile", Label = "Troops", IconImage = ICONS.Troops, OutlineColor = Color3.fromRGB(255, 112, 92), TopColor = Color3.fromRGB(242, 94, 76), BottomColor = Color3.fromRGB(178, 38, 34), Order = 1, Parent = navGrid })
 	local indexNavBtn = makeGridTile({ Name = "IndexTile", Label = "Index", IconImage = ICONS.Index, OutlineColor = Color3.fromRGB(204, 116, 255), TopColor = Color3.fromRGB(174, 82, 246), BottomColor = Color3.fromRGB(102, 34, 184), Order = 2, Parent = navGrid })
 	local questsNavBtn = makeGridTile({ Name = "QuestsTile", Label = "Quests", IconImage = ICONS.Quests, OutlineColor = Color3.fromRGB(104, 242, 134), TopColor = Color3.fromRGB(72, 208, 102), BottomColor = Color3.fromRGB(32, 138, 58), Order = 3, Parent = navGrid })
 	local storeNavBtn = makeGridTile({ Name = "StoreTile", Label = "Store", IconImage = ICONS.Store, OutlineColor = Color3.fromRGB(255, 102, 168), TopColor = Color3.fromRGB(246, 84, 148), BottomColor = Color3.fromRGB(176, 36, 94), Order = 4, Parent = navGrid })
@@ -636,19 +637,73 @@ function UIBuilder.Create(callbacks: {
 	local lobbyCoinsRow = makeCleanStatRow(statsStack, "LobbyCoinsStat", ICONS.Coins, Color3.fromRGB(255, 224, 72), "500", 3, 64)
 
 	-- ============================================================
-	-- BOTTOM 6-SLOT PARTY NAVBAR (Starts completely empty until player buys heroes!)
+	-- COMPACT BOTTOM 6-SLOT HOTBAR + BACKPACK ICON BUTTON ABOVE IT!
 	-- ============================================================
+	local backpackBtn = Instance.new("TextButton")
+	backpackBtn.Name = "BackpackToggleBtn"
+	backpackBtn.AnchorPoint = Vector2.new(0.5, 1)
+	backpackBtn.Size = UDim2.fromOffset(44, 44)
+	backpackBtn.Position = UDim2.new(0.5, 0, 1, -86)
+	backpackBtn.BackgroundColor3 = Color3.fromRGB(20, 24, 36)
+	backpackBtn.Text = ""
+	backpackBtn.AutoButtonColor = true
+	backpackBtn.Parent = gui
+	corner(backpackBtn, 11)
+	borderStroke(backpackBtn, Color3.fromRGB(255, 206, 92), 3)
+
+	local bpInner = Instance.new("Frame")
+	bpInner.Size = UDim2.new(1, -5, 1, -5)
+	bpInner.Position = UDim2.new(0, 2.5, 0, 2.5)
+	bpInner.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	bpInner.Parent = backpackBtn
+	corner(bpInner, 8)
+	addButtonGradient(bpInner, Color3.fromRGB(92, 184, 255), Color3.fromRGB(36, 102, 204))
+	addStudOverlay(bpInner, 14, 0.78, 8, Color3.fromRGB(0, 0, 0))
+
+	local bpIco = Instance.new("ImageLabel")
+	bpIco.Size = UDim2.fromOffset(30, 30)
+	bpIco.Position = UDim2.new(0.5, -15, 0.5, -15)
+	bpIco.BackgroundTransparency = 1
+	bpIco.Image = ICONS.Backpack
+	bpIco.ScaleType = Enum.ScaleType.Fit
+	bpIco.ZIndex = 3
+	bpIco.Parent = bpInner
+
+	local bpCountBadge = Instance.new("TextLabel")
+	bpCountBadge.Name = "CountBadge"
+	bpCountBadge.Size = UDim2.fromOffset(22, 16)
+	bpCountBadge.Position = UDim2.new(1, -18, 0, -5)
+	bpCountBadge.BackgroundColor3 = Color3.fromRGB(28, 36, 54)
+	bpCountBadge.Font = Enum.Font.FredokaOne
+	bpCountBadge.Text = "0"
+	bpCountBadge.TextColor3 = Color3.fromRGB(255, 232, 92)
+	bpCountBadge.TextScaled = true
+	bpCountBadge.ZIndex = 5
+	bpCountBadge.Parent = backpackBtn
+	corner(bpCountBadge, 6)
+	borderStroke(bpCountBadge, Color3.fromRGB(16, 20, 30), 2)
+
+	local bpScale = Instance.new("UIScale")
+	bpScale.Scale = 1
+	bpScale.Parent = backpackBtn
+	backpackBtn.MouseEnter:Connect(function()
+		TweenService:Create(bpScale, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.10 }):Play()
+	end)
+	backpackBtn.MouseLeave:Connect(function()
+		TweenService:Create(bpScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+	end)
+
 	local lobbyPartyBar = Instance.new("Frame")
-	lobbyPartyBar.Name = "LobbyPartyBar"
+	lobbyPartyBar.Name = "CompactHotbar"
 	lobbyPartyBar.AnchorPoint = Vector2.new(0.5, 1)
-	lobbyPartyBar.Size = UDim2.fromOffset(520, 96)
-	lobbyPartyBar.Position = UDim2.new(0.5, 0, 1, -12)
-	lobbyPartyBar.BackgroundColor3 = Color3.fromRGB(28, 36, 54)
-	lobbyPartyBar.BackgroundTransparency = 0.08
+	lobbyPartyBar.Size = UDim2.fromOffset(396, 70)
+	lobbyPartyBar.Position = UDim2.new(0.5, 0, 1, -10)
+	lobbyPartyBar.BackgroundColor3 = Color3.fromRGB(22, 28, 42)
+	lobbyPartyBar.BackgroundTransparency = 0.14
 	lobbyPartyBar.Parent = gui
-	corner(lobbyPartyBar, 16)
-	borderStroke(lobbyPartyBar, Color3.fromRGB(18, 22, 34), 4.2)
-	addStudOverlay(lobbyPartyBar, 22, 0.86, 16, Color3.fromRGB(255, 255, 255))
+	corner(lobbyPartyBar, 13)
+	borderStroke(lobbyPartyBar, Color3.fromRGB(14, 18, 28), 3.2)
+	addStudOverlay(lobbyPartyBar, 16, 0.86, 13, Color3.fromRGB(255, 255, 255))
 
 	local partyBarScale = Instance.new("UIScale")
 	partyBarScale.Scale = 1
@@ -656,8 +711,8 @@ function UIBuilder.Create(callbacks: {
 
 	local lobbyPartySlots = Instance.new("Frame")
 	lobbyPartySlots.Name = "Slots"
-	lobbyPartySlots.Size = UDim2.new(1, -20, 1, -14)
-	lobbyPartySlots.Position = UDim2.new(0, 10, 0, 7)
+	lobbyPartySlots.Size = UDim2.new(1, -14, 1, -10)
+	lobbyPartySlots.Position = UDim2.new(0, 7, 0, 5)
 	lobbyPartySlots.BackgroundTransparency = 1
 	lobbyPartySlots.ZIndex = 2
 	lobbyPartySlots.Parent = lobbyPartyBar
@@ -666,7 +721,7 @@ function UIBuilder.Create(callbacks: {
 	lpsLayout.FillDirection = Enum.FillDirection.Horizontal
 	lpsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	lpsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	lpsLayout.Padding = UDim.new(0, 8)
+	lpsLayout.Padding = UDim.new(0, 6)
 	lpsLayout.Parent = lobbyPartySlots
 
 	-- ============================================================
@@ -867,124 +922,265 @@ function UIBuilder.Create(callbacks: {
 	end
 
 	-- ============================================================
-	-- MODAL 2: MY UNITS & PARTY MODAL (Scrollable for all 14 units, Centered!)
+	-- MODAL 2: MY TROOPS MODAL (1:1 Reference "MY KNIGHTS" — Deployed Battle Units ONLY!)
 	-- ============================================================
 	local partyModal = Instance.new("Frame")
-	partyModal.Name = "PartyModal"
+	partyModal.Name = "TroopsModal"
 	partyModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	partyModal.Size = UDim2.fromOffset(640, 460)
+	partyModal.Size = UDim2.fromOffset(660, 440)
 	partyModal.Position = UDim2.fromScale(0.5, 0.5)
-	partyModal.BackgroundColor3 = Color3.fromRGB(208, 152, 68)
+	partyModal.BackgroundColor3 = Color3.fromRGB(16, 18, 24)
 	partyModal.Visible = false
 	partyModal.ZIndex = 6
 	partyModal.Parent = gui
-	corner(partyModal, 18)
-	borderStroke(partyModal, Color3.fromRGB(56, 36, 16), 4.5)
-	addStudOverlay(partyModal, 24, 0.78, 18, Color3.fromRGB(0, 0, 0))
+	corner(partyModal, 14)
+	borderStroke(partyModal, Color3.fromRGB(10, 12, 16), 4.5)
 	ensureModalScale(partyModal)
 
+	-- Crimson Classic-Stud Header Banner ("MY TROOPS" + Knight Helmet + X)
+	local troopsHeader = Instance.new("Frame")
+	troopsHeader.Size = UDim2.new(1, 0, 0, 62)
+	troopsHeader.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	troopsHeader.ClipsDescendants = true
+	troopsHeader.ZIndex = 7
+	troopsHeader.Parent = partyModal
+	corner(troopsHeader, 12)
+	addButtonGradient(troopsHeader, Color3.fromRGB(246, 106, 88), Color3.fromRGB(204, 52, 46))
+	addStudOverlay(troopsHeader, 18, 0.78, 12, Color3.fromRGB(0, 0, 0))
+
+	local helmIco = Instance.new("ImageLabel")
+	helmIco.Size = UDim2.fromOffset(48, 48)
+	helmIco.Position = UDim2.new(0, 14, 0.5, -24)
+	helmIco.BackgroundTransparency = 1
+	helmIco.Image = ICONS.Troops
+	helmIco.ScaleType = Enum.ScaleType.Fit
+	helmIco.ZIndex = 8
+	helmIco.Parent = troopsHeader
+
 	local pTitle = Instance.new("TextLabel")
-	pTitle.Size = UDim2.new(1, -70, 0, 40)
-	pTitle.Position = UDim2.new(0, 18, 0, 10)
+	pTitle.Size = UDim2.new(1, -135, 0, 42)
+	pTitle.Position = UDim2.new(0, 70, 0.5, -21)
 	pTitle.BackgroundTransparency = 1
 	pTitle.Font = Enum.Font.FredokaOne
-	pTitle.Text = "MY UNITS (Equip up to 5)"
-	pTitle.TextColor3 = Color3.fromRGB(146, 224, 255)
+	pTitle.Text = "MY TROOPS"
+	pTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 	pTitle.TextXAlignment = Enum.TextXAlignment.Left
 	pTitle.TextScaled = true
-	pTitle.ZIndex = 3
-	pTitle.Parent = partyModal
-	textOutline(pTitle, 2.5)
+	pTitle.ZIndex = 8
+	pTitle.Parent = troopsHeader
+	textOutline(pTitle, 3.2)
 
-	local pClose = makeButton({ Name = "CloseParty", Text = "X", Size = UDim2.fromOffset(38, 38), Position = UDim2.new(1, -48, 0, 12), Color = Color3.fromRGB(224, 72, 78), Parent = partyModal })
-	pClose.ZIndex = 4
+	local pClose = makeButton({ Name = "CloseTroops", Text = "X", Size = UDim2.fromOffset(42, 42), Position = UDim2.new(1, -54, 0.5, -21), Color = Color3.fromRGB(242, 82, 82), Parent = troopsHeader })
+	pClose.ZIndex = 9
 
-	local partyHint = Instance.new("TextLabel")
-	partyHint.Size = UDim2.new(1, -32, 0, 24)
-	partyHint.Position = UDim2.new(0, 18, 0, 52)
-	partyHint.BackgroundTransparency = 1
-	partyHint.Font = Enum.Font.GothamBold
-	partyHint.Text = "Click an owned unit to Equip / Unequip it to your Hotbar, then hold & place it in battle!"
-	partyHint.TextColor3 = Color3.fromRGB(255, 246, 214)
-	partyHint.TextXAlignment = Enum.TextXAlignment.Left
-	partyHint.TextScaled = true
-	partyHint.ZIndex = 3
-	partyHint.Parent = partyModal
-	textOutline(partyHint, 1.8)
+	-- Left Side: Count + PICK UP ALL + Deployed Troops Grid
+	local troopsLeft = Instance.new("Frame")
+	troopsLeft.Size = UDim2.new(0.57, -14, 1, -76)
+	troopsLeft.Position = UDim2.new(0, 12, 0, 68)
+	troopsLeft.BackgroundTransparency = 1
+	troopsLeft.ZIndex = 7
+	troopsLeft.Parent = partyModal
 
-	local partyScroll = Instance.new("ScrollingFrame")
-	partyScroll.Size = UDim2.new(1, -28, 1, -94)
-	partyScroll.Position = UDim2.new(0, 14, 0, 82)
-	partyScroll.BackgroundTransparency = 1
-	partyScroll.BorderSizePixel = 0
-	partyScroll.ScrollBarThickness = 8
-	partyScroll.ScrollBarImageColor3 = Color3.fromRGB(56, 36, 16)
-	partyScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	partyScroll.CanvasSize = UDim2.fromOffset(0, 0)
-	partyScroll.ZIndex = 2
-	partyScroll.Parent = partyModal
+	local troopsCountLbl = Instance.new("TextLabel")
+	troopsCountLbl.Size = UDim2.new(1, -142, 0, 34)
+	troopsCountLbl.Position = UDim2.new(0, 4, 0, 2)
+	troopsCountLbl.BackgroundTransparency = 1
+	troopsCountLbl.Font = Enum.Font.FredokaOne
+	troopsCountLbl.Text = "0 Troops on Battle"
+	troopsCountLbl.TextColor3 = Color3.fromRGB(238, 244, 255)
+	troopsCountLbl.TextXAlignment = Enum.TextXAlignment.Left
+	troopsCountLbl.TextScaled = true
+	troopsCountLbl.ZIndex = 7
+	troopsCountLbl.Parent = troopsLeft
+	textOutline(troopsCountLbl, 2.2)
 
-	local pGridLayout = Instance.new("UIGridLayout")
-	pGridLayout.CellSize = UDim2.fromOffset(188, 152)
-	pGridLayout.CellPadding = UDim2.fromOffset(10, 10)
-	pGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	pGridLayout.Parent = partyScroll
+	local pickUpAllBtn = makeButton({
+		Name = "PickUpAllBtn",
+		Text = "PICK UP ALL",
+		Size = UDim2.fromOffset(132, 34),
+		Position = UDim2.new(1, -134, 0, 2),
+		Color = Color3.fromRGB(76, 178, 255),
+		BottomColor = Color3.fromRGB(32, 108, 224),
+		OutlineColor = Color3.fromRGB(16, 26, 48),
+		Parent = troopsLeft,
+	})
+	pickUpAllBtn.ZIndex = 8
+	pickUpAllBtn.MouseButton1Click:Connect(function()
+		callbacks.OnAction("PickUpAllUnits")
+	end)
 
-	local unitCardRefs: { [string]: { Card: TextButton, Status: TextLabel, Stroke: UIStroke, Viewport: ViewportFrame } } = {}
-	for idx, unit in ipairs(Units.List) do
-		local card = Instance.new("TextButton")
-		card.Name = "Card_" .. unit.Id
-		card.LayoutOrder = idx
-		card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-		card.Text = ""
-		card.Parent = partyScroll
-		corner(card, 12)
+	local troopsScroll = Instance.new("ScrollingFrame")
+	troopsScroll.Size = UDim2.new(1, 0, 1, -44)
+	troopsScroll.Position = UDim2.new(0, 0, 0, 42)
+	troopsScroll.BackgroundTransparency = 1
+	troopsScroll.BorderSizePixel = 0
+	troopsScroll.ScrollBarThickness = 6
+	troopsScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	troopsScroll.CanvasSize = UDim2.fromOffset(0, 0)
+	troopsScroll.ZIndex = 7
+	troopsScroll.Parent = troopsLeft
 
-		local st = Instance.new("UIStroke")
-		st.Color = Color3.fromRGB(16, 18, 26)
-		st.Thickness = 4
-		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-		st.Parent = card
+	local troopsGrid = Instance.new("UIGridLayout")
+	troopsGrid.CellSize = UDim2.fromOffset(112, 124)
+	troopsGrid.CellPadding = UDim2.fromOffset(8, 8)
+	troopsGrid.SortOrder = Enum.SortOrder.LayoutOrder
+	troopsGrid.Parent = troopsScroll
 
-		local cols = CARD_GRADIENTS[unit.Rarity] or CARD_GRADIENTS.Common
-		addButtonGradient(card, cols[1], cols[2])
-		addStudOverlay(card, 18, 0.78, 12, Color3.fromRGB(0, 0, 0))
+	-- Right Side: Selected Troop Inspector Panel (matches reference!)
+	local troopInspector = Instance.new("Frame")
+	troopInspector.Size = UDim2.new(0.43, -14, 1, -76)
+	troopInspector.Position = UDim2.new(0.57, 4, 0, 68)
+	troopInspector.BackgroundColor3 = Color3.fromRGB(22, 26, 36)
+	troopInspector.ZIndex = 7
+	troopInspector.Parent = partyModal
+	corner(troopInspector, 10)
+	borderStroke(troopInspector, Color3.fromRGB(48, 56, 76), 2.5)
 
-		local nm = Instance.new("TextLabel")
-		nm.Size = UDim2.new(1, -8, 0, 24)
-		nm.Position = UDim2.new(0, 4, 0, 2)
-		nm.BackgroundTransparency = 1
-		nm.Font = Enum.Font.FredokaOne
-		nm.Text = unit.Name
-		nm.TextColor3 = Color3.fromRGB(255, 255, 255)
-		nm.TextScaled = true
-		nm.ZIndex = 3
-		nm.Parent = card
-		textOutline(nm, 2.2)
+	local inspName = Instance.new("TextLabel")
+	inspName.Size = UDim2.new(1, -16, 0, 32)
+	inspName.Position = UDim2.new(0, 8, 0, 8)
+	inspName.BackgroundTransparency = 1
+	inspName.Font = Enum.Font.FredokaOne
+	inspName.Text = "No Troop Selected"
+	inspName.TextColor3 = Color3.fromRGB(255, 255, 255)
+	inspName.TextScaled = true
+	inspName.ZIndex = 8
+	inspName.Parent = troopInspector
+	textOutline(inspName, 2.5)
 
-		local vp = createHeroViewport(card, unit.Id, UDim2.new(1, -12, 0, 88), UDim2.new(0, 6, 0, 24), true)
+	local inspRarity = Instance.new("TextLabel")
+	inspRarity.Size = UDim2.new(1, -16, 0, 20)
+	inspRarity.Position = UDim2.new(0, 8, 0, 40)
+	inspRarity.BackgroundTransparency = 1
+	inspRarity.Font = Enum.Font.FredokaOne
+	inspRarity.Text = "Deploy units from Hotbar!"
+	inspRarity.TextColor3 = Color3.fromRGB(168, 184, 212)
+	inspRarity.TextScaled = true
+	inspRarity.ZIndex = 8
+	inspRarity.Parent = troopInspector
+	textOutline(inspRarity, 1.8)
 
-		local statusLbl = Instance.new("TextLabel")
-		statusLbl.Size = UDim2.new(1, -10, 0, 28)
-		statusLbl.Position = UDim2.new(0, 5, 1, -32)
-		statusLbl.BackgroundColor3 = Color3.fromRGB(20, 24, 36)
-		statusLbl.BackgroundTransparency = 0.25
-		statusLbl.Font = Enum.Font.FredokaOne
-		statusLbl.Text = "LOCKED"
-		statusLbl.TextColor3 = Color3.fromRGB(170, 178, 198)
-		statusLbl.TextScaled = true
-		statusLbl.ZIndex = 3
-		statusLbl.Parent = card
-		corner(statusLbl, 6)
-		textOutline(statusLbl, 2)
+	local inspViewportHolder = Instance.new("Frame")
+	inspViewportHolder.Size = UDim2.new(1, -24, 0, 148)
+	inspViewportHolder.Position = UDim2.new(0, 12, 0, 62)
+	inspViewportHolder.BackgroundTransparency = 1
+	inspViewportHolder.ZIndex = 8
+	inspViewportHolder.Parent = troopInspector
 
-		card.MouseButton1Click:Connect(function()
-			SoundController.PlayClick()
-			callbacks.OnAction("ToggleParty", unit.Id)
-		end)
+	local inspStatsBox = Instance.new("Frame")
+	inspStatsBox.Size = UDim2.new(1, -20, 0, 74)
+	inspStatsBox.Position = UDim2.new(0, 10, 1, -134)
+	inspStatsBox.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
+	inspStatsBox.ZIndex = 8
+	inspStatsBox.Parent = troopInspector
+	corner(inspStatsBox, 8)
+	borderStroke(inspStatsBox, Color3.fromRGB(44, 52, 70), 2)
 
-		unitCardRefs[unit.Id] = { Card = card, Status = statusLbl, Stroke = st, Viewport = vp }
-	end
+	local inspStatsLbl = Instance.new("TextLabel")
+	inspStatsLbl.Size = UDim2.new(1, -14, 1, -10)
+	inspStatsLbl.Position = UDim2.new(0, 7, 0, 5)
+	inspStatsLbl.BackgroundTransparency = 1
+	inspStatsLbl.Font = Enum.Font.FredokaOne
+	inspStatsLbl.Text = "LEVEL: -\nDAMAGE: -"
+	inspStatsLbl.TextColor3 = Color3.fromRGB(255, 232, 128)
+	inspStatsLbl.TextScaled = true
+	inspStatsLbl.ZIndex = 9
+	inspStatsLbl.Parent = inspStatsBox
+	textOutline(inspStatsLbl, 2)
+
+	local inspPickUpBtn = makeButton({
+		Name = "InspectorPickUpBtn",
+		Text = "PICK UP",
+		Size = UDim2.new(1, -24, 0, 44),
+		Position = UDim2.new(0, 12, 1, -52),
+		Color = Color3.fromRGB(76, 178, 255),
+		BottomColor = Color3.fromRGB(32, 108, 224),
+		OutlineColor = Color3.fromRGB(14, 24, 46),
+		Parent = troopInspector,
+	})
+	inspPickUpBtn.ZIndex = 9
+	inspPickUpBtn.Visible = false
+
+	local selectedPlacedId: string? = nil
+	inspPickUpBtn.MouseButton1Click:Connect(function()
+		if selectedPlacedId then
+			callbacks.OnAction("RemovePlotUnit", selectedPlacedId)
+		end
+	end)
+
+	-- ============================================================
+	-- MODAL 2B: BACKPACK MODAL (All Units in Inventory EXCEPT Deployed Troops!)
+	-- ============================================================
+	local backpackModal = Instance.new("Frame")
+	backpackModal.Name = "BackpackModal"
+	backpackModal.AnchorPoint = Vector2.new(0.5, 0.5)
+	backpackModal.Size = UDim2.fromOffset(660, 420)
+	backpackModal.Position = UDim2.fromScale(0.5, 0.5)
+	backpackModal.BackgroundColor3 = Color3.fromRGB(20, 24, 34)
+	backpackModal.Visible = false
+	backpackModal.ZIndex = 6
+	backpackModal.Parent = gui
+	corner(backpackModal, 14)
+	borderStroke(backpackModal, Color3.fromRGB(58, 70, 96), 4)
+	addStudOverlay(backpackModal, 22, 0.88, 14, Color3.fromRGB(255, 255, 255))
+	ensureModalScale(backpackModal)
+
+	local bpTopBar = Instance.new("Frame")
+	bpTopBar.Size = UDim2.new(1, -20, 0, 46)
+	bpTopBar.Position = UDim2.new(0, 10, 0, 10)
+	bpTopBar.BackgroundTransparency = 1
+	bpTopBar.ZIndex = 7
+	bpTopBar.Parent = backpackModal
+
+	local bpTitle = Instance.new("TextLabel")
+	bpTitle.Size = UDim2.new(0.45, 0, 1, 0)
+	bpTitle.Position = UDim2.new(0, 8, 0, 0)
+	bpTitle.BackgroundTransparency = 1
+	bpTitle.Font = Enum.Font.FredokaOne
+	bpTitle.Text = "BACKPACK"
+	bpTitle.TextColor3 = Color3.fromRGB(255, 224, 92)
+	bpTitle.TextXAlignment = Enum.TextXAlignment.Left
+	bpTitle.TextScaled = true
+	bpTitle.ZIndex = 8
+	bpTitle.Parent = bpTopBar
+	textOutline(bpTitle, 2.8)
+
+	local bpSubLbl = Instance.new("TextLabel")
+	bpSubLbl.Size = UDim2.new(0.42, 0, 0.72, 0)
+	bpSubLbl.Position = UDim2.new(0.45, 0, 0.14, 0)
+	bpSubLbl.BackgroundTransparency = 1
+	bpSubLbl.Font = Enum.Font.GothamBold
+	bpSubLbl.Text = "Click unit to Equip / Unequip Hotbar"
+	bpSubLbl.TextColor3 = Color3.fromRGB(196, 214, 244)
+	bpSubLbl.TextScaled = true
+	bpSubLbl.ZIndex = 8
+	bpSubLbl.Parent = bpTopBar
+
+	local bpClose = makeButton({ Name = "CloseBackpack", Text = "X", Size = UDim2.fromOffset(40, 40), Position = UDim2.new(1, -44, 0.5, -20), Color = Color3.fromRGB(242, 82, 82), Parent = bpTopBar })
+	bpClose.ZIndex = 9
+
+	local backpackScroll = Instance.new("ScrollingFrame")
+	backpackScroll.Size = UDim2.new(1, -24, 1, -72)
+	backpackScroll.Position = UDim2.new(0, 12, 0, 62)
+	backpackScroll.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
+	backpackScroll.BackgroundTransparency = 0.25
+	backpackScroll.BorderSizePixel = 0
+	backpackScroll.ScrollBarThickness = 6
+	backpackScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	backpackScroll.CanvasSize = UDim2.fromOffset(0, 0)
+	backpackScroll.ZIndex = 7
+	backpackScroll.Parent = backpackModal
+	corner(backpackScroll, 10)
+
+	local bpPad = Instance.new("UIPadding")
+	bpPad.PaddingTop = UDim.new(0, 8); bpPad.PaddingLeft = UDim.new(0, 8); bpPad.PaddingRight = UDim.new(0, 8); bpPad.PaddingBottom = UDim.new(0, 8)
+	bpPad.Parent = backpackScroll
+
+	local backpackGrid = Instance.new("UIGridLayout")
+	backpackGrid.CellSize = UDim2.fromOffset(92, 98)
+	backpackGrid.CellPadding = UDim2.fromOffset(8, 8)
+	backpackGrid.SortOrder = Enum.SortOrder.LayoutOrder
+	backpackGrid.Parent = backpackScroll
 
 	-- ============================================================
 	-- MODAL 3: AREAS FAST-TELEPORT POPUP (Centered, Stage1 REMOVED!)
@@ -1537,7 +1733,7 @@ function UIBuilder.Create(callbacks: {
 	-- ============================================================
 	-- CENTER-POP SPRING MODAL ANIMATOR (Every modal pops from dead center!)
 	-- ============================================================
-	local allModals = { indexModal, questsModal, partyModal, areasModal, storeModal, settingsModal }
+	local allModals = { indexModal, questsModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
 	local currentModal: Frame? = nil
 
 	local function updateBackdrop(show: boolean)
@@ -1701,6 +1897,10 @@ function UIBuilder.Create(callbacks: {
 	unitsNavBtn.MouseButton1Click:Connect(function()
 		if currentModal == partyModal then closeAllModals() else openModalAnimated(partyModal) end
 	end)
+	backpackBtn.MouseButton1Click:Connect(function()
+		SoundController.PlayClick()
+		if currentModal == backpackModal then closeAllModals() else openModalAnimated(backpackModal) end
+	end)
 	storeNavBtn.MouseButton1Click:Connect(function()
 		if currentModal == storeModal then closeAllModals() else openModalAnimated(storeModal) end
 	end)
@@ -1720,6 +1920,7 @@ function UIBuilder.Create(callbacks: {
 	idxClose.MouseButton1Click:Connect(closeAllModals)
 	qClose.MouseButton1Click:Connect(closeAllModals)
 	pClose.MouseButton1Click:Connect(closeAllModals)
+	bpClose.MouseButton1Click:Connect(closeAllModals)
 	aClose.MouseButton1Click:Connect(closeAllModals)
 	sClose.MouseButton1Click:Connect(closeAllModals)
 	setClose.MouseButton1Click:Connect(closeAllModals)
@@ -1824,9 +2025,38 @@ function UIBuilder.Create(callbacks: {
 		openModalAnimated(partyModal)
 	end
 
-	local lastPartyKey = "__INIT__"
+	function api.OpenBackpack()
+		openModalAnimated(backpackModal)
+	end
+
+	local lastHotbarKey = "__INIT__"
+	local lastTroopsKey = "__INIT__"
+	local lastBackpackKey = "__INIT__"
 	local hotbarSlotRefs: { [number]: { Btn: TextButton, Scale: UIScale, Stroke: UIStroke, BaseStrokeCol: Color3 } } = {}
 	local activeHotbarSlot: number? = nil
+
+	local function selectTroopInspector(entry: any?, spotIdx: number?)
+		for _, ch in ipairs(inspViewportHolder:GetChildren()) do ch:Destroy() end
+		if not entry or not Units.ById[entry.UnitId] then
+			selectedPlacedId = nil
+			inspName.Text = "No Troop Selected"
+			inspRarity.Text = "Hold a unit from Hotbar & place in battle!"
+			inspRarity.TextColor3 = Color3.fromRGB(168, 184, 212)
+			inspStatsLbl.Text = "LEVEL: -\nDAMAGE: -"
+			inspPickUpBtn.Visible = false
+			return
+		end
+		selectedPlacedId = entry.Id
+		local u = Units.ById[entry.UnitId]
+		local st = Units.GetStatsAtLevel(entry.UnitId, entry.Level or 1)
+		local dps = math.floor(st.Damage / math.max(st.Cooldown, 0.1) + 0.5)
+		inspName.Text = u.Name
+		inspRarity.Text = string.upper(u.Rarity)
+		inspRarity.TextColor3 = Units.RarityColors[u.Rarity] or Color3.fromRGB(255, 255, 255)
+		inspStatsLbl.Text = string.format("LEVEL: Lv.%d   •   SPOT #%d\nDMG: %d   •   %d DPS", entry.Level or 1, spotIdx or 1, st.Damage, dps)
+		inspPickUpBtn.Visible = true
+		createHeroViewport(inspViewportHolder, entry.UnitId, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), false)
+	end
 
 	function api.SetActiveHotbarSlot(slotIndex: number?)
 		activeHotbarSlot = slotIndex
@@ -1874,7 +2104,16 @@ function UIBuilder.Create(callbacks: {
 		local ownedMap = profile.OwnedUnits or {}
 		local levelsMap = profile.UnitLevels or {}
 		local discoveredMap = profile.DiscoveredUnits or {}
-		local partyList = profile.Party or {}
+		local invUnits = profile.InventoryUnits or {}
+		local hbIds = profile.HotbarIds or {}
+		local placedUnits = profile.PlacedUnits or {}
+
+		local invById: { [string]: any } = {}
+		for _, inst in ipairs(invUnits) do
+			invById[inst.InstanceId] = inst
+		end
+
+		bpCountBadge.Text = tostring(#invUnits)
 
 		-- Update Index Modal cards & Discovered count!
 		local discoveredCount = 0
@@ -1898,28 +2137,6 @@ function UIBuilder.Create(callbacks: {
 					iref.PriceLbl.Text = string.format("Base: %s Coins", Constants.FormatNumber(unit.BasePrice))
 				end
 			end
-
-			-- Update Units Inventory Modal cards (EQUIPPED vs UNEQUIPPED vs LOCKED — no Party system!)
-			local ref = unitCardRefs[unit.Id]
-			if ref then
-				local count = ownedMap[unit.Id] or 0
-				local lvl = levelsMap[unit.Id] or 1
-				local equipped = table.find(partyList, unit.Id) ~= nil
-				ref.Viewport.ImageColor3 = if count > 0 then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(20, 22, 32)
-				if equipped then
-					ref.Stroke.Color = Color3.fromRGB(92, 255, 118)
-					ref.Status.Text = string.format("EQUIPPED (Lv.%d)", lvl)
-					ref.Status.TextColor3 = Color3.fromRGB(118, 255, 138)
-				elseif count > 0 then
-					ref.Stroke.Color = Color3.fromRGB(16, 18, 26)
-					ref.Status.Text = string.format("UNEQUIPPED • Lv.%d", lvl)
-					ref.Status.TextColor3 = Color3.fromRGB(235, 240, 255)
-				else
-					ref.Stroke.Color = Color3.fromRGB(16, 18, 26)
-					ref.Status.Text = "LOCKED"
-					ref.Status.TextColor3 = Color3.fromRGB(170, 178, 198)
-				end
-			end
 		end
 		idxCountLbl.Text = string.format("Discovered: %d / %d", discoveredCount, #Units.List)
 
@@ -1930,18 +2147,154 @@ function UIBuilder.Create(callbacks: {
 			qr.ProgLbl.Text = if cur >= qr.Goal then "COMPLETED!" else string.format("%d / %d", cur, qr.Goal)
 		end
 
-		-- Rebuild 6-slot bottom HOTBAR:
-		-- Slot 1 = Weapon (starts as Fist for punching Bosses, upgradeable in Shop!)
-		-- Slots 2..6 = 5 Equipped Units (click or press 2..6 to HOLD in hand & place in battle!)
+		-- ============================================================
+		-- 1. REBUILD MY TROOPS MODAL (Deployed Battle Units ONLY!)
+		-- ============================================================
+		local tKeyParts = {}
+		for _, pe in ipairs(placedUnits) do
+			table.insert(tKeyParts, pe.Id .. ":" .. pe.UnitId .. ":" .. tostring(pe.Level))
+		end
+		local troopsKey = table.concat(tKeyParts, ",")
+		if troopsKey ~= lastTroopsKey then
+			lastTroopsKey = troopsKey
+			troopsCountLbl.Text = string.format("%d / %d Troops on Battle", #placedUnits, Constants.MAX_PLACED_UNITS)
+			for _, ch in ipairs(troopsScroll:GetChildren()) do
+				if ch:IsA("GuiObject") then ch:Destroy() end
+			end
+			local stillFound: any = nil
+			local stillIdx = 1
+			for idx, pe in ipairs(placedUnits) do
+				local u = Units.ById[pe.UnitId]
+				if u then
+					if pe.Id == selectedPlacedId then
+						stillFound = pe
+						stillIdx = idx
+					end
+					local card = Instance.new("TextButton")
+					card.LayoutOrder = idx
+					card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+					card.Text = ""
+					card.ClipsDescendants = true
+					card.ZIndex = 8
+					card.Parent = troopsScroll
+					corner(card, 10)
+					local cols = CARD_GRADIENTS[u.Rarity] or CARD_GRADIENTS.Common
+					addButtonGradient(card, cols[1], cols[2])
+					addStudOverlay(card, 16, 0.80, 10, Color3.fromRGB(0, 0, 0))
+					borderStroke(card, Units.RarityColors[u.Rarity], 3)
+
+					local nm = Instance.new("TextLabel")
+					nm.Size = UDim2.new(1, -6, 0, 20); nm.Position = UDim2.new(0, 3, 0, 2)
+					nm.BackgroundTransparency = 1; nm.Font = Enum.Font.FredokaOne; nm.Text = u.Name
+					nm.TextColor3 = Color3.fromRGB(255, 255, 255); nm.TextScaled = true; nm.ZIndex = 9; nm.Parent = card
+					textOutline(nm, 2)
+
+					createHeroViewport(card, pe.UnitId, UDim2.new(1, -8, 0, 72), UDim2.new(0, 4, 0, 22), false)
+
+					local lv = Instance.new("TextLabel")
+					lv.Size = UDim2.new(1, -6, 0, 22); lv.Position = UDim2.new(0, 3, 1, -24)
+					lv.BackgroundTransparency = 1; lv.Font = Enum.Font.FredokaOne; lv.Text = "Lv." .. tostring(pe.Level or 1)
+					lv.TextColor3 = Color3.fromRGB(255, 234, 112); lv.TextScaled = true; lv.ZIndex = 9; lv.Parent = card
+					textOutline(lv, 2)
+
+					card.MouseButton1Click:Connect(function()
+						SoundController.PlayClick()
+						selectTroopInspector(pe, idx)
+					end)
+				end
+			end
+			if stillFound then
+				selectTroopInspector(stillFound, stillIdx)
+			elseif #placedUnits > 0 then
+				selectTroopInspector(placedUnits[1], 1)
+			else
+				selectTroopInspector(nil, nil)
+			end
+		end
+
+		-- ============================================================
+		-- 2. REBUILD BACKPACK MODAL (All Units in Inventory EXCEPT Deployed Troops!)
+		-- ============================================================
+		local bpKeyParts = {}
+		for _, inst in ipairs(invUnits) do
+			local inHb = table.find(hbIds, inst.InstanceId) ~= nil
+			table.insert(bpKeyParts, inst.InstanceId .. ":" .. inst.UnitId .. ":" .. tostring(inst.Level) .. ":" .. (if inHb then "1" else "0"))
+		end
+		local backpackKey = table.concat(bpKeyParts, ",")
+		if backpackKey ~= lastBackpackKey then
+			lastBackpackKey = backpackKey
+			for _, ch in ipairs(backpackScroll:GetChildren()) do
+				if ch:IsA("GuiObject") then ch:Destroy() end
+			end
+			if #invUnits == 0 then
+				local empty = Instance.new("TextLabel")
+				empty.Size = UDim2.fromOffset(380, 40)
+				empty.BackgroundTransparency = 1; empty.Font = Enum.Font.FredokaOne
+				empty.Text = "Backpack Empty — Roll & buy heroes!"
+				empty.TextColor3 = Color3.fromRGB(168, 184, 212); empty.TextScaled = true; empty.ZIndex = 8; empty.Parent = backpackScroll
+			else
+				for idx, inst in ipairs(invUnits) do
+					local u = Units.ById[inst.UnitId]
+					if u then
+						local inHb = table.find(hbIds, inst.InstanceId) ~= nil
+						local tile = Instance.new("TextButton")
+						tile.LayoutOrder = idx
+						tile.BackgroundColor3 = Color3.fromRGB(26, 32, 46)
+						tile.Text = ""
+						tile.ClipsDescendants = true
+						tile.ZIndex = 8
+						tile.Parent = backpackScroll
+						corner(tile, 10)
+						borderStroke(tile, if inHb then Color3.fromRGB(92, 255, 118) else (Units.RarityColors[u.Rarity] or Color3.fromRGB(140, 160, 190)), if inHb then 3.5 else 2.5)
+						addStudOverlay(tile, 14, 0.86, 10, Color3.fromRGB(255, 255, 255))
+
+						createHeroViewport(tile, inst.UnitId, UDim2.new(1, -6, 0, 58), UDim2.new(0, 3, 0, 4), false)
+
+						local lv = Instance.new("TextLabel")
+						lv.Size = UDim2.new(1, -6, 0, 16); lv.Position = UDim2.new(0, 3, 1, -34)
+						lv.BackgroundTransparency = 1; lv.Font = Enum.Font.FredokaOne; lv.Text = "Lv." .. tostring(inst.Level)
+						lv.TextColor3 = Color3.fromRGB(255, 234, 112); lv.TextScaled = true; lv.ZIndex = 9; lv.Parent = tile
+						textOutline(lv, 1.8)
+
+						local nm = Instance.new("TextLabel")
+						nm.Size = UDim2.new(1, -6, 0, 18); nm.Position = UDim2.new(0, 3, 1, -19)
+						nm.BackgroundTransparency = 1; nm.Font = Enum.Font.FredokaOne; nm.Text = u.Name
+						nm.TextColor3 = Color3.fromRGB(255, 255, 255); nm.TextScaled = true; nm.ZIndex = 9; nm.Parent = tile
+						textOutline(nm, 1.8)
+
+						if inHb then
+							local tag = Instance.new("TextLabel")
+							tag.Size = UDim2.fromOffset(38, 15); tag.Position = UDim2.new(1, -40, 0, 2)
+							tag.BackgroundColor3 = Color3.fromRGB(36, 178, 66)
+							tag.Font = Enum.Font.FredokaOne; tag.Text = "BAR"; tag.TextColor3 = Color3.fromRGB(255, 255, 255)
+							tag.TextScaled = true; tag.ZIndex = 10; tag.Parent = tile
+							corner(tag, 4)
+						end
+
+						tile.MouseButton1Click:Connect(function()
+							SoundController.PlayClick()
+							callbacks.OnAction("ToggleHotbarUnit", inst.InstanceId)
+						end)
+					end
+				end
+			end
+		end
+
+		-- ============================================================
+		-- 3. REBUILD COMPACT 6-SLOT HOTBAR (Slot 1 = Weapon, Slots 2..6 = 1-to-1 Hotbar Units!)
+		-- ============================================================
 		local weaponId = profile.WeaponId or Constants.STARTER_WEAPON
 		local weaponDef = Constants.WEAPONS[weaponId] or Constants.WEAPONS.Fist
-		local keyParts = { "W:" .. weaponId }
-		for _, uid in ipairs(partyList) do
-			table.insert(keyParts, uid .. ":" .. tostring(levelsMap[uid] or 1))
+		local hbKeyParts = { "W:" .. weaponId }
+		for _, iid in ipairs(hbIds) do
+			local inst = invById[iid]
+			if inst then
+				table.insert(hbKeyParts, iid .. ":" .. inst.UnitId .. ":" .. tostring(inst.Level))
+			end
 		end
-		local partyKey = table.concat(keyParts, ",")
-		if partyKey ~= lastPartyKey then
-			lastPartyKey = partyKey
+		local hotbarKey = table.concat(hbKeyParts, ",")
+		if hotbarKey ~= lastHotbarKey then
+			lastHotbarKey = hotbarKey
 			table.clear(hotbarSlotRefs)
 			for _, child in ipairs(lobbyPartySlots:GetChildren()) do
 				if child:IsA("GuiObject") then child:Destroy() end
@@ -1950,20 +2303,20 @@ function UIBuilder.Create(callbacks: {
 			for slotIdx = 1, 6 do
 				local slot = Instance.new("TextButton")
 				slot.LayoutOrder = slotIdx
-				slot.Size = UDim2.fromOffset(76, 82)
+				slot.Size = UDim2.fromOffset(58, 60)
 				slot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 				slot.Text = ""
 				slot.AutoButtonColor = true
 				slot.ClipsDescendants = true
 				slot.Parent = lobbyPartySlots
-				corner(slot, 10)
+				corner(slot, 9)
 
 				local slotScale = Instance.new("UIScale")
 				slotScale.Scale = 1
 				slotScale.Parent = slot
 
 				local num = Instance.new("TextLabel")
-				num.Size = UDim2.fromOffset(18, 18)
+				num.Size = UDim2.fromOffset(14, 14)
 				num.Position = UDim2.new(0, 3, 0, 2)
 				num.BackgroundTransparency = 1
 				num.Font = Enum.Font.FredokaOne
@@ -1972,25 +2325,24 @@ function UIBuilder.Create(callbacks: {
 				num.TextScaled = true
 				num.ZIndex = 4
 				num.Parent = slot
-				textOutline(num, 1.5)
+				textOutline(num, 1.4)
 
-				local baseStrokeCol = Color3.fromRGB(72, 86, 112)
+				local baseStrokeCol = Color3.fromRGB(68, 80, 106)
 				local slotStroke: UIStroke
 
 				if slotIdx == 1 then
-					-- SLOT 1: WEAPON (Fist -> upgradeable in Weapon Shop!)
 					addButtonGradient(slot, Color3.fromRGB(255, 198, 72), Color3.fromRGB(214, 118, 28))
-					addStudOverlay(slot, 16, 0.78, 10, Color3.fromRGB(0, 0, 0))
+					addStudOverlay(slot, 14, 0.78, 9, Color3.fromRGB(0, 0, 0))
 					baseStrokeCol = Color3.fromRGB(255, 224, 96)
 					slotStroke = Instance.new("UIStroke")
 					slotStroke.Color = baseStrokeCol
-					slotStroke.Thickness = 3.2
+					slotStroke.Thickness = 2.8
 					slotStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 					slotStroke.Parent = slot
 
 					local wIco = Instance.new("ImageLabel")
-					wIco.Size = UDim2.fromOffset(48, 48)
-					wIco.Position = UDim2.new(0.5, -24, 0, 6)
+					wIco.Size = UDim2.fromOffset(34, 34)
+					wIco.Position = UDim2.new(0.5, -17, 0, 5)
 					wIco.BackgroundTransparency = 1
 					wIco.Image = weaponDef.Icon
 					wIco.ScaleType = Enum.ScaleType.Fit
@@ -1998,8 +2350,8 @@ function UIBuilder.Create(callbacks: {
 					wIco.Parent = slot
 
 					local nm = Instance.new("TextLabel")
-					nm.Size = UDim2.new(1, -6, 0, 22)
-					nm.Position = UDim2.new(0, 3, 1, -24)
+					nm.Size = UDim2.new(1, -4, 0, 16)
+					nm.Position = UDim2.new(0, 2, 1, -18)
 					nm.BackgroundTransparency = 1
 					nm.Font = Enum.Font.FredokaOne
 					nm.Text = weaponDef.Name
@@ -2007,55 +2359,42 @@ function UIBuilder.Create(callbacks: {
 					nm.TextScaled = true
 					nm.ZIndex = 3
 					nm.Parent = slot
-					textOutline(nm, 2)
+					textOutline(nm, 1.8)
 				else
-					-- SLOTS 2..6: EQUIPPED UNITS (Holdable & Placeable in Battle!)
-					local uid = partyList[slotIdx - 1]
-					if uid and Units.ById[uid] then
-						local u = Units.ById[uid]
+					local iid = hbIds[slotIdx - 1]
+					local inst = if type(iid) == "string" then invById[iid] else nil
+					if inst and Units.ById[inst.UnitId] then
+						local u = Units.ById[inst.UnitId]
 						local cols = CARD_GRADIENTS[u.Rarity] or CARD_GRADIENTS.Common
 						addButtonGradient(slot, cols[1], cols[2])
-						addStudOverlay(slot, 16, 0.78, 10, Color3.fromRGB(0, 0, 0))
+						addStudOverlay(slot, 14, 0.78, 9, Color3.fromRGB(0, 0, 0))
 						baseStrokeCol = Units.RarityColors[u.Rarity]
 						slotStroke = Instance.new("UIStroke")
 						slotStroke.Color = baseStrokeCol
-						slotStroke.Thickness = 3.2
+						slotStroke.Thickness = 2.8
 						slotStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 						slotStroke.Parent = slot
 
-						local vp = createHeroViewport(slot, uid, UDim2.new(1, -4, 0, 56), UDim2.new(0, 2, 0, 2), false)
+						local vp = createHeroViewport(slot, inst.UnitId, UDim2.new(1, -4, 0, 40), UDim2.new(0, 2, 0, 2), false)
 						vp.ZIndex = 2
 
-						local lvlBadge = Instance.new("TextLabel")
-						lvlBadge.Size = UDim2.fromOffset(32, 16)
-						lvlBadge.Position = UDim2.new(1, -34, 0, 2)
-						lvlBadge.BackgroundColor3 = Color3.fromRGB(16, 20, 34)
-						lvlBadge.BackgroundTransparency = 0.25
-						lvlBadge.Font = Enum.Font.FredokaOne
-						lvlBadge.Text = "Lv." .. tostring(levelsMap[uid] or 1)
-						lvlBadge.TextColor3 = Color3.fromRGB(255, 232, 92)
-						lvlBadge.TextScaled = true
-						lvlBadge.ZIndex = 4
-						lvlBadge.Parent = slot
-						corner(lvlBadge, 4)
-
 						local nm = Instance.new("TextLabel")
-						nm.Size = UDim2.new(1, -6, 0, 22)
-						nm.Position = UDim2.new(0, 3, 1, -24)
+						nm.Size = UDim2.new(1, -4, 0, 16)
+						nm.Position = UDim2.new(0, 2, 1, -18)
 						nm.BackgroundTransparency = 1
 						nm.Font = Enum.Font.FredokaOne
-						nm.Text = u.Name
-						nm.TextColor3 = Color3.fromRGB(255, 255, 255)
+						nm.Text = "Lv." .. tostring(inst.Level)
+						nm.TextColor3 = Color3.fromRGB(255, 236, 112)
 						nm.TextScaled = true
 						nm.ZIndex = 3
 						nm.Parent = slot
-						textOutline(nm, 2)
+						textOutline(nm, 1.8)
 					else
-						slot.BackgroundColor3 = Color3.fromRGB(38, 48, 70)
-						addStudOverlay(slot, 16, 0.86, 10, Color3.fromRGB(255, 255, 255))
+						slot.BackgroundColor3 = Color3.fromRGB(34, 42, 62)
+						addStudOverlay(slot, 14, 0.86, 9, Color3.fromRGB(255, 255, 255))
 						slotStroke = Instance.new("UIStroke")
 						slotStroke.Color = baseStrokeCol
-						slotStroke.Thickness = 2.5
+						slotStroke.Thickness = 2.2
 						slotStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 						slotStroke.Parent = slot
 						local emptyLbl = Instance.new("TextLabel")
@@ -2063,7 +2402,7 @@ function UIBuilder.Create(callbacks: {
 						emptyLbl.BackgroundTransparency = 1
 						emptyLbl.Font = Enum.Font.FredokaOne
 						emptyLbl.Text = "+"
-						emptyLbl.TextColor3 = Color3.fromRGB(118, 136, 168)
+						emptyLbl.TextColor3 = Color3.fromRGB(112, 128, 158)
 						emptyLbl.TextScaled = true
 						emptyLbl.ZIndex = 3
 						emptyLbl.Parent = slot
@@ -2079,8 +2418,8 @@ function UIBuilder.Create(callbacks: {
 
 				slot.MouseButton1Click:Connect(function()
 					SoundController.PlayClick()
-					if slotIdx > 1 and not partyList[slotIdx - 1] then
-						api.OpenParty()
+					if slotIdx > 1 and (type(hbIds[slotIdx - 1]) ~= "string" or not invById[hbIds[slotIdx - 1]]) then
+						api.OpenBackpack()
 					elseif callbacks.OnHotbarSlotClick then
 						callbacks.OnHotbarSlotClick(slotIdx)
 					end
