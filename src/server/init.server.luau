@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Biomes = require(Shared:WaitForChild("Biomes"))
 local Constants = require(Shared:WaitForChild("Constants"))
 local Units = require(Shared:WaitForChild("Units"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -165,7 +166,7 @@ local function releasePlot(player: Player)
 end
 
 -- ============================================================
--- LIVE PLOT WAVE REWARD & EST. INCOME/SEC INFO BOARD + PLACED UNITS
+-- LIVE PLOT WAVE REWARD INFO BOARD (100% real calculation from Biomes + CoinLevel!)
 -- ============================================================
 local function updatePlotWaveInfoBoard(plotId: number, profile: DataManager.PlayerProfile)
 	local pf = getPlotFolder(plotId)
@@ -174,23 +175,11 @@ local function updatePlotWaveInfoBoard(plotId: number, profile: DataManager.Play
 	local sg = if face then face:FindFirstChild("WaveInfoGui") else nil
 	if not sg then return end
 
-	local waveReward = Constants.GetWaveReward(profile.BossLevel or 1, profile.CoinLevel or 1)
-	local estPerSec = 0
-	for _, entry in ipairs(profile.PlacedUnits or {}) do
-		local stats = Units.GetStatsAtLevel(entry.UnitId, entry.Level or 1)
-		local dmgMult = 1 + ((profile.DamageLevel or 1) - 1) * 0.25
-		local dps = (stats.Damage * dmgMult) / math.max(stats.Cooldown, 0.15)
-		-- Estimated coin yield per second from creeps killed by placed defenders (0 if no defenders placed!)
-		estPerSec += dps * 0.35 * (profile.CoinLevel or 1)
-	end
-
-	local wVal = sg:FindFirstChild("WaveRewardVal", true)
-	if wVal and wVal:IsA("TextLabel") then
-		wVal.Text = Constants.FormatNumber(waveReward) .. " Coins / Wave"
-	end
-	local iVal = sg:FindFirstChild("IncomePerSecVal", true)
-	if iVal and iVal:IsA("TextLabel") then
-		iVal.Text = Constants.FormatNumber(math.floor(estPerSec + 0.5)) .. " Coins / sec"
+	local curWave = PlotBattleManager.GetCurrentWave(plotId)
+	local waveCoins = Biomes.GetWaveCoinTotal(profile.BossLevel or 1, curWave, profile.CoinLevel or 1)
+	local amtLbl = sg:FindFirstChild("WaveCoinsAmount", true)
+	if amtLbl and amtLbl:IsA("TextLabel") then
+		amtLbl.Text = Constants.FormatNumber(waveCoins) .. " COINS"
 	end
 end
 

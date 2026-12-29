@@ -679,10 +679,34 @@ local function updateArenaWaveSign(plotId: number, wave: number)
 	end
 end
 
+local function updateWaveInfoBoardAmount(plotId: number, bossLevel: number, wave: number, coinMult: number)
+	local pf = getPlotFolder(plotId)
+	local board = if pf then pf:FindFirstChild("WaveInfoBoard") else nil
+	local face = if board then board:FindFirstChild("WaveInfoFace") else nil
+	local sg = if face then face:FindFirstChild("WaveInfoGui") else nil
+	if not sg then return end
+	local amtLbl = sg:FindFirstChild("WaveCoinsAmount", true)
+	if amtLbl and amtLbl:IsA("TextLabel") then
+		local totalCoins = Biomes.GetWaveCoinTotal(bossLevel, wave, coinMult)
+		amtLbl.Text = Constants.FormatNumber(totalCoins) .. " COINS"
+	end
+end
+
+function PlotBattleManager.GetCurrentWave(plotId: number): number
+	local st = plotStates[plotId]
+	return if st then st.Wave else 1
+end
+
 local function pushBattleHud(st: PlotBattleState, force: boolean?)
-	-- Always keep the fixed world-space Castle HP Bar & big Wave X/10 text up to date!
+	-- Always keep the fixed world-space Castle HP Bar, Wave X/10 sign & Plot Stats board up to date!
 	updateCastleHpSign(st.PlotId, st.BaseHp, st.BaseMaxHp)
 	updateArenaWaveSign(st.PlotId, st.Wave)
+	local coinMult = 1
+	if st.Owner and st.Owner.Parent then
+		local prof = DataManager.Get(st.Owner)
+		coinMult = prof.CoinLevel or 1
+	end
+	updateWaveInfoBoardAmount(st.PlotId, st.BiomeLevel, st.Wave, coinMult)
 
 	local owner = st.Owner
 	if not owner or not owner.Parent then return end

@@ -671,4 +671,28 @@ function Biomes.Get(bossLevel: number): BiomeDef
 	return Biomes.List[idx]
 end
 
+-- Exact real coins earned from killing all enemies in a given Wave of this Biome (matches PlotBattleManager 1:1!)
+function Biomes.GetWaveCoinTotal(bossLevel: number, wave: number, coinMult: number): number
+	local biome = Biomes.Get(bossLevel)
+	local w = math.clamp(math.floor(wave or 1), 1, 10)
+	local mult = math.max(1, math.floor(coinMult or 1))
+	local total = 0
+
+	if w >= 10 then
+		-- Boss Wave: 1 Giant Biome Boss + 2 Tough Escorts
+		total += math.max(1, math.floor(biome.BossGold * mult))
+		local toughGold = math.floor(biome.MinionGold * 1.6)
+		total += 2 * math.max(1, math.floor(toughGold * mult))
+	else
+		local count = 4 + w
+		local toughGold = math.floor(biome.MinionGold * 1.6)
+		for k = 1, count do
+			local baseGold = if (w >= 4 and k % 3 == 0) then toughGold else biome.MinionGold
+			total += math.max(1, math.floor(baseGold * mult))
+		end
+	end
+
+	return total
+end
+
 return Biomes
