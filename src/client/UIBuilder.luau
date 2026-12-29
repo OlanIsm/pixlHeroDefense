@@ -2175,6 +2175,7 @@ function UIBuilder.Create(callbacks: {
 
 		local count = math.clamp(iconCount or 14, 6, 22)
 		api.ReserveCurrencyPickup(currencyKey, totalAmount)
+		SoundController.PlayBuyMoney()
 
 		-- Project 3D world origin to 2D screen coordinates (fallback to center of viewport!)
 		local vpSize = gui.AbsoluteSize
@@ -2306,9 +2307,8 @@ function UIBuilder.Create(callbacks: {
 					api.DeliverCurrencyChunk(currencyKey, chunkVal)
 				end
 
-				-- Final icon arrived -> celebratory crisp "Buy money sfx" + extra juicy HUD pop!
+				-- Final icon arrived -> extra juicy celebratory HUD pop!
 				if arrivedCount >= count then
-					SoundController.PlayBuyMoney()
 					TweenService:Create(tr.RowScale, TweenInfo.new(0.10, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.28 }):Play()
 					TweenService:Create(tr.IconScale, TweenInfo.new(0.10, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.38 }):Play()
 					task.delay(0.12, function()

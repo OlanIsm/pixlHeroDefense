@@ -344,7 +344,6 @@ function SoundController.StopCountUp()
 end
 
 function SoundController.PlayBuyMoney()
-	SoundController.StopCountUp()
 	playOneShot(resolveSoundId("BuyMoney"), 0.22, 1.0)
 end
 
