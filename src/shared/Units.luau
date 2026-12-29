@@ -1239,76 +1239,50 @@ function Units.GetIndexLuckBonusPercent(discoveredUnits: { [string]: boolean }?)
 	return count, bonusPct, nextTarget
 end
 
--- Balanced rarity-weighted gacha roll (scales smoothly with Luck multiplier!)
-local RARITY_BASE_WEIGHTS: { [string]: number } = {
-	Common = 52.0,
-	Uncommon = 26.0,
-	Rare = 13.0,
-	Epic = 5.8,
-	Legendary = 2.2,
-	Mythic = 0.78,
-	Secret = 0.18,
-	Divine = 0.04,
-}
+-- Exact "1 in X" RNG roll (walked rarest -> most common so every hero from Uncommon..Divine
+-- gets its literal `luck / OneIn` probability, with remaining probability distributed across Common!).
+local gachaRng = Random.new()
 
-local RARITY_LUCK_EXPONENT: { [string]: number } = {
-	Common = 0.0,
-	Uncommon = 0.25,
-	Rare = 0.55,
-	Epic = 0.90,
-	Legendary = 1.30,
-	Mythic = 1.70,
-	Secret = 2.15,
-	Divine = 2.60,
-}
+local nonCommonDesc: { UnitDef } = {}
+local commonPool: { UnitDef } = {}
+local commonWeightTotal = 0
+
+for i = #Units.List, 1, -1 do
+	local u = Units.List[i]
+	if u.Rarity == "Common" then
+		table.insert(commonPool, u)
+		commonWeightTotal += (1 / math.max(1, u.OneIn))
+	else
+		table.insert(nonCommonDesc, u)
+	end
+end
 
 function Units.RollGacha(luckMult: number?): UnitDef
 	local luck = math.max(1, luckMult or 1)
+	local r = gachaRng:NextNumber() -- 53-bit float precision (exact even for 1 in 35,000,000!)
 
-	-- 1. Pick Rarity tier boosted by Luck
-	local totalTierW = 0
-	local tierWeights: { number } = {}
-	for i, rarity in ipairs(Units.RarityOrder) do
-		local baseW = RARITY_BASE_WEIGHTS[rarity] or 1
-		local exp = RARITY_LUCK_EXPONENT[rarity] or 0
-		local w = baseW * (luck ^ exp)
-		tierWeights[i] = w
-		totalTierW += w
-	end
-
-	local rRoll = math.random() * totalTierW
-	local chosenRarity: Rarity = "Common"
+	-- Walk rarest (Divine 1 in 35M) -> Uncommon (1 in 20): exact probability = luck / u.OneIn
 	local acc = 0
-	for i, rarity in ipairs(Units.RarityOrder) do
-		acc += tierWeights[i]
-		if rRoll <= acc then
-			chosenRarity = rarity
-			break
+	for _, u in ipairs(nonCommonDesc) do
+		acc += luck / math.max(1, u.OneIn)
+		if r < acc then
+			return u
 		end
-	end
-
-	-- 2. Pick a hero inside that rarity weighted by their 1-in-X odds!
-	local pool: { UnitDef } = {}
-	local poolTotal = 0
-	for _, u in ipairs(Units.List) do
-		if u.Rarity == chosenRarity then
-			table.insert(pool, u)
-			poolTotal += u.Odds
-		end
-	end
-	if #pool == 0 then
-		return Units.List[1]
-	end
-
-	local uRoll = math.random() * poolTotal
-	local uAcc = 0
-	for _, u in ipairs(pool) do
-		uAcc += u.Odds
-		if uRoll <= uAcc then
+		if acc >= 1 then
 			return u
 		end
 	end
-	return pool[1]
+
+	-- Remaining probability falls into Common heroes weighted by 1 / OneIn
+	local cRoll = gachaRng:NextNumber() * commonWeightTotal
+	local cAcc = 0
+	for _, u in ipairs(commonPool) do
+		cAcc += (1 / math.max(1, u.OneIn))
+		if cRoll <= cAcc then
+			return u
+		end
+	end
+	return commonPool[1] or Units.List[1]
 end
 
 -- Rolls both a hero and a random starting Level (1..5+, nudged upward by Luck!)
