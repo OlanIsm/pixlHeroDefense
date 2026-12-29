@@ -17,6 +17,7 @@ local DataManager = require(script.Parent:WaitForChild("DataManager"))
 local ProjectileFx = Remotes.Get("ProjectileFx")
 local DamagePopup = Remotes.Get("DamagePopup")
 local BattleStateUpdate = Remotes.Get("BattleStateUpdate")
+local BossHeartDropFx = Remotes.Get("BossHeartDropFx")
 local ToastMessage = Remotes.Get("ToastMessage")
 
 local World = Workspace:WaitForChild("World")
@@ -70,7 +71,7 @@ local plotStates: { [number]: PlotBattleState } = {}
 local nextEnemyId = 0
 local portalTemplate: Model? = nil
 
-local onAddPendingCoins: ((plotId: number, amount: number) -> ())? = nil
+local onAddPendingCoins: ((plotId: number, amount: number, dropPos: Vector3?, isBoss: boolean?) -> ())? = nil
 local onSyncPlayer: ((player: Player) -> ())? = nil
 local onSavePlayer: ((player: Player) -> ())? = nil
 local onQuestStat: ((player: Player, statKey: string, delta: number) -> ())? = nil
@@ -848,13 +849,14 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 
 	if e.Hp <= 0 then
 		-- KILLED!
+		local deathPos = e.Root.Position
 		local owner = st.Owner
 		if owner and owner.Parent then
 			local profile = DataManager.Get(owner)
 			local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1)
 			local totalGold = math.max(1, math.floor(e.Gold * coinMult))
 			if onAddPendingCoins then
-				onAddPendingCoins(st.PlotId, totalGold)
+				onAddPendingCoins(st.PlotId, totalGold, deathPos, e.IsBoss)
 			end
 			if onQuestStat then
 				onQuestStat(owner, "Kills", 1)
@@ -866,6 +868,8 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 				if onQuestStat then
 					onQuestStat(owner, "Bosses", 1)
 				end
+				-- Fire BossHeartDropFx BEFORE SyncPlayer so client reserves HUD delta & flies hearts straight from the dead Boss!
+				BossHeartDropFx:FireClient(owner, heartsDrop, deathPos)
 				DataManager.UpdateLeaderstats(owner)
 				if onSavePlayer then onSavePlayer(owner) end
 				if onSyncPlayer then onSyncPlayer(owner) end
@@ -1012,7 +1016,7 @@ function PlotBattleManager.HandlePlayerMelee(player: Player, plotId: number)
 end
 
 function PlotBattleManager.Start(callbacks: {
-	AddPendingCoins: (plotId: number, amount: number) -> (),
+	AddPendingCoins: (plotId: number, amount: number, dropPos: Vector3?, isBoss: boolean?) -> (),
 	SyncPlayer: (player: Player) -> (),
 	SavePlayer: (player: Player) -> (),
 	OnQuestStat: ((player: Player, statKey: string, delta: number) -> ())?,

@@ -2378,7 +2378,7 @@ function UIBuilder.Create(callbacks: {
 		local tr = trackersByKey[currencyKey]
 		if not tr or totalAmount <= 0 then return end
 
-		local count = math.clamp(iconCount or 14, 6, 22)
+		local count = math.clamp(iconCount or 14, 1, 22)
 		api.ReserveCurrencyPickup(currencyKey, totalAmount)
 		SoundController.PlayBuyMoney()
 

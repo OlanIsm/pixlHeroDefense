@@ -133,6 +133,9 @@ end
 
 local plotVisibleCount: { [number]: number } = {}
 local plotPileFolders: { [number]: Model } = {}
+local plotServerPending: { [number]: number } = {}
+local plotDisplayedPending: { [number]: number } = {}
+local plotClaimEpoch: { [number]: number } = {}
 
 -- Gently keep Bloom soft & warm so golden coins gleam nicely without blinding washout!
 local function ensureSubtleCoinBloom()
@@ -624,19 +627,219 @@ function CoinCollectorController.SpawnItemPickupFx(
 	end
 end
 
-local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdded: number, claimedAmount: number?, claimerUserId: number?)
+-- Apply the current displayed pending amount to the platform's counter UI + 3D stacked coin blocks!
+local function syncPileVisualToDisplayed(plotId: number, collector: Model, anchor: BasePart, displayedAmount: number, emitSparkles: boolean?)
+	local pileFolder = ensurePileFolder(plotId, collector)
+	local targetCount, tier = getTargetBlockCount(displayedAmount)
+	local prevCount = plotVisibleCount[plotId] or 0
+
+	updateCounterUI(collector, displayedAmount, tier)
+
+	if emitSparkles then
+		local starGlints, microSparkle = ensureShinyFx(anchor)
+		starGlints:Emit(3)
+		microSparkle:Emit(5)
+	end
+
+	if targetCount > prevCount then
+		local newlyAdded = targetCount - prevCount
+		plotVisibleCount[plotId] = targetCount
+		task.spawn(function()
+			for idx = prevCount + 1, targetCount do
+				local spec = PILE_LAYOUT[idx]
+				if spec and pileFolder.Parent then
+					local finalCF = anchor.CFrame
+						* CFrame.new(spec.Offset)
+						* CFrame.Angles(0, math.rad(spec.YawDeg), 0)
+					local startCF = finalCF + Vector3.new(0, 1.35, 0)
+					local blk = makeCoinPart(spec.Diam, startCF, spec.Tone)
+					blk.Name = "CoinBlock_" .. tostring(idx)
+					blk.Parent = pileFolder
+
+					TweenService:Create(blk, TweenInfo.new(0.20, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
+						CFrame = finalCF,
+					}):Play()
+
+					if newlyAdded > 1 then
+						task.wait(0.035)
+					end
+				end
+			end
+		end)
+	elseif targetCount < prevCount then
+		for i = prevCount, targetCount + 1, -1 do
+			local blk = pileFolder:FindFirstChild("CoinBlock_" .. tostring(i))
+			if blk then blk:Destroy() end
+		end
+		plotVisibleCount[plotId] = targetCount
+	end
+end
+
+-- 3D Spinning Gold Coins pop out of the dead monster -> brief hover -> curve with golden-white trail straight to CoinCollector platform!
+-- Platform counter & 3D coin pile ONLY increment when each flying coin actually lands on the platform!
+local function launchMonsterCoinsToPlatform(
+	plotId: number,
+	collector: Model,
+	anchor: BasePart,
+	dropPos: Vector3,
+	deltaAdded: number,
+	isBoss: boolean,
+	epoch: number
+)
+	local coinCount = if isBoss
+		then math.clamp(math.floor(7 + math.log10(math.max(10, deltaAdded)) * 1.4), 7, 12)
+		elseif deltaAdded >= 80 then 4
+		elseif deltaAdded >= 25 then 3
+		else 2
+	coinCount = math.min(coinCount, math.max(1, deltaAdded))
+
+	local baseChunk = math.floor(deltaAdded / coinCount)
+	local remainder = deltaAdded - baseChunk * coinCount
+
+	for i = 1, coinCount do
+		local chunk = baseChunk + (if i <= remainder then 1 else 0)
+		task.spawn(function()
+			task.wait((i - 1) * (if isBoss then 0.04 else 0.035))
+			if not anchor.Parent then return end
+
+			local coin = makeCoinPart(if isBoss then 1.32 else 1.12, CFrame.new(dropPos), ((i - 1) % 3) + 1)
+			coin.Name = "FlyingMonsterCoin"
+			coin.CastShadow = false
+			coin.Parent = Workspace
+
+			-- Crisp luminous golden-white trail while flying from monster to platform!
+			local att0 = Instance.new("Attachment")
+			att0.Position = Vector3.new(0, 0.36, 0)
+			att0.Parent = coin
+			local att1 = Instance.new("Attachment")
+			att1.Position = Vector3.new(0, -0.36, 0)
+			att1.Parent = coin
+
+			local trail = Instance.new("Trail")
+			trail.Attachment0 = att0
+			trail.Attachment1 = att1
+			trail.Color = ColorSequence.new(Color3.fromRGB(255, 242, 134), Color3.fromRGB(255, 255, 255))
+			trail.LightEmission = 0.85
+			trail.FaceCamera = true
+			trail.Lifetime = 0.24
+			trail.MinLength = 0.05
+			trail.Transparency = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.10),
+				NumberSequenceKeypoint.new(1, 1),
+			})
+			trail.WidthScale = NumberSequence.new({
+				NumberSequenceKeypoint.new(0, 0.95),
+				NumberSequenceKeypoint.new(1, 0),
+			})
+			trail.Parent = coin
+
+			-- Stage 1: Pop outward & upward out of the defeated monster!
+			local angle = ((i - 1) / coinCount) * math.pi * 2 + (math.random() - 0.5) * 0.55
+			local scatterR = (if isBoss then 4.2 else 2.6) + math.random() * 1.8
+			local popHeight = (if isBoss then 4.8 else 3.2) + math.random() * 1.5
+			local popStart = dropPos + Vector3.new(0, 0.8, 0)
+			local popPeak = dropPos + Vector3.new(math.cos(angle) * scatterR, popHeight, math.sin(angle) * scatterR)
+
+			local spinAngle = math.random() * math.pi * 2
+			local popDur = 0.24
+			local t0 = os.clock()
+			while coin.Parent do
+				local a = math.clamp((os.clock() - t0) / popDur, 0, 1)
+				local ease = 1 - (1 - a) * (1 - a)
+				local p = popStart:Lerp(popPeak, ease) + Vector3.new(0, math.sin(a * math.pi) * 1.1, 0)
+				spinAngle += 0.26
+				coin.CFrame = CFrame.new(p) * CFrame.Angles(math.rad(72), spinAngle, 0)
+				if a >= 1 then break end
+				RunService.RenderStepped:Wait()
+			end
+
+			-- Stage 2: Brief midair hang so the drop reads clearly before zipping to the platform!
+			local hangDur = 0.08 + math.random() * 0.06
+			local tHang = os.clock()
+			while coin.Parent and os.clock() - tHang < hangDur do
+				local bob = math.sin((os.clock() - tHang) * 16) * 0.14
+				spinAngle += 0.22
+				coin.CFrame = CFrame.new(popPeak + Vector3.new(0, bob, 0)) * CFrame.Angles(math.rad(78), spinAngle, 0)
+				RunService.RenderStepped:Wait()
+			end
+
+			-- Stage 3: High curved Bezier arc straight onto the Coin Collector platform!
+			if not coin.Parent or not anchor.Parent then
+				if coin.Parent then coin:Destroy() end
+				return
+			end
+			local fromPos = coin.Position
+			local curIdx = math.clamp((plotVisibleCount[plotId] or 0) + 1, 1, #PILE_LAYOUT)
+			local spec = PILE_LAYOUT[curIdx]
+			local landingPos = (anchor.CFrame * CFrame.new(spec.Offset)).Position + Vector3.new(0, 0.25, 0)
+			local dist = (landingPos - fromPos).Magnitude
+			local flyDur = math.clamp(0.32 + dist * 0.0045, 0.34, 0.62)
+			local sideSign = if i % 2 == 0 then 1 else -1
+			local flatDir = Vector3.new(landingPos.X - fromPos.X, 0, landingPos.Z - fromPos.Z)
+			local sideVec = if flatDir.Magnitude > 0.1
+				then Vector3.new(-flatDir.Z, 0, flatDir.X).Unit * (math.min(7.5, dist * 0.14) * sideSign)
+				else Vector3.zero
+			local arcH = math.clamp(5.5 + dist * 0.12, 6.0, 15.0)
+			local ctrl = fromPos:Lerp(landingPos, 0.48) + Vector3.new(0, arcH, 0) + sideVec
+
+			local tFly = os.clock()
+			while coin.Parent and anchor.Parent do
+				local a = math.clamp((os.clock() - tFly) / flyDur, 0, 1)
+				-- Snappy accelerating swoop into platform!
+				local ease = a * a * (1.35 - 0.35 * a)
+				local p1 = fromPos:Lerp(ctrl, ease)
+				local p2 = ctrl:Lerp(landingPos, ease)
+				local cur = p1:Lerp(p2, ease)
+				spinAngle += 0.34
+				local tilt = math.rad(78 * (1 - a)) -- Flattens cleanly as it lands on stack!
+				coin.CFrame = CFrame.new(cur) * CFrame.Angles(tilt, spinAngle, 0)
+				if a >= 1 then break end
+				RunService.RenderStepped:Wait()
+			end
+
+			-- Stage 4: Landed on the platform! Increment platform counter & 3D coin pile NOW!
+			if coin.Parent then
+				coin.Transparency = 1
+				trail.Enabled = false
+				Debris:AddItem(coin, 0.28)
+			end
+
+			if anchor.Parent and (plotClaimEpoch[plotId] or 0) == epoch then
+				local cap = plotServerPending[plotId] or 0
+				local nextDisp = math.min(cap, (plotDisplayedPending[plotId] or 0) + chunk)
+				plotDisplayedPending[plotId] = nextDisp
+				syncPileVisualToDisplayed(plotId, collector, anchor, nextDisp, true)
+
+				if i == 1 or i == coinCount or i % 2 == 0 then
+					playCoinDropFx(0.94 + (i / coinCount) * 0.18, anchor.Position)
+				end
+			end
+		end)
+	end
+end
+
+local function handleCoinUpdate(
+	plotId: number,
+	pendingAmount: number,
+	deltaAdded: number,
+	claimedAmount: number?,
+	claimerUserId: number?,
+	dropPos: Vector3?,
+	isBoss: boolean?
+)
 	local collector = getCollector(plotId)
 	if not collector then return end
 	local anchor = collector:FindFirstChild("CoinPileAnchor")
 	if not anchor or not anchor:IsA("BasePart") then return end
 
-	local pileFolder = ensurePileFolder(plotId, collector)
-	local targetCount, tier = getTargetBlockCount(pendingAmount)
-	local prevCount = plotVisibleCount[plotId] or 0
-
-	updateCounterUI(collector, pendingAmount, tier)
+	plotServerPending[plotId] = pendingAmount
 
 	if claimedAmount and claimedAmount > 0 then
+		plotClaimEpoch[plotId] = (plotClaimEpoch[plotId] or 0) + 1
+		plotDisplayedPending[plotId] = 0
+		local pileFolder = ensurePileFolder(plotId, collector)
+		updateCounterUI(collector, 0, 0)
+
 		local starGlints, microSparkle = ensureShinyFx(anchor)
 		starGlints:Emit(24)
 		microSparkle:Emit(32)
@@ -661,48 +864,26 @@ local function handleCoinUpdate(plotId: number, pendingAmount: number, deltaAdde
 		return
 	end
 
-	if targetCount > prevCount then
-		local newlyAdded = targetCount - prevCount
-		plotVisibleCount[plotId] = targetCount
-		task.spawn(function()
-			for idx = prevCount + 1, targetCount do
-				local spec = PILE_LAYOUT[idx]
-				if spec and pileFolder.Parent then
-					local finalCF = anchor.CFrame
-						* CFrame.new(spec.Offset)
-						* CFrame.Angles(0, math.rad(spec.YawDeg), 0)
-					local startCF = finalCF + Vector3.new(0, 3.0, 0)
-					local blk = makeCoinPart(spec.Diam, startCF, spec.Tone)
-					blk.Name = "CoinBlock_" .. tostring(idx)
-					blk.Parent = pileFolder
-
-					TweenService:Create(blk, TweenInfo.new(0.26, Enum.EasingStyle.Bounce, Enum.EasingDirection.Out), {
-						CFrame = finalCF,
-					}):Play()
-
-					if idx == targetCount or idx % 3 == 0 then
-						playCoinDropFx(0.92 + (idx / #PILE_LAYOUT) * 0.18, anchor.Position)
-					end
-					if newlyAdded > 1 then
-						task.wait(0.045)
-					end
-				end
-			end
-		end)
-	elseif targetCount < prevCount then
-		for i = prevCount, targetCount + 1, -1 do
-			local blk = pileFolder:FindFirstChild("CoinBlock_" .. tostring(i))
-			if blk then blk:Destroy() end
+	-- Monster Death Drop: fly 3D golden coins from dropPos -> CoinCollector platform & increment pile ON ARRIVAL!
+	if deltaAdded > 0 and typeof(dropPos) == "Vector3" then
+		local cam = Workspace.CurrentCamera
+		local camDist = if cam then (cam.CFrame.Position - anchor.Position).Magnitude else 0
+		if camDist <= 155 then
+			local epoch = plotClaimEpoch[plotId] or 0
+			launchMonsterCoinsToPlatform(plotId, collector, anchor, dropPos, deltaAdded, isBoss == true, epoch)
+			return
 		end
-		plotVisibleCount[plotId] = targetCount
 	end
 
+	-- Fallback (reset / far plot / join sync): update displayed pile directly
+	plotDisplayedPending[plotId] = pendingAmount
+	syncPileVisualToDisplayed(plotId, collector, anchor, pendingAmount, deltaAdded > 0)
 	if deltaAdded > 0 then
 		task.spawn(function()
 			local drops = if deltaAdded >= 120 then 3 elseif deltaAdded >= 40 then 2 else 1
 			for _ = 1, drops do
 				if anchor.Parent then
-					spawnBulkDropAnim(anchor, math.max(1, targetCount))
+					spawnBulkDropAnim(anchor, math.max(1, plotVisibleCount[plotId] or 1))
 				end
 				task.wait(0.11)
 			end
@@ -716,9 +897,28 @@ function CoinCollectorController.Start(callbacks: PickupCallbacks?)
 	end
 	ensureSubtleCoinBloom()
 	local PlotCoinUpdate = Remotes.Get("PlotCoinUpdate")
-	PlotCoinUpdate.OnClientEvent:Connect(function(plotId: number, pendingAmount: number, deltaAdded: number, claimedAmount: number?, claimerUserId: number?)
+	PlotCoinUpdate.OnClientEvent:Connect(function(
+		plotId: number,
+		pendingAmount: number,
+		deltaAdded: number,
+		claimedAmount: number?,
+		claimerUserId: number?,
+		dropPos: Vector3?,
+		isBoss: boolean?
+	)
 		if type(plotId) ~= "number" or type(pendingAmount) ~= "number" then return end
-		handleCoinUpdate(plotId, pendingAmount, deltaAdded or 0, claimedAmount, claimerUserId)
+		handleCoinUpdate(plotId, pendingAmount, deltaAdded or 0, claimedAmount, claimerUserId, dropPos, isBoss)
+	end)
+
+	-- Boss Heart drops burst right out of the defeated Boss's 3D world position & swoop straight into BossHearts HUD!
+	local BossHeartDropFx = Remotes.Get("BossHeartDropFx")
+	BossHeartDropFx.OnClientEvent:Connect(function(heartsAmount: number, bossDeathPos: Vector3?)
+		if type(heartsAmount) ~= "number" or heartsAmount <= 0 then return end
+		if pickupCallbacks.PlayCurrencyBurst then
+			local iconCount = math.clamp(heartsAmount, 1, 14)
+			local origin = if typeof(bossDeathPos) == "Vector3" then bossDeathPos + Vector3.new(0, 2.2, 0) else nil
+			pickupCallbacks.PlayCurrencyBurst("BossHearts", heartsAmount, origin, iconCount)
+		end
 	end)
 end
 

@@ -14,6 +14,7 @@ local EVENT_NAMES = {
 	"PlotRollFx",       -- Server -> Client: 3D lever pull + black silhouette roulette + 6-slot hero reveal on plot
 	"PlotSlotClaimed",  -- Server -> Client: hero bought/claimed from a rolled pedestal
 	"PlotCoinUpdate",   -- Server -> Client: pending coins stacked/claimed on plot CoinCollector platform
+	"BossHeartDropFx",  -- Server -> Client: Boss Heart drop bursting from defeated Boss straight into HUD!
 	"PlotUpgradeFx",    -- Server -> Client: 3D jumpy/shake upgrade board VFX + minimal borderless message
 	"BattleStateUpdate", -- Server -> Client: live plot wave, biome, base HP, & boss HP HUD state
 	"RequestAction",    -- Client -> Server: all gameplay actions

@@ -1019,11 +1019,11 @@ bindPlotRollMachines()
 -- ============================================================
 -- ON-PLOT COIN COLLECTOR (Unlimited pending coins, 4 visual pile tiers + walk-on claim!)
 -- ============================================================
-local function addPlotPendingCoins(plotId: number, amount: number)
+local function addPlotPendingCoins(plotId: number, amount: number, dropPos: Vector3?, isBoss: boolean?)
 	if amount <= 0 then return end
 	local newTotal = (plotPendingCoins[plotId] or 0) + math.floor(amount)
 	plotPendingCoins[plotId] = newTotal
-	PlotCoinUpdate:FireAllClients(plotId, newTotal, math.floor(amount), 0)
+	PlotCoinUpdate:FireAllClients(plotId, newTotal, math.floor(amount), 0, nil, dropPos, isBoss == true)
 end
 
 local function handleClaimPlotCoins(player: Player, plotId: number)
