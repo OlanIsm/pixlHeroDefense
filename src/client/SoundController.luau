@@ -20,6 +20,7 @@ local SOUNDS = {
 	Error       = "rbxassetid://137327891291996", -- duolingo wrong
 	RngRoll     = "rbxassetid://70482547486758",  -- rng roll
 	RollEnd     = "rbxassetid://116393804286896", -- rollEnd
+	LeverPull   = "rbxassetid://116629685710370", -- Doors Hotel Lever Pull
 	CountUp     = "rbxassetid://124541655253143", -- counting up sound effect
 	BuyMoney    = "rbxassetid://111553084702267", -- Buy money sfx
 	ModalPop    = "rbxassetid://139719503904449", -- soft UI click on modal open
@@ -38,6 +39,7 @@ local SFX_NAME_MAP: { [string]: string } = {
 	Error       = "duolingo wrong",
 	RngRoll     = "rng roll",
 	RollEnd     = "rollEnd",
+	LeverPull   = "Doors Hotel Lever Pull",
 	CountUp     = "counting up sound effect",
 	BuyMoney    = "Buy money sfx",
 }
@@ -369,6 +371,16 @@ end
 
 function SoundController.PlayRngRoll(pitch: number?)
 	playOneShot(resolveSoundId("RngRoll"), 0.17, pitch or 1.0)
+end
+
+function SoundController.PlayLeverPull(worldPos: Vector3?)
+	local vol = 0.16
+	local sfxFolder = SoundService:FindFirstChild("SFX")
+	local tpl = if sfxFolder then sfxFolder:FindFirstChild("Doors Hotel Lever Pull") else nil
+	if tpl and tpl:IsA("Sound") and tpl.Volume > 0 then
+		vol = tpl.Volume
+	end
+	playSpatialOneShot(resolveSoundId("LeverPull"), worldPos, vol, 1.0, 46)
 end
 
 function SoundController.PlayRollEnd(pitch: number?)

@@ -28,17 +28,8 @@ local function playTickSound(pitch: number, _volume: number?)
 	SoundController.PlayRngRoll(pitch)
 end
 
-local function playLeverClunk()
-	if not SoundController.IsSfxEnabled() then return end
-	pcall(function()
-		local s = Instance.new("Sound")
-		s.SoundId = "rbxasset://sounds/switch.wav"
-		s.Volume = 0.42
-		s.PlaybackSpeed = 0.72
-		s.Parent = SoundService
-		s:Play()
-		Debris:AddItem(s, 1.5)
-	end)
+local function playLeverClunk(worldPos: Vector3?)
+	SoundController.PlayLeverPull(worldPos)
 end
 
 local function getPlotRollMachine(plotId: number): Model?
@@ -205,7 +196,7 @@ local function animateLeverPull(machine: Model)
 		leverRestPivots[lever] = restPivot
 	end
 
-	playLeverClunk()
+	playLeverClunk(restPivot.Position)
 
 	task.spawn(function()
 		local pullRad = math.rad(-62)
