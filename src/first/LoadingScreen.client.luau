@@ -1,28 +1,29 @@
 --!strict
 
 local ContentProvider = game:GetService("ContentProvider")
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedFirst = game:GetService("ReplicatedFirst")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
-local Workspace = game:GetService("Workspace")
 
--- Replace Roblox's default loading screen immediately
-ReplicatedFirst:RemoveDefaultLoadingScreen()
+-- Replace Roblox's default loading screen immediately (non-blocking!)
+pcall(function()
+	ReplicatedFirst:RemoveDefaultLoadingScreen()
+end)
 
 local player = Players.LocalPlayer or Players.PlayerAdded:Wait()
 local playerGui = player:WaitForChild("PlayerGui")
 
-local TITLE_LOGO_ID = "rbxassetid://114485932300031" -- Custom ROLL HEROES DEFENSE stud logo!
+local TITLE_LOGO_ID = "rbxassetid://114485932300031" -- Custom ROLL HEROES DEFENSE stud logo
 local STUD_UI_TEX = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 local STAR_SPARKLE_TEX = "rbxthumb://type=Asset&id=17368097932&w=150&h=150"
 
--- Core UI & Audio asset IDs to guarantee preloaded
-local CORE_ASSET_IDS = {
+-- Clean rbxassetid:// list ONLY (never pass rbxthumb:// or huge Workspace:GetDescendants() to PreloadAsync!)
+local PRELOAD_ASSET_IDS = {
 	TITLE_LOGO_ID,
-	STUD_UI_TEX,
-	STAR_SPARKLE_TEX,
 	"rbxassetid://95338657327605",   -- Units
 	"rbxassetid://132000942692847",  -- Store
 	"rbxassetid://128940707580259",  -- Areas
@@ -34,20 +35,12 @@ local CORE_ASSET_IDS = {
 	"rbxassetid://132123388448433",  -- Gold Coins
 	"rbxassetid://15403015683",      -- Speed Arrow
 	"rbxassetid://92109681457452",   -- Roll Slots
-	"rbxthumb://type=Asset&id=7059346386&w=150&h=150", -- Settings Gear
-	"rbxthumb://type=Asset&id=8975696466&w=150&h=150", -- Clover
-	"rbxthumb://type=Asset&id=47433&w=150&h=150",      -- LinkedSword
 	"rbxassetid://140451602298798",  -- Jazz 1
 	"rbxassetid://115115619185822",  -- Jazz 2
 	"rbxassetid://101443293051695",  -- Jazz 3
 	"rbxassetid://138532500892337",  -- Jazz 4
 	"rbxassetid://79463407625396",   -- Jazz 5
 }
-
--- Preload the title logo first so it appears crisp right away
-pcall(function()
-	ContentProvider:PreloadAsync({ TITLE_LOGO_ID, STUD_UI_TEX })
-end)
 
 local function corner(parent: Instance, radius: number)
 	local c = Instance.new("UICorner")
@@ -92,7 +85,7 @@ local function addStudOverlay(parent: GuiObject, tilePx: number, transparency: n
 end
 
 -- ============================================================
--- BUILD LOADING SCREEN UI
+-- BUILD LOADING SCREEN UI (Instant & Zero-Freeze!)
 -- ============================================================
 local old = playerGui:FindFirstChild("RollHeroesLoadingScreen")
 if old then old:Destroy() end
@@ -105,7 +98,6 @@ gui.ResetOnSpawn = false
 gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 gui.Parent = playerGui
 
--- Fullscreen Sky-Island Classic-Stud Backdrop
 local bg = Instance.new("Frame")
 bg.Name = "Backdrop"
 bg.Size = UDim2.fromScale(1, 1)
@@ -127,10 +119,10 @@ local bgStuds = addStudOverlay(bg, 36, 0.84, 0, Color3.fromRGB(255, 255, 255))
 -- Ambient drifting golden stars in the background
 type StarDot = { Img: ImageLabel, BaseX: number, BaseY: number, SpeedY: number, Phase: number }
 local bgStars: { StarDot } = {}
-for i = 1, 16 do
+for i = 1, 12 do
 	local st = Instance.new("ImageLabel")
 	st.Name = "BgStar_" .. i
-	local sz = math.random(14, 30)
+	local sz = math.random(14, 28)
 	st.Size = UDim2.fromOffset(sz, sz)
 	st.AnchorPoint = Vector2.new(0.5, 0.5)
 	local bx = math.random()
@@ -146,7 +138,7 @@ for i = 1, 16 do
 		Img = st,
 		BaseX = bx,
 		BaseY = by,
-		SpeedY = 0.018 + math.random() * 0.028,
+		SpeedY = 0.018 + math.random() * 0.025,
 		Phase = math.random() * math.pi * 2,
 	})
 end
@@ -185,7 +177,6 @@ logoImg.ScaleType = Enum.ScaleType.Fit
 logoImg.ZIndex = 5
 logoImg.Parent = logoWrap
 
--- Juicy entrance pop for the logo
 TweenService:Create(logoScale, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 	Scale = 1.0,
 }):Play()
@@ -267,7 +258,6 @@ barClamp.MinSize = Vector2.new(300, 38)
 barClamp.MaxSize = Vector2.new(600, 38)
 barClamp.Parent = barOuter
 
--- Rounded vibrant BLUE progress fill!
 local barFill = Instance.new("Frame")
 barFill.Name = "Fill"
 barFill.Size = UDim2.fromScale(0.02, 1)
@@ -286,10 +276,8 @@ fillGrad.Color = ColorSequence.new({
 })
 fillGrad.Rotation = 90
 fillGrad.Parent = barFill
-
 addStudOverlay(barFill, 16, 0.80, 16, Color3.fromRGB(0, 0, 0))
 
--- Soft glossy highlight strip along top half of blue bar
 local barShine = Instance.new("Frame")
 barShine.Size = UDim2.new(1, -8, 0.36, 0)
 barShine.Position = UDim2.new(0, 4, 0, 3)
@@ -332,11 +320,11 @@ textOutline(statusLbl, 2.6)
 local realProgress = 0
 local displayProgress = 0
 local loadedCount = 0
-local totalCount = #CORE_ASSET_IDS
+local totalCount = #PRELOAD_ASSET_IDS
 local skipRevealed = false
 local dismissed = false
 local startTime = os.clock()
-local MIN_DISPLAY_SECONDS = 2.6 -- Ensures smooth visual loading pacing even when Studio cache is instant!
+local MIN_DISPLAY_SECONDS = 2.6
 
 local floatConn: RBXScriptConnection? = nil
 
@@ -350,8 +338,7 @@ local function dismissLoadingScreen()
 		floatConn = nil
 	end
 
-	-- Smooth exit fade-out!
-	local fadeTime = 0.42
+	local fadeTime = 0.40
 	TweenService:Create(bg, TweenInfo.new(fadeTime, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 		BackgroundTransparency = 1,
 	}):Play()
@@ -377,7 +364,7 @@ local function dismissLoadingScreen()
 		TextTransparency = 1,
 	}):Play()
 	if skipBtn.Visible then
-		TweenService:Create(skipScale, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+		TweenService:Create(skipScale, TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
 			Scale = 0.01,
 		}):Play()
 	end
@@ -406,28 +393,26 @@ skipBtn.MouseButton1Click:Connect(function()
 		pcall(function()
 			local s = Instance.new("Sound")
 			s.SoundId = "rbxasset://sounds/clickfast.wav"
-			s.Volume = 0.28
+			s.Volume = 0.25
 			s.PlaybackSpeed = 1.2
 			s.Parent = SoundService
 			s:Play()
-			game:GetService("Debris"):AddItem(s, 1.0)
+			Debris:AddItem(s, 1.0)
 		end)
 		dismissLoadingScreen()
 	end
 end)
 
--- Smooth 60fps floating logo, drifting stars, progress interpolation, & 75% SKIP unlock!
 floatConn = RunService.RenderStepped:Connect(function(dt)
 	if dismissed then return end
 	local elapsed = os.clock() - startTime
 
-	-- Floating bob + gentle sway on the ROLL HEROES DEFENSE game title!
+	-- Floating bob + gentle sway on the ROLL HEROES DEFENSE game title
 	local bobY = math.sin(elapsed * 2.35) * 14
 	local swayRot = math.sin(elapsed * 1.45) * 2.1
 	logoWrap.Position = UDim2.new(0.5, 0, 0.39, bobY)
 	logoImg.Rotation = swayRot
 
-	-- Gentle upward drifting background stars
 	for _, st in ipairs(bgStars) do
 		local ny = (st.BaseY - elapsed * st.SpeedY) % 1.0
 		local nx = st.BaseX + math.sin(elapsed * 1.2 + st.Phase) * 0.015
@@ -435,7 +420,12 @@ floatConn = RunService.RenderStepped:Connect(function(dt)
 		st.Img.ImageTransparency = 0.42 + math.sin(elapsed * 3.0 + st.Phase) * 0.25
 	end
 
-	-- Cap visual fill by both real PreloadAsync progress AND smooth minimum display pacing
+	-- Safety cap: never hang longer than 6.5s even if CDN stalls
+	if elapsed > 6.5 and realProgress < 1 then
+		realProgress = 1
+		loadedCount = totalCount
+	end
+
 	local timeCap = math.clamp(elapsed / MIN_DISPLAY_SECONDS, 0, 1)
 	local targetProg = math.min(realProgress, timeCap)
 	displayProgress = math.min(targetProg, displayProgress + math.max(0.08, (targetProg - displayProgress) * 7.5) * dt)
@@ -447,7 +437,7 @@ floatConn = RunService.RenderStepped:Connect(function(dt)
 		then "Ready!"
 		else string.format("Loading Assets... (%d / %d)", math.min(loadedCount, totalCount), math.max(1, totalCount))
 
-	-- Unlock & pop in the green stud SKIP button at >= 75%!
+	-- Unlock & pop in the green stud SKIP button at >= 75%
 	if not skipRevealed and displayProgress >= 0.75 then
 		skipRevealed = true
 		skipBtn.Visible = true
@@ -457,7 +447,6 @@ floatConn = RunService.RenderStepped:Connect(function(dt)
 		}):Play()
 	end
 
-	-- Auto-dismiss smoothly shortly after reaching 100%
 	if displayProgress >= 0.999 and realProgress >= 1 then
 		task.delay(0.32, dismissLoadingScreen)
 		if floatConn then
@@ -468,41 +457,26 @@ floatConn = RunService.RenderStepped:Connect(function(dt)
 end)
 
 -- ============================================================
--- ASYNC REAL ASSET PRELOADING QUEUE
+-- LIGHTWEIGHT NON-BLOCKING ASYNC PRELOAD (Never scans huge Workspace!)
 -- ============================================================
 task.spawn(function()
+	task.wait(0.15)
 	if not game:IsLoaded() then
 		game.Loaded:Wait()
 	end
 
 	local preloadList: { any } = {}
-	for _, id in ipairs(CORE_ASSET_IDS) do
+	for _, id in ipairs(PRELOAD_ASSET_IDS) do
 		table.insert(preloadList, id)
 	end
 
-	-- Gather World textures, meshes, decals, sky, & audio for genuine preloading
-	local world = Workspace:FindFirstChild("World")
-	if world then
-		local cap = 160
-		for _, desc in ipairs(world:GetDescendants()) do
-			if #preloadList >= #CORE_ASSET_IDS + cap then break end
-			if desc:IsA("MeshPart") or desc:IsA("Decal") or desc:IsA("Texture") or desc:IsA("ParticleEmitter") or desc:IsA("Beam") or desc:IsA("Sound") then
-				table.insert(preloadList, desc)
-			end
-		end
-	end
-
-	local bgm = SoundService:FindFirstChild("BGMPlaylist")
-	if bgm then
-		for _, s in ipairs(bgm:GetChildren()) do
-			if s:IsA("Sound") then
-				table.insert(preloadList, s)
-			end
-		end
+	local coinTmpl = ReplicatedStorage:FindFirstChild("CoinTemplate")
+	if coinTmpl then
+		table.insert(preloadList, coinTmpl)
 	end
 
 	totalCount = math.max(1, #preloadList)
-	local batchSize = 8
+	local batchSize = 2
 	for i = 1, #preloadList, batchSize do
 		if dismissed then return end
 		local batch = {}
@@ -514,7 +488,7 @@ task.spawn(function()
 		end)
 		loadedCount = math.min(totalCount, i + batchSize - 1)
 		realProgress = loadedCount / totalCount
-		task.wait()
+		task.wait(0.04)
 	end
 
 	loadedCount = totalCount
