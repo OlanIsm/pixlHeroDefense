@@ -17,6 +17,7 @@ local DataManager = require(script:WaitForChild("DataManager"))
 local StageManager = require(script:WaitForChild("StageManager"))
 local PlotBattleManager = require(script:WaitForChild("PlotBattleManager"))
 local HeroModels = require(Shared:WaitForChild("HeroModels"))
+local LeaderModels = require(Shared:WaitForChild("LeaderModels"))
 
 local RequestAction = Remotes.Get("RequestAction")
 local PlotRollFx = Remotes.Get("PlotRollFx")
@@ -315,24 +316,39 @@ local function updatePlotLeaderPodium(plotId: number, profile: DataManager.Playe
 	local road = pf:FindFirstChild("PlazaRoadNS", true)
 	if not anchor or not anchor:IsA("BasePart") or not road or not road:IsA("BasePart") then return end
 
-	local giant = HeroModels.BuildCharacter(def.ModelUnitId, Vector3.zero)
+	local giant = LeaderModels.BuildLeader(def.Id)
 	giant.Name = "ActiveLeader_" .. def.Id
 	pcall(function()
 		giant:ScaleTo(giant:GetScale() * Leaders.PODIUM_SCALE_MULT)
 	end)
+	-- Keep ONLY HumanoidRootPart anchored so all Motor6D limbs, wings, magic rings & cape animate smoothly at 60 FPS!
+	local hrp = giant.PrimaryPart or giant:FindFirstChild("HumanoidRootPart")
 	for _, d in ipairs(giant:GetDescendants()) do
 		if d:IsA("BasePart") then
-			d.Anchored = true
+			d.Anchored = (d == hrp)
 			d.CanCollide = false
 			d.CanQuery = false
+			d.Massless = (d ~= hrp)
 		end
 	end
-	if giant.PrimaryPart then
-		giant.PrimaryPart.Transparency = 1
+	if hrp and hrp:IsA("BasePart") then
+		hrp.Transparency = 1
 	end
 
+	-- Ground precisely by boot soles / legs so oversized weapons or capes never make the Leader float!
+	local lowestFootY: number? = nil
+	for _, name in ipairs({ "BootSole_R", "BootSole_L", "Right Leg", "Left Leg" }) do
+		local fp = giant:FindFirstChild(name, true)
+		if fp and fp:IsA("BasePart") then
+			local by = fp.Position.Y - fp.Size.Y * 0.5
+			if not lowestFootY or by < lowestFootY then
+				lowestFootY = by
+			end
+		end
+	end
 	local bbCF, bbSz = giant:GetBoundingBox()
-	local feetOff = giant:GetPivot().Position.Y - (bbCF.Position.Y - bbSz.Y * 0.5)
+	local floorRefY = lowestFootY or (bbCF.Position.Y - bbSz.Y * 0.5)
+	local feetOff = giant:GetPivot().Position.Y - floorRefY
 	local anchorHalfH = if anchor:IsA("Part") and anchor.Shape == Enum.PartType.Cylinder then anchor.Size.X * 0.5 else anchor.Size.Y * 0.5
 	local topY = anchor.Position.Y + anchorHalfH
 	local groundCF = CFrame.new(road.Position.X, 40.0, road.Position.Z) * (road.CFrame - road.Position)
