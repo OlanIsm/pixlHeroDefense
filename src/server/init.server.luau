@@ -245,12 +245,10 @@ local function releasePlot(player: Player)
 		if pod then
 			local df = pod:FindFirstChild("LeaderDisplay")
 			if df then df:ClearAllChildren() end
-			local sg = pod:FindFirstChild("LeaderPodiumGui", true)
-			if sg then
-				local nl = sg:FindFirstChild("LeaderNameLbl")
-				local bl = sg:FindFirstChild("LeaderBuffLbl")
-				if nl and nl:IsA("TextLabel") then nl.Text = "LEADER PODIUM"; nl.TextColor3 = Color3.fromRGB(255, 224, 72) end
-				if bl and bl:IsA("TextLabel") then bl.Text = "EMPTY — Press [E] to Equip a Leader!" end
+			local prompt = pod:FindFirstChild("LeaderPodiumPrompt", true)
+			if prompt and prompt:IsA("ProximityPrompt") then
+				prompt.ActionText = "Put Leader"
+				prompt.ObjectText = "Leader Podium"
 			end
 		end
 	end
@@ -294,32 +292,23 @@ local function updatePlotLeaderPodium(plotId: number, profile: DataManager.Playe
 	end
 	df:ClearAllChildren()
 
-	local sg = pod:FindFirstChild("LeaderPodiumGui", true)
-	local nameLbl = if sg then sg:FindFirstChild("LeaderNameLbl") else nil
-	local buffLbl = if sg then sg:FindFirstChild("LeaderBuffLbl") else nil
-
+	local prompt = pod:FindFirstChild("LeaderPodiumPrompt", true)
 	local eqId = profile.EquippedLeaderId
 	local owned = if eqId and profile.OwnedLeaders then profile.OwnedLeaders[eqId] else nil
 	local def = if eqId then Leaders.ById[eqId] else nil
 
 	if not def or not owned then
-		if nameLbl and nameLbl:IsA("TextLabel") then
-			nameLbl.Text = "LEADER PODIUM"
-			nameLbl.TextColor3 = Color3.fromRGB(255, 224, 72)
-		end
-		if buffLbl and buffLbl:IsA("TextLabel") then
-			buffLbl.Text = "EMPTY — Press [E] to Equip a Leader!"
+		if prompt and prompt:IsA("ProximityPrompt") then
+			prompt.ActionText = "Put Leader"
+			prompt.ObjectText = "Leader Podium"
 		end
 		return
 	end
 
 	local lvl = owned.Level or 1
-	if nameLbl and nameLbl:IsA("TextLabel") then
-		nameLbl.Text = string.format("%s  (Lv.%d)", def.Name, lvl)
-		nameLbl.TextColor3 = Units.RarityColors[def.Rarity] or Color3.fromRGB(255, 224, 72)
-	end
-	if buffLbl and buffLbl:IsA("TextLabel") then
-		buffLbl.Text = Leaders.FormatBuffSummary(def.Id, lvl)
+	if prompt and prompt:IsA("ProximityPrompt") then
+		prompt.ActionText = "Change Leader"
+		prompt.ObjectText = string.format("%s (Lv.%d)", def.Name, lvl)
 	end
 
 	local anchor = pod:FindFirstChild("LeaderAnchor")
