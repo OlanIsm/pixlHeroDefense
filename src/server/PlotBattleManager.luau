@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Biomes = require(Shared:WaitForChild("Biomes"))
 local Constants = require(Shared:WaitForChild("Constants"))
+local HeroModels = require(Shared:WaitForChild("HeroModels"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 local Units = require(Shared:WaitForChild("Units"))
 
@@ -1160,12 +1161,14 @@ function PlotBattleManager.Start(callbacks: {
 								local dealtDmg = math.max(1, math.floor(stats.Damage * dmgMult))
 								local targetPos = target.Root.Position
 
-								ProjectileFx:FireClient(
-									owner,
-									unitPos + Vector3.new(0, 2.2, 0),
+								local animType = HeroModels.GetAttackAnimType(entry.UnitId)
+								ProjectileFx:FireAllClients(
+									unitPos + Vector3.new(0, 2.3, 0),
 									targetPos,
 									def.AccentColor,
-									stats.SplashRadius
+									stats.SplashRadius,
+									mdl,
+									animType
 								)
 
 								if stats.SplashRadius > 0 then

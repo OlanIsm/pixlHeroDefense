@@ -46,6 +46,7 @@ local typeSeqId = 0
 local chatWrap: Frame? = nil
 local chatScale: UIScale? = nil
 local stepBadgeLbl: TextLabel? = nil
+local skipStep5Btn: TextButton? = nil
 local bodyLbl: TextLabel? = nil
 local guiArrowWrap: Frame? = nil
 
@@ -409,7 +410,7 @@ local function setDialogueText(stepLabel: string, message: string)
 	end)
 end
 
-local function finishTutorial()
+local function finishTutorial(skipped: boolean?)
 	if completed then return end
 	completed = true
 	active = false
@@ -420,6 +421,14 @@ local function finishTutorial()
 
 	if callbacksRef then
 		callbacksRef.OnComplete()
+	end
+
+	if skipped then
+		if tutorialGui then
+			tutorialGui:Destroy()
+			tutorialGui = nil
+		end
+		return
 	end
 
 	SoundController.PlayUpgrade()
@@ -533,6 +542,33 @@ local function buildTutorialGui()
 	local slS = Instance.new("UIStroke"); slS.Color = Color3.fromRGB(14, 24, 16); slS.Thickness = 2.4; slS.Parent = stLbl
 	stepBadgeLbl = stLbl
 
+	-- Skip button ONLY visible on Step 5 (Steps 1-4 remain mandatory!)
+	local skipBtn = Instance.new("TextButton")
+	skipBtn.Name = "SkipStep5Btn"
+	skipBtn.Size = UDim2.fromOffset(66, 24)
+	skipBtn.AnchorPoint = Vector2.new(1, 0)
+	skipBtn.Position = UDim2.new(1, -12, 0, -12)
+	skipBtn.BackgroundColor3 = Color3.fromRGB(148, 160, 178)
+	skipBtn.BorderSizePixel = 0
+	skipBtn.FontFace = Constants.GAME_FONT
+	skipBtn.Text = "SKIP"
+	skipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	skipBtn.TextSize = 14
+	skipBtn.Visible = false
+	skipBtn.ZIndex = 9
+	skipBtn.Parent = wrap
+	local skC = Instance.new("UICorner"); skC.CornerRadius = UDim.new(0, 8); skC.Parent = skipBtn
+	local skS = Instance.new("UIStroke"); skS.Color = Color3.fromRGB(14, 24, 16); skS.Thickness = 2.6; skS.Parent = skipBtn
+	local skT = Instance.new("UIStroke"); skT.Color = Color3.fromRGB(14, 24, 16); skT.Thickness = 2.2; skT.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual; skT.Parent = skipBtn
+	addClassicStudOverlay(skipBtn, 0.80)
+	skipBtn.MouseButton1Click:Connect(function()
+		if currentStep == 5 then
+			SoundController.PlayClose()
+			finishTutorial(true)
+		end
+	end)
+	skipStep5Btn = skipBtn
+
 	-- Centered Crisp White Dialogue Text with Black Outline
 	local bLbl = Instance.new("TextLabel")
 	bLbl.Name = "DialogueText"
@@ -596,6 +632,9 @@ end
 
 local function updateStepPresentation()
 	if not active or completed then return end
+	if skipStep5Btn then
+		skipStep5Btn.Visible = (currentStep == 5)
+	end
 
 	if currentStep == 1 then
 		setDialogueText("STEP 1/5", "Follow the arrow to the Red Lever and press [E] to roll your first Hero for FREE!")

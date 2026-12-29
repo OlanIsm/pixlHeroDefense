@@ -1,6 +1,7 @@
 --!strict
 
 local Debris = game:GetService("Debris")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
 
@@ -10,7 +11,278 @@ local fxFolder = Instance.new("Folder")
 fxFolder.Name = "ClientFX"
 fxFolder.Parent = Workspace
 
--- Translucent white range ring (matches the reference image!)
+-- Weak-keyed rest-pose cache per deployed Hero Model so arm swings NEVER drift even when turning!
+type ArmPartCache = { Part: BasePart, BaseOffset: CFrame }
+type HeroAnimCache = {
+	RightParts: { ArmPartCache },
+	LeftParts: { ArmPartCache },
+	AnimToken: number,
+}
+local heroCaches: { [Model]: HeroAnimCache } = setmetatable({}, { __mode = "k" }) :: any
+
+local RIGHT_SHOULDER_LOCAL = Vector3.new(1.44, 3.30, 0)
+local LEFT_SHOULDER_LOCAL  = Vector3.new(-1.44, 3.30, 0)
+
+local function getOrCacheHeroArms(heroModel: Model): HeroAnimCache?
+	local root = heroModel.PrimaryPart
+	if not root then return nil end
+
+	local cached = heroCaches[heroModel]
+	if cached then
+		return cached
+	end
+
+	local rParts: { ArmPartCache } = {}
+	local lParts: { ArmPartCache } = {}
+	local rootCF = root.CFrame
+
+	local rGroup = heroModel:FindFirstChild("RightArmGroup")
+	if rGroup then
+		for _, d in ipairs(rGroup:GetDescendants()) do
+			if d:IsA("BasePart") then
+				table.insert(rParts, { Part = d, BaseOffset = rootCF:ToObjectSpace(d.CFrame) })
+			end
+		end
+	end
+
+	local lGroup = heroModel:FindFirstChild("LeftArmGroup")
+	if lGroup then
+		for _, d in ipairs(lGroup:GetDescendants()) do
+			if d:IsA("BasePart") then
+				table.insert(lParts, { Part = d, BaseOffset = rootCF:ToObjectSpace(d.CFrame) })
+			end
+		end
+	end
+
+	if #rParts == 0 and #lParts == 0 then
+		return nil
+	end
+
+	local entry: HeroAnimCache = {
+		RightParts = rParts,
+		LeftParts = lParts,
+		AnimToken = 0,
+	}
+	heroCaches[heroModel] = entry
+	return entry
+end
+
+local function applyArmPose(root: BasePart, cache: HeroAnimCache, rPitchDeg: number, rYawDeg: number, lPitchDeg: number, lYawDeg: number)
+	local rootCF = root.CFrame
+	local parts: { BasePart } = {}
+	local cfs: { CFrame } = {}
+
+	local rPivot = rootCF * CFrame.new(RIGHT_SHOULDER_LOCAL)
+	local rRot = CFrame.Angles(math.rad(rPitchDeg), math.rad(rYawDeg), 0)
+	local rInvLocal = CFrame.new(-RIGHT_SHOULDER_LOCAL)
+	for _, item in ipairs(cache.RightParts) do
+		if item.Part.Parent then
+			table.insert(parts, item.Part)
+			table.insert(cfs, rPivot * rRot * rInvLocal * item.BaseOffset)
+		end
+	end
+
+	local lPivot = rootCF * CFrame.new(LEFT_SHOULDER_LOCAL)
+	local lRot = CFrame.Angles(math.rad(lPitchDeg), math.rad(lYawDeg), 0)
+	local lInvLocal = CFrame.new(-LEFT_SHOULDER_LOCAL)
+	for _, item in ipairs(cache.LeftParts) do
+		if item.Part.Parent then
+			table.insert(parts, item.Part)
+			table.insert(cfs, lPivot * lRot * lInvLocal * item.BaseOffset)
+		end
+	end
+
+	if #parts > 0 then
+		Workspace:BulkMoveTo(parts, cfs, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+local function spawnSlashArcFx(rootCF: CFrame, color: Color3)
+	-- Bright classic-stud neon melee slash sweep right in front of the hero!
+	local arc = Instance.new("Part")
+	arc.Name = "MeleeSlashArc"
+	arc.Anchored = true
+	arc.CanCollide = false
+	arc.CanQuery = false
+	arc.CanTouch = false
+	arc.CastShadow = false
+	arc.Material = Enum.Material.Neon
+	arc.Color = color
+	arc.Transparency = 0.20
+	arc.Size = Vector3.new(3.6, 0.22, 1.35)
+	arc.CFrame = rootCF * CFrame.new(0.4, 2.5, -2.5) * CFrame.Angles(math.rad(16), math.rad(-25), math.rad(-24))
+	arc.Parent = fxFolder
+
+	TweenService:Create(arc, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		CFrame = rootCF * CFrame.new(-0.3, 1.6, -3.2) * CFrame.Angles(math.rad(16), math.rad(28), math.rad(22)),
+		Size = Vector3.new(4.8, 0.14, 1.85),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(arc, 0.20)
+end
+
+local function spawnCastRingFx(rootCF: CFrame, color: Color3)
+	-- Expanding arcane spell ring right at the raised staff/wand tip!
+	local ring = Instance.new("Part")
+	ring.Name = "MagicCastRing"
+	ring.Shape = Enum.PartType.Cylinder
+	ring.Anchored = true
+	ring.CanCollide = false
+	ring.CanQuery = false
+	ring.CanTouch = false
+	ring.CastShadow = false
+	ring.Material = Enum.Material.Neon
+	ring.Color = color
+	ring.Transparency = 0.25
+	ring.Size = Vector3.new(0.16, 1.2, 1.2)
+	ring.CFrame = rootCF * CFrame.new(1.1, 3.6, -2.2) * CFrame.Angles(0, math.rad(90), 0)
+	ring.Parent = fxFolder
+
+	TweenService:Create(ring, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.12, 3.8, 3.8),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(ring, 0.25)
+end
+
+local function spawnShootSparkFx(rootCF: CFrame, color: Color3)
+	local spark = Instance.new("Part")
+	spark.Name = "ShootSpark"
+	spark.Shape = Enum.PartType.Ball
+	spark.Anchored = true
+	spark.CanCollide = false
+	spark.CanQuery = false
+	spark.CanTouch = false
+	spark.CastShadow = false
+	spark.Material = Enum.Material.Neon
+	spark.Color = color
+	spark.Transparency = 0.18
+	spark.Size = Vector3.new(0.55, 0.55, 0.55)
+	spark.CFrame = rootCF * CFrame.new(1.2, 2.35, -2.35)
+	spark.Parent = fxFolder
+
+	TweenService:Create(spark, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(1.5, 1.5, 1.5),
+		Transparency = 1,
+	}):Play()
+	Debris:AddItem(spark, 0.15)
+end
+
+-- Plays smooth per-class Attack Animation on the deployed Hero Model!
+-- "Swing" (Knights, Tanks, Swordsmen, Warlords, Hammer) | "Shoot" (Archers, Crossbowmen, Rangers) | "Cast" (Mages, Witches, Sages)
+function FxController.PlayHeroAttackAnim(heroModel: Model?, animType: string?, color: Color3?)
+	if not heroModel or not heroModel:IsA("Model") or not heroModel.Parent then return end
+	local root = heroModel.PrimaryPart
+	if not root then return end
+
+	-- Skip off-screen / far-away animations for mobile performance!
+	local cam = Workspace.CurrentCamera
+	if cam and (cam.CFrame.Position - root.Position).Magnitude > 140 then
+		return
+	end
+
+	local cache = getOrCacheHeroArms(heroModel)
+	if not cache then return end
+
+	local kind = animType or (heroModel:GetAttribute("AttackAnim") :: string?) or "Swing"
+	local fxCol = color or Color3.fromRGB(255, 224, 92)
+
+	cache.AnimToken += 1
+	local myToken = cache.AnimToken
+
+	task.spawn(function()
+		local t0 = os.clock()
+		local dur = if kind == "Shoot" then 0.22 else 0.28
+		local spawnedVfx = false
+
+		while heroModel.Parent and root.Parent and cache.AnimToken == myToken do
+			local elapsed = os.clock() - t0
+			local a = math.clamp(elapsed / dur, 0, 1)
+
+			if kind == "Swing" then
+				-- Wind-up back (+52°) -> heavy downward cleave (-95°) -> smooth recover (0°)
+				local rPitch, rYaw, lPitch = 0, 0, 0
+				if a < 0.22 then
+					local k = a / 0.22
+					rPitch = 52 * k
+					rYaw = -12 * k
+					lPitch = -14 * k
+				elseif a < 0.48 then
+					local k = (a - 0.22) / 0.26
+					local ease = k * k
+					rPitch = 52 - 147 * ease -- sweeps down to -95°!
+					rYaw = -12 + 30 * ease
+					lPitch = -14 + 28 * ease
+					if not spawnedVfx and k >= 0.45 then
+						spawnedVfx = true
+						spawnSlashArcFx(root.CFrame, fxCol)
+					end
+				else
+					local k = (a - 0.48) / 0.52
+					local ease = 1 - (1 - k) * (1 - k)
+					rPitch = -95 * (1 - ease)
+					rYaw = 18 * (1 - ease)
+					lPitch = 14 * (1 - ease)
+				end
+				applyArmPose(root, cache, rPitch, rYaw, lPitch, 0)
+
+			elseif kind == "Shoot" then
+				-- Crisp bow/crossbow aim lift -> snap recoil kickback -> steady settle!
+				local rPitch, lPitch = 0, 0
+				if a < 0.25 then
+					local k = a / 0.25
+					rPitch = 36 * k -- lift bow/xbow into aim
+					lPitch = 30 * k
+					if not spawnedVfx and k >= 0.75 then
+						spawnedVfx = true
+						spawnShootSparkFx(root.CFrame, fxCol)
+					end
+				elseif a < 0.52 then
+					local k = (a - 0.25) / 0.27
+					rPitch = 36 + 22 * k -- crisp upward recoil kick!
+					lPitch = 30 - 18 * k
+				else
+					local k = (a - 0.52) / 0.48
+					rPitch = 58 * (1 - k)
+					lPitch = 12 * (1 - k)
+				end
+				applyArmPose(root, cache, rPitch, 0, lPitch, 0)
+
+			else -- "Cast" (Wizard / Witch / Archmage / Sage / Enchantress!)
+				-- Raise staff & offhand flask/orb high -> thrust forward casting magic -> lower cleanly!
+				local rPitch, lPitch = 0, 0
+				if a < 0.30 then
+					local k = a / 0.30
+					rPitch = 56 * k
+					lPitch = 42 * k
+				elseif a < 0.56 then
+					local k = (a - 0.30) / 0.26
+					rPitch = 56 - 24 * k -- brisk forward thrust!
+					lPitch = 42 + 16 * k
+					if not spawnedVfx and k >= 0.40 then
+						spawnedVfx = true
+						spawnCastRingFx(root.CFrame, fxCol)
+					end
+				else
+					local k = (a - 0.56) / 0.44
+					local ease = 1 - (1 - k) * (1 - k)
+					rPitch = 32 * (1 - ease)
+					lPitch = 58 * (1 - ease)
+				end
+				applyArmPose(root, cache, rPitch, 0, lPitch, 0)
+			end
+
+			if a >= 1 then break end
+			RunService.RenderStepped:Wait()
+		end
+
+		if heroModel.Parent and root.Parent and cache.AnimToken == myToken then
+			applyArmPose(root, cache, 0, 0, 0, 0)
+		end
+	end)
+end
+
+-- Translucent white range ring
 local rangeDisc = Instance.new("Part")
 rangeDisc.Name = "RangeIndicator"
 rangeDisc.Shape = Enum.PartType.Cylinder
@@ -48,21 +320,46 @@ function FxController.HighlightPad(padModel: Model?)
 	end
 end
 
-function FxController.PlayProjectile(fromPos: Vector3, toPos: Vector3, color: Color3, splashRadius: number)
+function FxController.PlayProjectile(fromPos: Vector3, toPos: Vector3, color: Color3, splashRadius: number, animType: string?)
+	local cam = Workspace.CurrentCamera
+	if cam and (cam.CFrame.Position - fromPos).Magnitude > 160 then
+		return -- Distance-cull far plot projectiles on mobile!
+	end
+
+	local kind = animType or "Cast"
 	local proj = Instance.new("Part")
 	proj.Name = "Projectile"
-	proj.Shape = Enum.PartType.Ball
 	proj.Anchored = true
 	proj.CanCollide = false
 	proj.CanQuery = false
+	proj.CanTouch = false
+	proj.CastShadow = false
 	proj.Material = Enum.Material.Neon
 	proj.Color = color
-	proj.Size = Vector3.new(1.1, 1.1, 1.1)
-	proj.Position = fromPos
+
+	local dirCF = if (toPos - fromPos).Magnitude > 0.1 then CFrame.lookAt(fromPos, toPos) else CFrame.new(fromPos)
+
+	if kind == "Shoot" then
+		-- Sleek glowing Arrow / Bolt!
+		proj.Size = Vector3.new(0.22, 0.22, 2.3)
+		proj.CFrame = dirCF
+	elseif kind == "Swing" then
+		-- Fast crescent sword/hammer shockwave slash!
+		proj.Size = Vector3.new(2.2, 0.28, 0.75)
+		proj.Transparency = 0.22
+		proj.CFrame = dirCF
+	else
+		-- Radiant glowing Magic Orb!
+		proj.Shape = Enum.PartType.Ball
+		proj.Size = Vector3.new(1.1, 1.1, 1.1)
+		proj.CFrame = CFrame.new(fromPos)
+	end
 	proj.Parent = fxFolder
 
-	local travelTime = math.clamp((toPos - fromPos).Magnitude / 95, 0.08, 0.28)
-	local tw = TweenService:Create(proj, TweenInfo.new(travelTime, Enum.EasingStyle.Linear), { Position = toPos })
+	local speed = if kind == "Shoot" then 125 elseif kind == "Swing" then 110 else 95
+	local travelTime = math.clamp((toPos - fromPos).Magnitude / speed, 0.06, 0.26)
+	local endCF = if (toPos - fromPos).Magnitude > 0.1 then CFrame.lookAt(toPos, toPos + (toPos - fromPos).Unit) else CFrame.new(toPos)
+	local tw = TweenService:Create(proj, TweenInfo.new(travelTime, Enum.EasingStyle.Linear), { CFrame = endCF })
 	tw:Play()
 	tw.Completed:Connect(function()
 		proj:Destroy()
@@ -73,6 +370,8 @@ function FxController.PlayProjectile(fromPos: Vector3, toPos: Vector3, color: Co
 			ring.Anchored = true
 			ring.CanCollide = false
 			ring.CanQuery = false
+			ring.CanTouch = false
+			ring.CastShadow = false
 			ring.Material = Enum.Material.Neon
 			ring.Color = color
 			ring.Transparency = 0.45
@@ -100,6 +399,8 @@ function FxController.SpawnDamagePopup(worldPos: Vector3, dmg: number)
 	anchor.Anchored = true
 	anchor.CanCollide = false
 	anchor.CanQuery = false
+	anchor.CanTouch = false
+	anchor.CastShadow = false
 	anchor.Transparency = 1
 	anchor.Size = Vector3.new(0.2, 0.2, 0.2)
 	anchor.Position = worldPos + Vector3.new((math.random() - 0.5) * 1.5, 0, (math.random() - 0.5) * 1.5)

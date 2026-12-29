@@ -73,9 +73,12 @@ PlotUpgradeFx.OnClientEvent:Connect(function(plotId: number, kind: string, succe
 	end
 end)
 
-ProjectileFx.OnClientEvent:Connect(function(fromPos, toPos, color, splashRadius)
+ProjectileFx.OnClientEvent:Connect(function(fromPos, toPos, color, splashRadius, attackerModel, animType)
 	SoundController.PlayShoot(fromPos)
-	FxController.PlayProjectile(fromPos, toPos, color, splashRadius)
+	if attackerModel then
+		FxController.PlayHeroAttackAnim(attackerModel, animType, color)
+	end
+	FxController.PlayProjectile(fromPos, toPos, color, splashRadius, animType)
 end)
 
 DamagePopup.OnClientEvent:Connect(function(worldPos, dmg)
