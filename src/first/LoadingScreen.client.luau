@@ -19,24 +19,29 @@ local playerGui = player:WaitForChild("PlayerGui")
 
 local TITLE_LOGO_ID = "rbxassetid://114485932300031" -- Custom ROLL HEROES DEFENSE stud logo
 local STUD_UI_TEX = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
-local STAR_SPARKLE_TEX = "rbxthumb://type=Asset&id=17368097932&w=150&h=150"
+local STAR_SPARKLE_TEX = "rbxassetid://17368097932" -- DevJoob Stars/Star
 
--- Clean rbxassetid:// list ONLY (never pass rbxthumb:// or huge Workspace:GetDescendants() to PreloadAsync!)
+-- Clean rbxassetid:// list ONLY (DevJoob Simulator Icon Pack + Custom Assets + Audio!)
 local PRELOAD_ASSET_IDS = {
 	TITLE_LOGO_ID,
-	"rbxassetid://107597280163164",  -- Troops Knight Helmet (outlined)
-	"rbxassetid://95338657327605",   -- Backpack
-	"rbxassetid://132000942692847",  -- Store
-	"rbxassetid://128940707580259",  -- Areas
-	"rbxassetid://127110909372919",  -- Index
-	"rbxassetid://17368118782",      -- Quests
+	"rbxassetid://107597280163164",  -- Troops Knight Helmet
+	"rbxassetid://15402958715",      -- DevJoob Backpack / Inventory
+	"rbxassetid://15403066964",      -- DevJoob Store
+	"rbxassetid://17368164592",      -- DevJoob Areas Portal
+	"rbxassetid://127110909372919",  -- DevJoob Index Book
+	"rbxassetid://17368118782",      -- DevJoob Quests
+	"rbxassetid://17368089841",      -- DevJoob Settings Gear
 	"rbxassetid://109869490475403",  -- Boss Heart
 	"rbxassetid://98045667920759",   -- Boss Level
-	"rbxassetid://15402880202",      -- Purple Gem
-	"rbxassetid://117105957386330",  -- Gold Coins (sleek thin outline)
+	"rbxassetid://15402880202",      -- DevJoob Purple Gem
+	"rbxassetid://17368060122",      -- DevJoob Gold Coin
+	"rbxassetid://17368061789",      -- DevJoob Gold Coin Stack
+	"rbxassetid://17368084270",      -- DevJoob Luck Clover
+	"rbxassetid://17368087730",      -- DevJoob Damage Power2
+	"rbxassetid://17368075795",      -- DevJoob Base HP Heart
+	"rbxassetid://17368052918",      -- DevJoob Game Speed
+	"rbxassetid://92109681457452",   -- DevJoob Roll Slots Player
 	"rbxassetid://78913206684330",   -- Transparent Cartoon Fist
-	"rbxassetid://15403015683",      -- Speed Arrow
-	"rbxassetid://92109681457452",   -- Roll Slots
 	"rbxassetid://140451602298798",  -- Jazz 1
 	"rbxassetid://115115619185822",  -- Jazz 2
 	"rbxassetid://101443293051695",  -- Jazz 3

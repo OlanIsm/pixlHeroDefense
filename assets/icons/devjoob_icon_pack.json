@@ -1,0 +1,75 @@
+{
+  "Arrows": {
+    "BackUndo": "rbxassetid://17368177673",
+    "Right": "rbxassetid://15403015683",
+    "Down": "rbxassetid://17368169201",
+    "Upgrade": "rbxassetid://17368045028",
+    "Trade": "rbxassetid://15403064919",
+    "Rebirth": "rbxassetid://17368214873",
+    "Left": "rbxassetid://15403018096",
+    "Expand": "rbxassetid://17368183719",
+    "Up": "rbxassetid://14569017448",
+    "GoldUpgrade": "rbxassetid://89938583631693",
+    "Upgrade2": "rbxassetid://110770057885112",
+    "Downgrade": "rbxassetid://80502164243325"
+  },
+  "Potions": {
+    "RedPotion": "rbxassetid://15403265114",
+    "BluePotion": "rbxassetid://15403275152",
+    "GreenPotion": "rbxassetid://15403270948",
+    "YellowPotion": "rbxassetid://17368152653",
+    "PurplePotion": "rbxassetid://15403263527"
+  },
+  "Coins": {
+    "CoinIcon": "rbxassetid://17368060122",
+    "CoinStack": "rbxassetid://15402844695",
+    "CoinBag": "rbxassetid://15402852027",
+    "CoinChest": "rbxassetid://15402855334",
+    "CoinStackIcon": "rbxassetid://17368061789"
+  },
+  "Gems": {
+    "SmallGemIcon": "rbxassetid://15402880202",
+    "GemPile": "rbxassetid://15402885986",
+    "GemBag": "rbxassetid://15402892798",
+    "GemChest": "rbxassetid://15402896733",
+    "GemIcon": "rbxassetid://17368064384"
+  },
+  "Luck": {
+    "NormalLuck": "rbxassetid://17368084270",
+    "SuperLuck": "rbxassetid://17368085981",
+    "UltraLuck": "rbxassetid://17368085294"
+  },
+  "Stats": {
+    "Strength": "rbxassetid://15403007921",
+    "Power": "rbxassetid://17368210998",
+    "Speed": "rbxassetid://17368052918",
+    "Health": "rbxassetid://17368075795",
+    "Power2": "rbxassetid://17368087730",
+    "Kills": "rbxassetid://17368093079",
+    "Energy": "rbxassetid://17368078790",
+    "TrophiesWins": "rbxassetid://12129301834"
+  },
+  "Menus": {
+    "Shop": "rbxassetid://17368217589",
+    "Rewards": "rbxassetid://17368068524",
+    "Trash": "rbxassetid://17368204793",
+    "Settings": "rbxassetid://17368089841",
+    "Quests": "rbxassetid://17368118782",
+    "Store": "rbxassetid://15403066964",
+    "Inventory": "rbxassetid://15402958715",
+    "Stats": "rbxassetid://15403009775",
+    "Portal": "rbxassetid://17368164592",
+    "Index": "rbxassetid://127110909372919",
+    "Teleport": "rbxassetid://136316479415717"
+  },
+  "Misc": {
+    "House": "rbxassetid://15403180857",
+    "Player": "rbxassetid://92109681457452",
+    "LockClosed": "rbxassetid://17368080973",
+    "LockOpen": "rbxassetid://17368081924",
+    "SoundOn": "rbxassetid://126420099797067",
+    "SoundOff": "rbxassetid://78540890913606",
+    "Star": "rbxassetid://17368097932",
+    "Gift": "rbxassetid://15402967660"
+  }
+}

@@ -16,26 +16,26 @@ local UIBuilder = {}
 -- Classic 1x1 Roblox Stud Pattern for ALL UI panels, cards, & buttons!
 local STUD_UI_TEX = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 
--- Verified High-Res Marketplace Icons (Berry Basic UI + Simulator Icon Pack)
+-- Unified DevJoob Simulator Icon Pack (+ custom Troops helmet, BossHeart, & 56 Hero Portraits!)
 local ICONS = {
-	Troops = "rbxassetid://107597280163164",                     -- Custom Outlined Knight Helmet (assets/icons/troops)!
-	Backpack = "rbxassetid://95338657327605",                     -- Glossy Backpack icon right above Hotbar!
-	Store = "rbxassetid://132000942692847",                       -- Glossy Shop Basket
-	Areas = "rbxassetid://128940707580259",   -- Glossy Teleport Portal
-	Index = "rbxassetid://127110909372919",   -- Glossy Index Book (Simulator Icon Pack!)
-	Quests = "rbxassetid://17368118782",      -- Glossy Quest Scroll / Note Icon (Simulator Icon Pack!)
-	BossHeart = "rbxassetid://109869490475403", -- Custom Boss Heart currency icon
-	PurpleGem = "rbxassetid://15402880202",   -- Transparent outlined purple gem
-	Coins = "rbxassetid://117105957386330",   -- Sleek thin-outline Gold Star Coin PNG!
-	SmallGem = "rbxassetid://15402880202",
-	GemPile = "rbxassetid://15402885986",
-	GemBag = "rbxassetid://15402892798",
-	GemChest = "rbxassetid://15402896733",
-	Gift = "rbxassetid://98765217070709",
-	Upgrade = "rbxassetid://113532507482722",
-	Home = "rbxassetid://100186608972356",
-	Waterfall = "rbxassetid://15402896733",
-	SettingsGear = "rbxthumb://type=Asset&id=7059346386&w=150&h=150", -- Crisp transparent Gear / Cogwheel icon!
+	Troops = "rbxassetid://107597280163164",                     -- Custom Outlined Knight Helmet (assets/icons/troops)
+	Backpack = "rbxassetid://15402958715",                       -- DevJoob Menus/Inventory
+	Store = "rbxassetid://15403066964",                          -- DevJoob Menus/Store
+	Areas = "rbxassetid://17368164592",                          -- DevJoob Menus/Portal
+	Index = "rbxassetid://127110909372919",                      -- DevJoob Menus/Index
+	Quests = "rbxassetid://17368118782",                         -- DevJoob Menus/Quests
+	BossHeart = "rbxassetid://109869490475403",                  -- Custom Boss Heart currency icon
+	PurpleGem = "rbxassetid://15402880202",                      -- DevJoob Gems/SmallGemIcon
+	Coins = "rbxassetid://17368060122",                          -- DevJoob Coins/CoinIcon
+	SmallGem = "rbxassetid://15402880202",                       -- DevJoob Gems/SmallGemIcon
+	GemPile = "rbxassetid://15402885986",                        -- DevJoob Gems/GemPile
+	GemBag = "rbxassetid://15402892798",                         -- DevJoob Gems/GemBag
+	GemChest = "rbxassetid://15402896733",                       -- DevJoob Gems/GemChest
+	Gift = "rbxassetid://15402967660",                           -- DevJoob Gifts/Gift
+	Upgrade = "rbxassetid://17368085294",                        -- DevJoob Luck/UltraLuck
+	Home = "rbxassetid://15403180857",                           -- DevJoob Misc/House
+	Waterfall = "rbxassetid://136316479415717",                  -- DevJoob Menus/Teleport
+	SettingsGear = "rbxassetid://17368089841",                   -- DevJoob Menus/Settings
 }
 
 local function corner(parent: Instance, radius: number)

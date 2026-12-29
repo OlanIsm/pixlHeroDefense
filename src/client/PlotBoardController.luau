@@ -14,14 +14,16 @@ local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local PlotBoardController = {}
 
 local STUD_UI_TEX      = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
-local CLOVER_ICON      = "rbxthumb://type=Asset&id=8975696466&w=150&h=150"
-local COINS_STACK_ICON = "rbxassetid://117105957386330"
-local SWORD_ICON       = "rbxthumb://type=Asset&id=47433&w=150&h=150" -- Classic Roblox LinkedSword
-local SPEED_ARROW_ICON = "rbxassetid://15403015683"                   -- Glossy Right Arrow
-local PLAYER_SLOT_ICON = "rbxassetid://92109681457452"                -- Standing Character Icon
-local BOSS_LEVEL_ICON  = "rbxassetid://98045667920759"                -- Custom bossLevel.png
-local BOSS_HEART_ICON  = "rbxassetid://109869490475403"               -- Custom bossHeart.png
-local PURPLE_GEM_ICON  = "rbxassetid://15402880202"                   -- Outlined Purple Gem icon
+local CLOVER_ICON      = "rbxassetid://17368084270" -- DevJoob Luck/NormalLuck
+local COIN_SINGLE_ICON = "rbxassetid://17368060122" -- DevJoob Coins/CoinIcon
+local COINS_STACK_ICON = "rbxassetid://17368061789" -- DevJoob Coins/CoinStackIcon
+local SWORD_ICON       = "rbxassetid://17368087730" -- DevJoob Stats/Power2
+local HEALTH_ICON      = "rbxassetid://17368075795" -- DevJoob Stats/Health
+local SPEED_ARROW_ICON = "rbxassetid://17368052918" -- DevJoob Stats/Speed
+local PLAYER_SLOT_ICON = "rbxassetid://92109681457452" -- DevJoob Misc/Player
+local BOSS_LEVEL_ICON  = "rbxassetid://98045667920759" -- Custom bossLevel.png
+local BOSS_HEART_ICON  = "rbxassetid://109869490475403" -- Custom bossHeart.png
+local PURPLE_GEM_ICON  = "rbxassetid://15402880202" -- DevJoob Gems/SmallGemIcon
 
 type RowRef = {
 	Kind: string,
@@ -100,7 +102,7 @@ local function addBaseHpBadge(parent: Instance, size: UDim2, pos: UDim2, zBase: 
 	return wrap
 end
 
-local STAR_SPARKLE_TEX = "rbxthumb://type=Asset&id=17368097932&w=150&h=150"
+local STAR_SPARKLE_TEX = "rbxassetid://17368097932" -- DevJoob Stars/Star
 
 -- Crisp 100% Scale circular glossy single gold coin (zero white JPG box!)
 local function addSingleCoinBadge(parent: Instance, size: UDim2, pos: UDim2, zBase: number)
@@ -409,11 +411,7 @@ local function buildRow(parent: Instance, props: RowSpec, rowHeightScale: number
 	iconBox.ZIndex = 3
 	iconBox.Parent = innerCard
 
-	if props.Kind == "Coins" then
-		addStackedCoinsBadge(iconBox, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
-	elseif props.Kind == "BaseHp" then
-		addBaseHpBadge(iconBox, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
-	elseif props.NoOutline then
+	if props.NoOutline then
 		addCleanIcon(iconBox, props.Icon, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
 	else
 		addOutlinedIcon(iconBox, props.Icon, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
@@ -521,11 +519,11 @@ local function buildRow(parent: Instance, props: RowSpec, rowHeightScale: number
 
 	local currencyWrap: Instance? = nil
 	if props.Currency == "BossHearts" then
-		currencyWrap = addOutlinedIcon(content, BOSS_HEART_ICON, UDim2.fromScale(0.30, 0.88), UDim2.fromScale(0.68, 0.06), 8)
+		currencyWrap = addCleanIcon(content, BOSS_HEART_ICON, UDim2.fromScale(0.30, 0.88), UDim2.fromScale(0.68, 0.06), 8)
 	elseif props.Currency == "Gems" then
-		currencyWrap = addOutlinedIcon(content, PURPLE_GEM_ICON, UDim2.fromScale(0.30, 0.88), UDim2.fromScale(0.68, 0.06), 8)
+		currencyWrap = addCleanIcon(content, PURPLE_GEM_ICON, UDim2.fromScale(0.30, 0.88), UDim2.fromScale(0.68, 0.06), 8)
 	else
-		currencyWrap = addSingleCoinBadge(content, UDim2.fromScale(0.28, 0.84), UDim2.fromScale(0.70, 0.08), 8)
+		currencyWrap = addCleanIcon(content, COIN_SINGLE_ICON, UDim2.fromScale(0.30, 0.88), UDim2.fromScale(0.68, 0.06), 8)
 	end
 
 	btn.MouseButton1Down:Connect(function()
@@ -594,6 +592,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 				Order = 2,
 				Title = "Increase Game Speed",
 				Icon = SPEED_ARROW_ICON,
+				NoOutline = true,
 				CardTop = Color3.fromRGB(218, 134, 255),
 				CardBot = Color3.fromRGB(154, 68, 226),
 				NeonBorder = Color3.fromRGB(238, 198, 255),
@@ -617,6 +616,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 				Order = 1,
 				Title = "Increase Roll Luck",
 				Icon = CLOVER_ICON,
+				NoOutline = true,
 				CardTop = Color3.fromRGB(134, 246, 142),
 				CardBot = Color3.fromRGB(68, 198, 86),
 				NeonBorder = Color3.fromRGB(204, 255, 206),
@@ -655,6 +655,7 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 				Order = 1,
 				Title = "Increase Damage",
 				Icon = SWORD_ICON,
+				NoOutline = true,
 				CardTop = Color3.fromRGB(134, 218, 255),
 				CardBot = Color3.fromRGB(68, 158, 242),
 				NeonBorder = Color3.fromRGB(204, 240, 255),
@@ -685,7 +686,8 @@ local BOARD_SPECS: { { ModelName: string, BgColor: Color3, Rows: { RowSpec } } }
 				Name = "BaseHpRow",
 				Order = 3,
 				Title = "Increase Base HP",
-				Icon = BOSS_HEART_ICON,
+				Icon = HEALTH_ICON,
+				NoOutline = true,
 				CardTop = Color3.fromRGB(255, 132, 152),
 				CardBot = Color3.fromRGB(218, 56, 86),
 				NeonBorder = Color3.fromRGB(255, 206, 214),

@@ -26,8 +26,8 @@ local GOLD_COLORS = {
 	Color3.fromRGB(234, 174, 28),
 }
 
-local STAR_SPARKLE_TEX = "rbxthumb://type=Asset&id=17368097932&w=150&h=150" -- Crisp twinkling star glint!
-local SINGLE_COIN_ICON = "rbxassetid://117105957386330" -- Sleek thin-outline Gold Star Coin PNG!
+local STAR_SPARKLE_TEX = "rbxassetid://17368097932" -- DevJoob Stars/Star
+local SINGLE_COIN_ICON = "rbxassetid://17368060122" -- DevJoob Coins/CoinIcon
 
 type PickupCallbacks = {
 	ReserveCurrency: ((currencyKey: string, amount: number) -> ())?,
