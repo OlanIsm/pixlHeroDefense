@@ -558,6 +558,10 @@ function DataManager.LoadPlayer(player: Player): PlayerProfile
 	return activeData
 end
 
+function DataManager.GetIfLoaded(player: Player): PlayerProfile?
+	return profiles[player.UserId]
+end
+
 function DataManager.Get(player: Player): PlayerProfile
 	local existing = profiles[player.UserId]
 	if existing then

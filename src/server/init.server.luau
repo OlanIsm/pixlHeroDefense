@@ -1537,7 +1537,8 @@ task.spawn(function()
 		tickCount += 1
 		local nowUnix = os.time()
 		for _, plr in ipairs(Players:GetPlayers()) do
-			local profile = DataManager.Get(plr)
+			local profile = DataManager.GetIfLoaded(plr)
+			if not profile then continue end
 			local rolledOver = DataManager.RefreshRewardWindows(profile, nowUnix)
 			profile.PlaytimeSeconds = (profile.PlaytimeSeconds or 0) + 1
 

@@ -642,7 +642,7 @@ local function ensureArenaWaveSign(plotId: number): BasePart?
 	part.CanTouch = false
 	part.CastShadow = false
 	part.Transparency = 1
-	part.Size = Vector3.new(36, 7.5, 0.2)
+	part.Size = Vector3.new(36, 9.8, 0.2)
 	-- Centered high above the Battle Arena (local X=0, Y=26.5, Z=-80), fixed facing the plaza/player!
 	part.CFrame = groundCF * CFrame.new(0, 26.5, -80) * CFrame.Angles(0, math.rad(180), 0)
 	part.Parent = arena
@@ -652,7 +652,7 @@ local function ensureArenaWaveSign(plotId: number): BasePart?
 		sg.Name = "WaveTextGui_" .. face.Name
 		sg.Face = face
 		sg.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
-		sg.CanvasSize = Vector2.new(860, 180)
+		sg.CanvasSize = Vector2.new(860, 240)
 		sg.LightInfluence = 0
 		sg.Brightness = 1.15
 		sg.MaxDistance = 500
@@ -660,7 +660,8 @@ local function ensureArenaWaveSign(plotId: number): BasePart?
 
 		local row = Instance.new("Frame")
 		row.Name = "Row"
-		row.Size = UDim2.fromScale(1, 1)
+		row.Size = UDim2.new(1, 0, 0, 166)
+		row.Position = UDim2.fromOffset(0, 0)
 		row.BackgroundTransparency = 1
 		row.Parent = sg
 
@@ -697,20 +698,49 @@ local function ensureArenaWaveSign(plotId: number): BasePart?
 		st.Thickness = 9
 		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
 		st.Parent = lbl
+
+		-- Small crisp subtitle directly under WAVE X/10 showing live Enemies Remaining!
+		local remLbl = Instance.new("TextLabel")
+		remLbl.Name = "EnemiesLeftText"
+		remLbl.Size = UDim2.new(1, 0, 0, 62)
+		remLbl.Position = UDim2.fromOffset(0, 166)
+		remLbl.BackgroundTransparency = 1
+		remLbl.FontFace = Constants.GAME_FONT
+		remLbl.Text = ""
+		remLbl.TextColor3 = Color3.fromRGB(238, 244, 255)
+		remLbl.TextSize = 48
+		remLbl.Visible = false
+		remLbl.Parent = sg
+
+		local remSt = Instance.new("UIStroke")
+		remSt.Color = Color3.fromRGB(12, 14, 20)
+		remSt.Thickness = 5.5
+		remSt.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual
+		remSt.Parent = remLbl
 	end
 
 	return part
 end
 
-local function updateArenaWaveSign(plotId: number, wave: number)
+local function updateArenaWaveSign(plotId: number, wave: number, remainingCount: number?, isActive: boolean?)
 	local sign = ensureArenaWaveSign(plotId)
 	if not sign then return end
 	local txt = string.format("WAVE %d/10", math.clamp(math.floor(wave), 1, 10))
+	local rem = remainingCount or 0
+	local showRem = (isActive == true and rem > 0)
+	local remTxt = if rem == 1 then "1 Enemy Left" else string.format("%d Enemies Left", rem)
 	for _, sg in ipairs(sign:GetChildren()) do
 		if sg:IsA("SurfaceGui") then
 			local lbl = sg:FindFirstChild("WaveText", true)
 			if lbl and lbl:IsA("TextLabel") then
 				lbl.Text = txt
+			end
+			local remLbl = sg:FindFirstChild("EnemiesLeftText", true)
+			if remLbl and remLbl:IsA("TextLabel") then
+				remLbl.Visible = showRem
+				if showRem then
+					remLbl.Text = remTxt
+				end
 			end
 		end
 	end
@@ -737,7 +767,7 @@ end
 local function pushBattleHud(st: PlotBattleState, force: boolean?)
 	-- Always keep the fixed world-space Castle HP Bar, Wave X/10 sign & Plot Stats board up to date!
 	updateCastleHpSign(st.PlotId, st.BaseHp, st.BaseMaxHp)
-	updateArenaWaveSign(st.PlotId, st.Wave)
+	updateArenaWaveSign(st.PlotId, st.Wave, #st.Enemies + #st.SpawnQueue, st.Active)
 	local coinMult = 1.0
 	if st.Owner and st.Owner.Parent then
 		local prof = DataManager.Get(st.Owner)
@@ -785,18 +815,18 @@ local function enqueueWave(st: PlotBattleState, waveNum: number)
 	st.Wave = waveNum
 
 	if waveNum >= 10 then
-		-- WAVE 10: GIANT BIOME BOSS + 2 Escorts!
+		-- WAVE 10: GIANT BIOME BOSS + 4 Tough Escorts!
 		table.insert(st.SpawnQueue, { IsBoss = true, Tough = false, PathIdx = 1 })
-		for k = 1, 2 do
+		for k = 1, 4 do
 			table.insert(st.SpawnQueue, { IsBoss = false, Tough = true, PathIdx = ((k - 1) % numPortals) + 1 })
 		end
 		if st.Owner and st.Owner.Parent then
 			ToastMessage:FireClient(st.Owner, "BOSS WAVE: " .. biome.BossName .. "!")
 		end
 	else
-		local count = 4 + waveNum
+		local count = 6 + waveNum * 2
 		for k = 1, count do
-			local isTough = (waveNum >= 4 and k % 3 == 0)
+			local isTough = (waveNum >= 3 and k % 3 == 0)
 			table.insert(st.SpawnQueue, {
 				IsBoss = false,
 				Tough = isTough,
@@ -829,10 +859,10 @@ local function spawnOneQueuedEnemy(st: PlotBattleState)
 	local wps = st.PortalWaypointsWorld[item.PathIdx] or st.PortalWaypointsWorld[1]
 	if not wps or #wps < 2 then return end
 
-	local waveMult = 1 + (st.Wave - 1) * 0.15
+	local waveMult = 1 + (st.Wave - 1) * 0.28
 	local maxHp = if item.IsBoss
 		then biome.BossHp
-		elseif item.Tough then math.floor(biome.MinionHp * waveMult * 1.65)
+		elseif item.Tough then math.floor(biome.MinionHp * waveMult * 1.85)
 		else math.floor(biome.MinionHp * waveMult)
 	local spd = if item.IsBoss then biome.BossSpeed elseif item.Tough then biome.MinionSpeed * 0.85 else biome.MinionSpeed
 	local gold = if item.IsBoss then biome.BossGold elseif item.Tough then math.floor(biome.MinionGold * 1.6) else biome.MinionGold
@@ -920,6 +950,7 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 		end
 		if e.Model.Parent then e.Model:Destroy() end
 		table.remove(st.Enemies, enemyIdx)
+		updateArenaWaveSign(st.PlotId, st.Wave, #st.Enemies + #st.SpawnQueue, st.Active)
 		if e.IsBoss then
 			pushBattleHud(st, true)
 		end
@@ -1094,7 +1125,7 @@ function PlotBattleManager.Start(callbacks: {
 		end
 		PlotBattleManager.BuildPlotBiome(pid, 1)
 		updateCastleHpSign(pid, Constants.BASE_STARTING_HP, Constants.BASE_STARTING_HP)
-		updateArenaWaveSign(pid, 1)
+		updateArenaWaveSign(pid, 1, 0, false)
 	end
 
 	-- Main 20Hz Battle Tick Loop across all 6 plots!
@@ -1126,7 +1157,7 @@ function PlotBattleManager.Start(callbacks: {
 				-- 1. Spawn queued enemies
 				if #st.SpawnQueue > 0 and now >= st.NextSpawnAt then
 					spawnOneQueuedEnemy(st)
-					st.NextSpawnAt = now + (0.95 / speedMult)
+					st.NextSpawnAt = now + (0.78 / speedMult)
 				end
 
 				-- 2. Move active enemies along their portal polyline toward BaseCastle
