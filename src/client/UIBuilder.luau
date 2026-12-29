@@ -12,6 +12,7 @@ local Constants = require(Shared:WaitForChild("Constants"))
 local Leaders = require(Shared:WaitForChild("Leaders"))
 local Units = require(Shared:WaitForChild("Units"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
+local SprintController = require(script.Parent:WaitForChild("SprintController"))
 local RewardsAndOfflineUI = require(script.Parent:WaitForChild("RewardsAndOfflineUI"))
 local LeaderShopUI = require(script.Parent:WaitForChild("LeaderShopUI"))
 
@@ -2086,6 +2087,7 @@ function UIBuilder.Create(callbacks: {
 	end
 
 	local function setHudFocusMode(modalOpen: boolean)
+		SprintController.SetModalOpen(modalOpen)
 		statsPeekToken += 1
 		local myToken = statsPeekToken
 		for _, item in ipairs(hudFocusPanels) do

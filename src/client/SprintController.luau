@@ -1,5 +1,7 @@
 --!strict
 
+local ContextActionService = game:GetService("ContextActionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -12,6 +14,7 @@ local WALK_SPEED = 18
 local SPRINT_SPEED = 35
 local BASE_FOV = 70
 local SPRINT_FOV = 78
+local SHIFT_LOCK_OFFSET = Vector3.new(1.75, 0, 0)
 
 local player = Players.LocalPlayer
 local isHoldingShift = false
@@ -19,6 +22,117 @@ local isToggledOn = false
 local isSprinting = false
 local dustEmitter: ParticleEmitter? = nil
 local onStateChanged: ((boolean) -> ())? = nil
+
+-- Custom Ctrl-only Shift Lock state (100% replaces Roblox's built-in Shift binding so Shift NEVER triggers Shift Lock!)
+local ctrlShiftLockOn = false
+local modalPausedShiftLock = false
+local crosshairGui: ScreenGui? = nil
+local crosshairRing: Frame? = nil
+
+local function ensureCrosshair()
+	if crosshairGui and crosshairGui.Parent then return end
+	local pg = player:FindFirstChildOfClass("PlayerGui")
+	if not pg then return end
+
+	local sg = Instance.new("ScreenGui")
+	sg.Name = "CtrlShiftLockCrosshair"
+	sg.IgnoreGuiInset = true
+	sg.ResetOnSpawn = false
+	sg.DisplayOrder = 15
+	sg.Parent = pg
+
+	-- Crisp Roblox-style circular Shift Lock crosshair reticle at exact screen center
+	local ring = Instance.new("Frame")
+	ring.Name = "Reticle"
+	ring.AnchorPoint = Vector2.new(0.5, 0.5)
+	ring.Size = UDim2.fromOffset(22, 22)
+	ring.Position = UDim2.fromScale(0.5, 0.5)
+	ring.BackgroundTransparency = 1
+	ring.Visible = false
+	ring.Parent = sg
+
+	local corner = Instance.new("UICorner")
+	corner.CornerRadius = UDim.new(1, 0)
+	corner.Parent = ring
+
+	local outerStroke = Instance.new("UIStroke")
+	outerStroke.Color = Color3.fromRGB(255, 255, 255)
+	outerStroke.Thickness = 2.2
+	outerStroke.Transparency = 0.08
+	outerStroke.Parent = ring
+
+	local dot = Instance.new("Frame")
+	dot.AnchorPoint = Vector2.new(0.5, 0.5)
+	dot.Size = UDim2.fromOffset(5, 5)
+	dot.Position = UDim2.fromScale(0.5, 0.5)
+	dot.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	dot.BorderSizePixel = 0
+	dot.Parent = ring
+	local dc = Instance.new("UICorner")
+	dc.CornerRadius = UDim.new(1, 0)
+	dc.Parent = dot
+	local ds = Instance.new("UIStroke")
+	ds.Color = Color3.fromRGB(16, 18, 24)
+	ds.Thickness = 1.4
+	ds.Parent = dot
+
+	crosshairGui = sg
+	crosshairRing = ring
+end
+
+local function isShiftLockEffective(): boolean
+	return ctrlShiftLockOn and not modalPausedShiftLock
+end
+
+local function applyShiftLockState()
+	ensureCrosshair()
+	local active = isShiftLockEffective()
+	if crosshairRing then
+		crosshairRing.Visible = active
+	end
+
+	local char = player.Character
+	local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
+	if hum then
+		hum.AutoRotate = not active
+		TweenService:Create(hum, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CameraOffset = if active then SHIFT_LOCK_OFFSET else Vector3.zero,
+		}):Play()
+	end
+
+	if active then
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		UserInputService.MouseIconEnabled = false
+	else
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		UserInputService.MouseIconEnabled = true
+	end
+end
+
+function SprintController.SetModalOpen(isOpen: boolean)
+	if modalPausedShiftLock == isOpen then return end
+	modalPausedShiftLock = isOpen
+	if ctrlShiftLockOn then
+		applyShiftLockState()
+	end
+end
+
+function SprintController.IsShiftLockActive(): boolean
+	return isShiftLockEffective()
+end
+
+local function disableBuiltinRobloxShiftLock()
+	-- Belt-and-suspenders guard in addition to StarterPlayer.EnableMouseLockOption = false:
+	-- unbind Roblox's native MouseLockSwitchAction if PlayerModule ever registered it!
+	task.spawn(function()
+		for _ = 1, 6 do
+			pcall(function()
+				ContextActionService:UnbindAction("MouseLockSwitchAction")
+			end)
+			task.wait(0.5)
+		end
+	end)
+end
 
 local function attachDust(character: Model)
 	local hrp = character:WaitForChild("HumanoidRootPart", 5)
@@ -75,36 +189,19 @@ function SprintController.Toggle(): boolean
 	return isSprinting
 end
 
-local function rebindShiftLockToCtrl()
-	task.spawn(function()
-		local playerScripts = player:WaitForChild("PlayerScripts", 10)
-		if not playerScripts then return end
-		local playerModule = playerScripts:WaitForChild("PlayerModule", 10)
-		local cameraModule = if playerModule then playerModule:WaitForChild("CameraModule", 10) else nil
-		local mouseLock = if cameraModule then cameraModule:WaitForChild("MouseLockController", 10) else nil
-		if not mouseLock then return end
-
-		local boundKeys = mouseLock:WaitForChild("BoundKeys", 5)
-		if boundKeys and boundKeys:IsA("StringValue") then
-			boundKeys.Value = "LeftControl,RightControl"
-		else
-			local sv = Instance.new("StringValue")
-			sv.Name = "BoundKeys"
-			sv.Value = "LeftControl,RightControl"
-			sv.Parent = mouseLock
-		end
-	end)
-end
-
 function SprintController.Start(callback: ((boolean) -> ())?)
 	onStateChanged = callback
-	rebindShiftLockToCtrl()
+	disableBuiltinRobloxShiftLock()
 
 	local function onChar(char: Model)
 		attachDust(char)
 		local hum = char:WaitForChild("Humanoid", 5)
 		if hum and hum:IsA("Humanoid") then
 			hum.WalkSpeed = if (isToggledOn or isHoldingShift) then SPRINT_SPEED else WALK_SPEED
+			if isShiftLockEffective() then
+				hum.AutoRotate = false
+				hum.CameraOffset = SHIFT_LOCK_OFFSET
+			end
 		end
 	end
 
@@ -116,8 +213,15 @@ function SprintController.Start(callback: ((boolean) -> ())?)
 	UserInputService.InputBegan:Connect(function(input, gp)
 		if gp then return end
 		if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
+			-- SHIFT = SPRINT ONLY! (Never triggers Shift Lock!)
 			isHoldingShift = true
 			applySprintState(true)
+		elseif input.KeyCode == Enum.KeyCode.LeftControl or input.KeyCode == Enum.KeyCode.RightControl then
+			-- CTRL = SHIFT LOCK TOGGLE!
+			if not modalPausedShiftLock then
+				ctrlShiftLockOn = not ctrlShiftLockOn
+				applyShiftLockState()
+			end
 		elseif input.KeyCode == Enum.KeyCode.R then
 			SprintController.Toggle()
 		end
@@ -127,6 +231,28 @@ function SprintController.Start(callback: ((boolean) -> ())?)
 		if input.KeyCode == Enum.KeyCode.LeftShift or input.KeyCode == Enum.KeyCode.RightShift then
 			isHoldingShift = false
 			applySprintState(isToggledOn)
+		end
+	end)
+
+	-- Smooth character yaw alignment & cursor lock while Ctrl Shift Lock is active
+	RunService:BindToRenderStep("CtrlShiftLockStep", Enum.RenderPriority.Camera.Value + 1, function()
+		if not isShiftLockEffective() or GuiService.MenuIsOpen then return end
+
+		if UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
+			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+		end
+
+		local char = player.Character
+		local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
+		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
+		local cam = Workspace.CurrentCamera
+		if hrp and hrp:IsA("BasePart") and hum and hum.Health > 0 and not hum.Sit and cam then
+			local look = cam.CFrame.LookVector
+			local flatLook = Vector3.new(look.X, 0, look.Z)
+			if flatLook.Magnitude > 0.001 then
+				local targetCF = CFrame.lookAt(hrp.Position, hrp.Position + flatLook.Unit)
+				hrp.CFrame = hrp.CFrame:Lerp(targetCF, 0.45)
+			end
 		end
 	end)
 
