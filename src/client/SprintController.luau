@@ -75,8 +75,30 @@ function SprintController.Toggle(): boolean
 	return isSprinting
 end
 
+local function rebindShiftLockToCtrl()
+	task.spawn(function()
+		local playerScripts = player:WaitForChild("PlayerScripts", 10)
+		if not playerScripts then return end
+		local playerModule = playerScripts:WaitForChild("PlayerModule", 10)
+		local cameraModule = if playerModule then playerModule:WaitForChild("CameraModule", 10) else nil
+		local mouseLock = if cameraModule then cameraModule:WaitForChild("MouseLockController", 10) else nil
+		if not mouseLock then return end
+
+		local boundKeys = mouseLock:WaitForChild("BoundKeys", 5)
+		if boundKeys and boundKeys:IsA("StringValue") then
+			boundKeys.Value = "LeftControl,RightControl"
+		else
+			local sv = Instance.new("StringValue")
+			sv.Name = "BoundKeys"
+			sv.Value = "LeftControl,RightControl"
+			sv.Parent = mouseLock
+		end
+	end)
+end
+
 function SprintController.Start(callback: ((boolean) -> ())?)
 	onStateChanged = callback
+	rebindShiftLockToCtrl()
 
 	local function onChar(char: Model)
 		attachDust(char)

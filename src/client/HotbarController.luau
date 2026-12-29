@@ -25,7 +25,11 @@ local activeSlot: number? = nil -- nil = none, 1 = Weapon (Fist), 2..6 = Hotbar 
 local lastPunchTime = 0
 
 local heldModel: Model? = nil
+local heldAnimTrack: AnimationTrack? = nil
 local selectedPlacedId: string? = nil
+
+local R15_TOOL_HOLD_ANIM = "rbxassetid://507768375"
+local R6_TOOL_HOLD_ANIM  = "rbxassetid://182393478"
 
 local onActiveSlotChanged: ((number?) -> ())? = nil
 local onPlaceOnPlateCallback: ((instanceId: string, plateIndex: number) -> ())? = nil
@@ -260,6 +264,13 @@ local function getOccupiedPlateSet(): { [number]: boolean }
 end
 
 local function clearHeldVisual()
+	if heldAnimTrack then
+		pcall(function()
+			heldAnimTrack:Stop(0.12)
+			heldAnimTrack:Destroy()
+		end)
+		heldAnimTrack = nil
+	end
 	if heldModel then
 		heldModel:Destroy()
 		heldModel = nil
@@ -295,7 +306,7 @@ local function refreshPlatePrompts()
 	end
 end
 
--- Avatar holds the 3D miniature classic-stud hero cleanly out in front with right arm LOCKED forward!
+-- Avatar holds the 3D miniature classic-stud hero cleanly out in front with native ToolNone right-arm raise!
 local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 	clearHeldVisual()
 	local char = localPlayer.Character
@@ -303,11 +314,36 @@ local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm") or char:FindFirstChild("HumanoidRootPart")
 	if not hand or not hand:IsA("BasePart") then return end
 
+	local isR15 = (hand.Name == "RightHand")
+	local isR6 = (hand.Name == "Right Arm")
+
+	-- Play native Roblox ToolNone animation (Action priority) so the right arm stays cleanly raised during Idle, Walk & Sprint!
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local animator = if hum then hum:FindFirstChildOfClass("Animator") else nil
+	if hum and not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = hum
+	end
+	if animator then
+		local anim = Instance.new("Animation")
+		anim.AnimationId = if isR15 then R15_TOOL_HOLD_ANIM else R6_TOOL_HOLD_ANIM
+		local ok, track = pcall(function()
+			return (animator :: Animator):LoadAnimation(anim)
+		end)
+		anim:Destroy()
+		if ok and track then
+			track.Priority = Enum.AnimationPriority.Action
+			track.Looped = true
+			track:Play(0.10)
+			heldAnimTrack = track
+		end
+	end
+
 	local hero = HeroModels.BuildCharacter(unitId, Vector3.zero)
 	hero.Name = "AvatarHeldUnit"
 	hero:SetAttribute("InstanceId", instanceId)
 	pcall(function()
-		hero:ScaleTo(0.46)
+		hero:ScaleTo(0.48)
 	end)
 
 	local root = hero.PrimaryPart
@@ -318,25 +354,29 @@ local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 	-- Hide the square root plate on held miniature heroes too!
 	root.Transparency = 1
 
-	-- Position mini hero cleanly upright on top of the outstretched hand using exact Weld.C0!
-	-- When Stepped pitches arm +86° around X (hanging -Y -> forward -Z), Rx(-86°) keeps hero 100% upright facing forward!
-	local weldC0: CFrame
-	if hand.Name == "RightHand" then
-		weldC0 = CFrame.new(0, -0.55, -0.35) * CFrame.Angles(math.rad(-86), 0, 0)
-	elseif hand.Name == "Right Arm" then
-		weldC0 = CFrame.new(0, -1.25, -0.35) * CFrame.Angles(math.rad(-88), 0, 0)
+	-- Exact upright local offset on top of the outstretched hand (counter-rotates the +90° ToolNone forward pitch!)
+	local holdC0: CFrame
+	if isR15 then
+		holdC0 = CFrame.new(0, -0.35, -0.52) * CFrame.Angles(math.rad(-90), 0, 0)
+	elseif isR6 then
+		holdC0 = CFrame.new(0, -1.05, -0.52) * CFrame.Angles(math.rad(-90), 0, 0)
 	else
-		weldC0 = CFrame.new(1.3, 0.2, -2.0)
+		holdC0 = CFrame.new(1.3, 0.2, -2.0)
 	end
 
+	-- 1) Pivot ENTIRE hero directly onto the hand BEFORE unanchoring or creating welds (never spawns at origin!)
+	hero:PivotTo(hand.CFrame * holdC0)
+
+	-- 2) Rigidly weld all child parts to root while anchored at exact pose
+	local parts: { BasePart } = {}
 	for _, d in ipairs(hero:GetDescendants()) do
 		if d:IsA("BasePart") then
-			d.Anchored = false
 			d.CanCollide = false
 			d.CanQuery = false
 			d.CanTouch = false
 			d.Massless = true
 			d.CastShadow = false
+			table.insert(parts, d)
 			if d ~= root then
 				local w = Instance.new("WeldConstraint")
 				w.Part0 = root
@@ -346,14 +386,20 @@ local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 		end
 	end
 
-	local handWeld = Instance.new("Weld")
-	handWeld.Name = "HeroHandWeld"
-	handWeld.Part0 = hand
-	handWeld.Part1 = root
-	handWeld.C0 = weldC0
-	handWeld.Parent = root
+	-- 3) Connect hand -> root with Motor6D (exact C0 frame stays upright as ToolNone lifts the arm!)
+	local handJoint = Instance.new("Motor6D")
+	handJoint.Name = "HeroHandJoint"
+	handJoint.Part0 = hand
+	handJoint.Part1 = root
+	handJoint.C0 = holdC0
+	handJoint.C1 = CFrame.identity
+	handJoint.Parent = root
 
+	-- 4) Parent to character FIRST, then unanchor all parts cleanly!
 	hero.Parent = char
+	for _, p in ipairs(parts) do
+		p.Anchored = false
+	end
 	heldModel = hero
 end
 
@@ -487,53 +533,26 @@ function HotbarController.Start(callbacks: {
 		end
 	end)
 
-	-- LOCK RIGHT ARM STRAIGHT FORWARD every physics step while holding a Hero (works during Idle, Walk, AND Sprint on R15 & R6!)
+	-- Only override arm Transform during Fist punch (ToolNone Action animation handles holding heroes natively on R15 & R6!)
 	RunService.Stepped:Connect(function()
-		local isHolding = (heldModel ~= nil and heldModel.Parent ~= nil)
-		local isPunching = (not isHolding and activeSlot == 1 and (os.clock() - lastPunchTime) < 0.22)
-		if not isHolding and not isPunching then return end
+		local isPunching = (heldModel == nil and activeSlot == 1 and (os.clock() - lastPunchTime) < 0.22)
+		if not isPunching then return end
 
 		local char = localPlayer.Character
 		if not char then return end
 
-		if isHolding then
-			-- R15 Right Arm chain
-			local rUpper = char:FindFirstChild("RightUpperArm")
-			local rShoulder = if rUpper then rUpper:FindFirstChild("RightShoulder") else nil
-			if rShoulder and rShoulder:IsA("Motor6D") then
-				rShoulder.Transform = CFrame.Angles(math.rad(86), 0, math.rad(-4))
-				local rLower = char:FindFirstChild("RightLowerArm")
-				local rElbow = if rLower then rLower:FindFirstChild("RightElbow") else nil
-				if rElbow and rElbow:IsA("Motor6D") then
-					rElbow.Transform = CFrame.Angles(math.rad(8), 0, 0)
-				end
-				local rHand = char:FindFirstChild("RightHand")
-				local rWrist = if rHand then rHand:FindFirstChild("RightWrist") else nil
-				if rWrist and rWrist:IsA("Motor6D") then
-					rWrist.Transform = CFrame.identity
-				end
-			else
-				-- R6 Right Shoulder
-				local torso = char:FindFirstChild("Torso")
-				local r6Shoulder = if torso then torso:FindFirstChild("Right Shoulder") else nil
-				if r6Shoulder and r6Shoulder:IsA("Motor6D") then
-					r6Shoulder.Transform = CFrame.Angles(0, 0, math.rad(88))
-				end
-			end
-		elseif activeSlot == 1 and (os.clock() - lastPunchTime) < 0.22 then
-			-- Crisp forward punch animation on Fist click!
-			local a = (os.clock() - lastPunchTime) / 0.22
-			local pitch = math.sin(a * math.pi) * 98
-			local rUpper = char:FindFirstChild("RightUpperArm")
-			local rShoulder = if rUpper then rUpper:FindFirstChild("RightShoulder") else nil
-			if rShoulder and rShoulder:IsA("Motor6D") then
-				rShoulder.Transform = CFrame.Angles(math.rad(pitch), 0, 0)
-			else
-				local torso = char:FindFirstChild("Torso")
-				local r6Shoulder = if torso then torso:FindFirstChild("Right Shoulder") else nil
-				if r6Shoulder and r6Shoulder:IsA("Motor6D") then
-					r6Shoulder.Transform = CFrame.Angles(0, 0, math.rad(pitch))
-				end
+		-- Crisp forward punch animation on Fist click!
+		local a = (os.clock() - lastPunchTime) / 0.22
+		local pitch = math.sin(a * math.pi) * 98
+		local rUpper = char:FindFirstChild("RightUpperArm")
+		local rShoulder = if rUpper then rUpper:FindFirstChild("RightShoulder") else nil
+		if rShoulder and rShoulder:IsA("Motor6D") then
+			rShoulder.Transform = CFrame.Angles(math.rad(pitch), 0, 0)
+		else
+			local torso = char:FindFirstChild("Torso")
+			local r6Shoulder = if torso then torso:FindFirstChild("Right Shoulder") else nil
+			if r6Shoulder and r6Shoulder:IsA("Motor6D") then
+				r6Shoulder.Transform = CFrame.Angles(0, 0, math.rad(pitch))
 			end
 		end
 	end)
@@ -620,36 +639,37 @@ function HotbarController.Start(callbacks: {
 
 		local spinRad = now * 0.28
 
-		-- Priority 1: Holding a Hero near an empty Bright-Green Plate!
+		-- Priority 1: Holding a Hero -> show THAT Hero's exact Attack Range!
+		-- Snaps onto an empty Green Plate when standing right next to it (<= 12 studs); otherwise centers around the held Hero!
 		local heldInst = HotbarController.GetSelectedInstance()
 		if heldInst then
-			local plot = getMyPlot()
+			local stats = Units.GetStatsAtLevel(heldInst.UnitId, heldInst.Level or 1)
 			local char = localPlayer.Character
 			local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
-			local tdArena = if plot then plot:FindFirstChild("TDArena") else nil
-			local pads = if tdArena then tdArena:FindFirstChild("TowerPads") else nil
-			if plot and hrp and hrp:IsA("BasePart") and pads then
-				local occupied = getOccupiedPlateSet()
-				local bestPos: Vector3? = nil
-				local bestDist = 24.0
-				for _, pad in ipairs(pads:GetChildren()) do
-					local pIdx = pad:GetAttribute("PlateIndex")
-					if type(pIdx) == "number" and not occupied[pIdx] then
-						local core = pad:FindFirstChild("PadCore")
-						if core and core:IsA("BasePart") then
-							local d = (core.Position - hrp.Position).Magnitude
-							if d < bestDist then
-								bestDist = d
-								bestPos = Vector3.new(core.Position.X, core.Position.Y + core.Size.Y * 0.5, core.Position.Z)
+			if hrp and hrp:IsA("BasePart") then
+				local ringCenter = Vector3.new(hrp.Position.X, hrp.Position.Y - 2.95, hrp.Position.Z)
+				local plot = getMyPlot()
+				local tdArena = if plot then plot:FindFirstChild("TDArena") else nil
+				local pads = if tdArena then tdArena:FindFirstChild("TowerPads") else nil
+				if pads then
+					local occupied = getOccupiedPlateSet()
+					local bestDist = 12.0
+					for _, pad in ipairs(pads:GetChildren()) do
+						local pIdx = pad:GetAttribute("PlateIndex")
+						if type(pIdx) == "number" and not occupied[pIdx] then
+							local core = pad:FindFirstChild("PadCore")
+							if core and core:IsA("BasePart") then
+								local d = (core.Position - hrp.Position).Magnitude
+								if d < bestDist then
+									bestDist = d
+									ringCenter = Vector3.new(core.Position.X, core.Position.Y + core.Size.Y * 0.5, core.Position.Z)
+								end
 							end
 						end
 					end
 				end
-				if bestPos then
-					local stats = Units.GetStatsAtLevel(heldInst.UnitId, heldInst.Level or 1)
-					updateRadiusRing(bestPos, stats.Range, spinRad)
-					return
-				end
+				updateRadiusRing(ringCenter, stats.Range, spinRad)
+				return
 			end
 			hideRadiusRing()
 			return

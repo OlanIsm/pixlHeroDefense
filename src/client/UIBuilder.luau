@@ -1851,7 +1851,7 @@ function UIBuilder.Create(callbacks: {
 	local troopRightPanel = Instance.new("Frame")
 	troopRightPanel.Name = "TroopRightInspector"
 	troopRightPanel.AnchorPoint = Vector2.new(1, 0.5)
-	troopRightPanel.Size = UDim2.fromOffset(264, 380)
+	troopRightPanel.Size = UDim2.fromOffset(274, 412)
 	troopRightPanel.Position = UDim2.new(1, -16, 0.5, 0)
 	troopRightPanel.BackgroundColor3 = Color3.fromRGB(22, 26, 38)
 	troopRightPanel.Visible = false
@@ -1947,8 +1947,8 @@ function UIBuilder.Create(callbacks: {
 	textOutline(trLvlBadge, 2.6)
 
 	local trStatsCard = Instance.new("Frame")
-	trStatsCard.Size = UDim2.new(1, -24, 0, 74)
-	trStatsCard.Position = UDim2.new(0, 12, 0, 208)
+	trStatsCard.Size = UDim2.new(1, -24, 0, 102)
+	trStatsCard.Position = UDim2.new(0, 12, 0, 206)
 	trStatsCard.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
 	trStatsCard.ZIndex = 9
 	trStatsCard.Parent = troopRightPanel
@@ -1956,12 +1956,13 @@ function UIBuilder.Create(callbacks: {
 	borderStroke(trStatsCard, Color3.fromRGB(48, 58, 82), 2.5)
 
 	local trStatsLbl = Instance.new("TextLabel")
-	trStatsLbl.Size = UDim2.new(1, -14, 1, -10)
-	trStatsLbl.Position = UDim2.new(0, 7, 0, 5)
+	trStatsLbl.Size = UDim2.new(1, -16, 1, -10)
+	trStatsLbl.Position = UDim2.new(0, 8, 0, 5)
 	trStatsLbl.BackgroundTransparency = 1
 	trStatsLbl.FontFace = Constants.GAME_FONT
-	trStatsLbl.Text = "DMG: 20 → 31\nRNG: 15 → 17  •  CD: 0.82s"
+	trStatsLbl.Text = "Damage: 20 → 31\nAttack Speed: 0.85s → 0.80s\nRange: 24 → 26"
 	trStatsLbl.TextColor3 = Color3.fromRGB(242, 248, 255)
+	trStatsLbl.TextXAlignment = Enum.TextXAlignment.Left
 	trStatsLbl.TextScaled = true
 	trStatsLbl.ZIndex = 10
 	trStatsLbl.Parent = trStatsCard
@@ -2028,16 +2029,18 @@ function UIBuilder.Create(callbacks: {
 
 		if isMax then
 			trLvlBadge.Text = string.format("Level %d (MAX)", curLvl)
-			trStatsLbl.Text = string.format("DMG: %s  •  RNG: %d\nSPD: %.2fs", Constants.FormatNumber(curSt.Damage), math.floor(curSt.Range), curSt.Cooldown)
+			trStatsLbl.Text = string.format("Damage: %s\nAttack Speed: %.2fs\nRange: %d",
+				Constants.FormatNumber(curSt.Damage), curSt.Cooldown, math.floor(curSt.Range))
 			trUpgradeBtn.Text = "MAX LEVEL"
 			addButtonGradient(trUpgradeBtn, Color3.fromRGB(168, 176, 192), Color3.fromRGB(108, 116, 132))
 		else
 			local cost = curSt.UpgradeCost
 			local canAfford = (lastKnownProfile.Coins or 0) >= cost
 			trLvlBadge.Text = string.format("Lv.%d  →  Lv.%d", curLvl, curLvl + 1)
-			trStatsLbl.Text = string.format("DMG: %s → %s\nRNG: %d → %d  •  %.2fs",
+			trStatsLbl.Text = string.format("Damage: %s → %s\nAttack Speed: %.2fs → %.2fs\nRange: %d → %d",
 				Constants.FormatNumber(curSt.Damage), Constants.FormatNumber(nextSt.Damage),
-				math.floor(curSt.Range), math.floor(nextSt.Range), nextSt.Cooldown)
+				curSt.Cooldown, nextSt.Cooldown,
+				math.floor(curSt.Range), math.floor(nextSt.Range))
 			trUpgradeBtn.Text = "UPGRADE  " .. Constants.FormatNumber(cost) .. " C"
 			if canAfford then
 				addButtonGradient(trUpgradeBtn, Color3.fromRGB(88, 236, 98), Color3.fromRGB(34, 168, 48))
