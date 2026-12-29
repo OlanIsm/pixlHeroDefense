@@ -57,10 +57,10 @@ Biomes.List = {
 		PropType = "Meadow",
 		PlateCount = 4,
 		Plates = {
-			Vector3.new(32, 0, -76),
+			Vector3.new(36, 0, -70),
 			Vector3.new(32, 0, -45),
-			Vector3.new(-8, 0, -76),
-			Vector3.new(-44, 0, -76),
+			Vector3.new(-4, 0, -80),
+			Vector3.new(-44, 0, -72),
 		},
 		Portals = {
 			{
@@ -269,7 +269,7 @@ Biomes.List = {
 		PropType = "Swamp",
 		PlateCount = 6,
 		Plates = {
-			Vector3.new(36, 0, -78),
+			Vector3.new(26, 0, -90),
 			Vector3.new(14, 0, -64),
 			Vector3.new(14, 0, -90),
 			Vector3.new(-14, 0, -76),

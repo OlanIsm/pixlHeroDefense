@@ -542,19 +542,19 @@ local function buildTutorialGui()
 	local slS = Instance.new("UIStroke"); slS.Color = Color3.fromRGB(14, 24, 16); slS.Thickness = 2.4; slS.Parent = stLbl
 	stepBadgeLbl = stLbl
 
-	-- Skip button ONLY visible on Step 5 (Steps 1-4 remain mandatory!)
+	-- Skip stud button perched cleanly at the BOTTOM-RIGHT corner of the tutorial box (always available!)
 	local skipBtn = Instance.new("TextButton")
-	skipBtn.Name = "SkipStep5Btn"
-	skipBtn.Size = UDim2.fromOffset(66, 24)
-	skipBtn.AnchorPoint = Vector2.new(1, 0)
-	skipBtn.Position = UDim2.new(1, -12, 0, -12)
+	skipBtn.Name = "SkipTutorialBtn"
+	skipBtn.Size = UDim2.fromOffset(70, 26)
+	skipBtn.AnchorPoint = Vector2.new(1, 1)
+	skipBtn.Position = UDim2.new(1, -12, 1, 13)
 	skipBtn.BackgroundColor3 = Color3.fromRGB(148, 160, 178)
 	skipBtn.BorderSizePixel = 0
 	skipBtn.FontFace = Constants.GAME_FONT
 	skipBtn.Text = "SKIP"
 	skipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
 	skipBtn.TextSize = 14
-	skipBtn.Visible = false
+	skipBtn.Visible = true
 	skipBtn.ZIndex = 9
 	skipBtn.Parent = wrap
 	local skC = Instance.new("UICorner"); skC.CornerRadius = UDim.new(0, 8); skC.Parent = skipBtn
@@ -562,10 +562,8 @@ local function buildTutorialGui()
 	local skT = Instance.new("UIStroke"); skT.Color = Color3.fromRGB(14, 24, 16); skT.Thickness = 2.2; skT.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual; skT.Parent = skipBtn
 	addClassicStudOverlay(skipBtn, 0.80)
 	skipBtn.MouseButton1Click:Connect(function()
-		if currentStep == 5 then
-			SoundController.PlayClose()
-			finishTutorial(true)
-		end
+		SoundController.PlayClose()
+		finishTutorial(true)
 	end)
 	skipStep5Btn = skipBtn
 
@@ -633,7 +631,7 @@ end
 local function updateStepPresentation()
 	if not active or completed then return end
 	if skipStep5Btn then
-		skipStep5Btn.Visible = (currentStep == 5)
+		skipStep5Btn.Visible = true
 	end
 
 	if currentStep == 1 then

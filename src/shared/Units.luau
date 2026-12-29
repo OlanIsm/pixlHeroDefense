@@ -1186,7 +1186,8 @@ for _, raw in ipairs(RAW_HEROES) do
 		AccentColor = raw.AccentColor,
 		Style = raw.Style,
 		Damage = raw.Damage,
-		Range = raw.Range,
+		-- Ensure EVERY hero (even starter Melee) comfortably reaches across every lane from every Green Plate (min 22 studs!)
+		Range = math.max(22, raw.Range + 6),
 		Cooldown = raw.Cooldown,
 		SplashRadius = raw.SplashRadius or 0,
 		SlowFactor = raw.SlowFactor or 0,
