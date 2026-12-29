@@ -15,8 +15,15 @@ local StateSync = Remotes.Get("StateSync")
 
 function StageManager.BuildClientState(player: Player)
 	local profile = DataManager.Get(player)
+	DataManager.RefreshRewardWindows(profile)
+	local offline = DataManager.GetPendingOfflineEarnings(player)
 	return {
 		InStage = false,
+		ServerUnixTime = os.time(),
+		OfflineEarnings = if offline then {
+			Coins = offline.Coins,
+			ElapsedSeconds = offline.ElapsedSeconds,
+		} else nil,
 		Profile = {
 			Gems = profile.Gems,
 			Coins = profile.Coins,
@@ -39,6 +46,18 @@ function StageManager.BuildClientState(player: Player)
 			Party = profile.Party,
 			PlacedUnits = profile.PlacedUnits or {},
 			TutorialCompleted = profile.TutorialCompleted == true,
+			-- Rewards Center live state
+			LoginStreakDay = profile.LoginStreakDay or 0,
+			LastLoginClaimUtcDay = profile.LastLoginClaimUtcDay or 0,
+			PlaytimeUtcDay = profile.PlaytimeUtcDay or 0,
+			PlaytimeSeconds = profile.PlaytimeSeconds or 0,
+			ClaimedPlaytime = profile.ClaimedPlaytime or {},
+			DailyQuestUtcDay = profile.DailyQuestUtcDay or 0,
+			DailyProgress = profile.DailyProgress or {},
+			ClaimedDailyQuests = profile.ClaimedDailyQuests or {},
+			WeeklyQuestUtcWeek = profile.WeeklyQuestUtcWeek or 0,
+			WeeklyProgress = profile.WeeklyProgress or {},
+			ClaimedWeeklyQuests = profile.ClaimedWeeklyQuests or {},
 		},
 		Match = {
 			Active = false,

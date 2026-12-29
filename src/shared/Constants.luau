@@ -48,6 +48,13 @@ local Constants = {
 	SELL_REFUND_RATIO = 0.65,
 	MAX_TOWER_LEVEL = 25,
 
+	-- Offline Earnings (requires TutorialCompleted & >= 1 active placed Troop!)
+	OFFLINE_MIN_SECONDS = 30,
+	OFFLINE_MAX_SECONDS = 86400, -- 24h cap
+	OFFLINE_EFFICIENCY = 0.65,
+	OFFLINE_DOUBLE_ROBUX_PRICE = 19,
+	OFFLINE_DOUBLE_PRODUCT_ID = 0, -- Paste your 19 R$ Developer Product ID from Creator Hub!
+
 	-- Rewards
 	GEMS_PER_WAVE_CLEARED = 15,
 	VICTORY_BONUS_GEMS = 120,
@@ -164,7 +171,13 @@ function Constants.GetWaveReward(bossLevel: number, coinLevel: number): number
 end
 
 function Constants.FormatNumber(n: number): string
-	if n >= 1000000000 then
+	if n >= 1000000000000000 then
+		local val = n / 1000000000000000
+		return string.format("%.2fQA", val)
+	elseif n >= 1000000000000 then
+		local val = n / 1000000000000
+		return string.format("%.2fT", val)
+	elseif n >= 1000000000 then
 		local val = n / 1000000000
 		if val == math.floor(val) then
 			return string.format("%dB", val)

@@ -73,6 +73,7 @@ local portalTemplate: Model? = nil
 local onAddPendingCoins: ((plotId: number, amount: number) -> ())? = nil
 local onSyncPlayer: ((player: Player) -> ())? = nil
 local onSavePlayer: ((player: Player) -> ())? = nil
+local onQuestStat: ((player: Player, statKey: string, delta: number) -> ())? = nil
 
 -- ============================================================
 -- HELPER: CLASSIC 6-SIDED OLD-ROBLOX STUD PART
@@ -855,10 +856,16 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 			if onAddPendingCoins then
 				onAddPendingCoins(st.PlotId, totalGold)
 			end
+			if onQuestStat then
+				onQuestStat(owner, "Kills", 1)
+			end
 			if e.IsBoss then
 				local heartsDrop = math.random(e.HeartsMin, e.HeartsMax)
 				profile.BossHearts = (profile.BossHearts or 0) + heartsDrop
 				profile.Wins = (profile.Wins or 0) + 1
+				if onQuestStat then
+					onQuestStat(owner, "Bosses", 1)
+				end
 				DataManager.UpdateLeaderstats(owner)
 				if onSavePlayer then onSavePlayer(owner) end
 				if onSyncPlayer then onSyncPlayer(owner) end
@@ -1008,10 +1015,12 @@ function PlotBattleManager.Start(callbacks: {
 	AddPendingCoins: (plotId: number, amount: number) -> (),
 	SyncPlayer: (player: Player) -> (),
 	SavePlayer: (player: Player) -> (),
+	OnQuestStat: ((player: Player, statKey: string, delta: number) -> ())?,
 })
 	onAddPendingCoins = callbacks.AddPendingCoins
 	onSyncPlayer = callbacks.SyncPlayer
 	onSavePlayer = callbacks.SavePlayer
+	onQuestStat = callbacks.OnQuestStat
 
 	ensurePortalTemplate()
 
@@ -1192,6 +1201,9 @@ function PlotBattleManager.Start(callbacks: {
 						st.WaveClearDelayUntil = now + (1.4 / speedMult)
 					elseif now >= st.WaveClearDelayUntil then
 						st.WaveClearDelayUntil = 0
+						if onQuestStat and owner and owner.Parent then
+							onQuestStat(owner, "Waves", 1)
+						end
 						local nextWave = if st.Wave >= 10 then 1 else (st.Wave + 1)
 						enqueueWave(st, nextWave)
 					end

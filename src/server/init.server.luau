@@ -1,5 +1,6 @@
 --!strict
 
+local MarketplaceService = game:GetService("MarketplaceService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
@@ -7,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Biomes = require(Shared:WaitForChild("Biomes"))
 local Constants = require(Shared:WaitForChild("Constants"))
+local RewardsConfig = require(Shared:WaitForChild("RewardsConfig"))
 local Units = require(Shared:WaitForChild("Units"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -39,6 +41,79 @@ local plotRollToken: { [number]: number } = {}
 local plotRolledOffers: { [number]: { [number]: RolledOffer } } = {}
 local plotPendingCoins: { [number]: number } = {}
 local plotLastClaim: { [number]: number } = {}
+local dirtyQuestSync: { [number]: boolean } = {}
+
+-- Forward-declared quest progress helper (used across lever, recruit, upgrades & battles)
+local function recordQuestStat(player: Player, statKey: string, delta: number)
+	if delta <= 0 then return end
+	local profile = DataManager.Get(player)
+	DataManager.RefreshRewardWindows(profile)
+	profile.DailyProgress[statKey] = (profile.DailyProgress[statKey] or 0) + delta
+	profile.WeeklyProgress[statKey] = (profile.WeeklyProgress[statKey] or 0) + delta
+	dirtyQuestSync[player.UserId] = true
+end
+
+local function grantRewardGrant(player: Player, reward: RewardsConfig.RewardGrant): string
+	local profile = DataManager.Get(player)
+	if reward.Kind == "Coins" then
+		local amt = math.max(1, math.floor(reward.Amount or 0))
+		profile.Coins += amt
+		return "+$" .. Constants.FormatNumber(amt) .. " Coins"
+	elseif reward.Kind == "Gems" then
+		local amt = math.max(1, math.floor(reward.Amount or 0))
+		profile.Gems += amt
+		return "+" .. Constants.FormatNumber(amt) .. " Gems"
+	elseif reward.Kind == "BossHearts" then
+		local amt = math.max(1, math.floor(reward.Amount or 0))
+		profile.BossHearts = (profile.BossHearts or 0) + amt
+		return "+" .. Constants.FormatNumber(amt) .. " Boss Hearts"
+	elseif reward.Kind == "Unit" then
+		local unitId = reward.UnitId or "squire"
+		local def = Units.ById[unitId] or Units.List[1]
+		local lvl = math.max(1, math.floor(reward.UnitLevel or 1))
+		profile.OwnedUnits[def.Id] = (profile.OwnedUnits[def.Id] or 0) + 1
+		profile.UnitLevels[def.Id] = math.max(profile.UnitLevels[def.Id] or 0, lvl)
+		profile.DiscoveredUnits[def.Id] = true
+		local newInstId = string.format("R_%d_%d", math.floor(os.clock() * 1000), math.random(1000, 9999))
+		table.insert(profile.InventoryUnits, {
+			InstanceId = newInstId,
+			UnitId = def.Id,
+			Level = lvl,
+		})
+		if #profile.HotbarIds < Constants.MAX_EQUIPPED_UNITS then
+			table.insert(profile.HotbarIds, newInstId)
+		end
+		return "NEW HERO: " .. def.Name .. " Lv." .. tostring(lvl)
+	end
+	return reward.Label
+end
+
+-- Realistic Offline Coin Rate computed from the player's actual deployed Troops, Biome & Upgrades!
+local function computeOfflineCoins(profile: DataManager.PlayerProfile, elapsedSec: number): number
+	local placed = profile.PlacedUnits or {}
+	if #placed == 0 then return 0 end
+
+	local bossLvl = profile.BossLevel or 1
+	local biome = Biomes.Get(bossLvl)
+	local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1)
+	local dmgMult = 1 + ((profile.DamageLevel or 1) - 1) * 0.25
+	local speedMult = Constants.GetGameSpeedMultiplier(profile.GameSpeedLevel or 1, profile.Has2xSpeedPass)
+
+	local totalDps = 0
+	for _, entry in ipairs(placed) do
+		local st = Units.GetStatsAtLevel(entry.UnitId, entry.Level or 1)
+		totalDps += (st.Damage * dmgMult) / math.max(0.15, st.Cooldown / speedMult)
+	end
+
+	-- Average wave coin payout (9 normal waves + 1 Boss wave / 10)
+	local avgWaveCoins = (Biomes.GetWaveCoinTotal(bossLvl, 5, coinMult) * 9 + Biomes.GetWaveCoinTotal(bossLvl, 10, coinMult)) / 10
+	local avgWaveHp = biome.MinionHp * 1.45 * 9 + biome.BossHp * 0.1
+	local estClearSec = math.clamp(avgWaveHp / math.max(10, totalDps) + (10 / speedMult), 16, 85)
+	local coinsPerSec = (avgWaveCoins / estClearSec) * Constants.OFFLINE_EFFICIENCY
+
+	local capped = math.clamp(elapsedSec, 0, Constants.OFFLINE_MAX_SECONDS)
+	return math.max(25, math.floor(coinsPerSec * capped))
+end
 
 local function getPlotFolder(plotId: number): Folder?
 	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
@@ -488,6 +563,7 @@ local function handleUpgradePlacedUnit(player: Player, placedId: any)
 	end
 
 	updatePlotWaveInfoBoard(pid, profile)
+	recordQuestStat(player, "Upgrades", 1)
 	DataManager.UpdateLeaderstats(player)
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
@@ -556,61 +632,6 @@ local function handlePlacePlotUnit(player: Player, instanceId: any, worldPos: an
 
 	local def = Units.ById[foundInst.UnitId]
 	ToastMessage:FireClient(player, "Deployed " .. (if def then def.Name else foundInst.UnitId))
-end
-
--- Upgrade a Placed Troop directly from the Right-Side Troop Inspector!
-local function handleUpgradePlacedUnit(player: Player, placedId: any)
-	if type(placedId) ~= "string" then return end
-	local pid = playerPlots[player.UserId]
-	if not pid then return end
-	local profile = DataManager.Get(player)
-
-	local targetEntry: DataManager.PlacedUnitEntry? = nil
-	for _, entry in ipairs(profile.PlacedUnits) do
-		if entry.Id == placedId then
-			targetEntry = entry
-			break
-		end
-	end
-	if not targetEntry then return end
-
-	local curLvl = targetEntry.Level or 1
-	if curLvl >= Constants.MAX_TOWER_LEVEL then
-		PlotUpgradeFx:FireClient(player, pid, "__TroopMax", false, nil, "MAX LEVEL", player.UserId)
-		return
-	end
-
-	local stats = Units.GetStatsAtLevel(targetEntry.UnitId, curLvl)
-	local cost = stats.UpgradeCost
-	if profile.Coins < cost then
-		PlotUpgradeFx:FireClient(player, pid, "__CoinsFail", false, "Coins", nil, player.UserId)
-		return
-	end
-
-	profile.Coins -= cost
-	targetEntry.Level = curLvl + 1
-	profile.UnitLevels[targetEntry.UnitId] = math.max(profile.UnitLevels[targetEntry.UnitId] or 1, targetEntry.Level)
-
-	-- Update placed 3D model's Level attribute & PickUpPrompt text!
-	local pf = getPlotFolder(pid)
-	local placedFolder = if pf then pf:FindFirstChild("PlacedUnits") else nil
-	local mdl = if placedFolder then placedFolder:FindFirstChild(placedId) else nil
-	local def = Units.ById[targetEntry.UnitId] or Units.List[1]
-	if mdl and mdl:IsA("Model") then
-		mdl:SetAttribute("Level", targetEntry.Level)
-		local prompt = mdl:FindFirstChild("PickUpPrompt", true)
-		if prompt and prompt:IsA("ProximityPrompt") then
-			prompt.ObjectText = string.format("%s Lv.%d", def.Name, targetEntry.Level)
-		end
-	end
-
-	updatePlotWaveInfoBoard(pid, profile)
-	DataManager.UpdateLeaderstats(player)
-	DataManager.SavePlayer(player)
-	StageManager.SyncPlayer(player)
-
-	local msg = string.format("%s Lv.%d -> Lv.%d", def.Name, curLvl, targetEntry.Level)
-	PlotUpgradeFx:FireClient(player, pid, "__TroopUpgrade", true, nil, msg, player.UserId)
 end
 
 local function handleTeleportArea(player: Player, areaId: string)
@@ -795,6 +816,7 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 	end
 
 	updatePlotWaveInfoBoard(pid, profile)
+	recordQuestStat(player, "Upgrades", 1)
 	DataManager.UpdateLeaderstats(player)
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
@@ -880,6 +902,7 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 		})
 	end
 	plotRolledOffers[pid] = offersBySlot
+	recordQuestStat(player, "Rolls", 1)
 
 	PlotRollFx:FireAllClients(pid, clientPayload)
 
@@ -937,6 +960,7 @@ local function handleClaimPlotHero(player: Player, plotId: number, slotIndex: nu
 	local prompt = getSlotClaimPrompt(pid, slotIndex)
 	if prompt then prompt.Enabled = false end
 
+	recordQuestStat(player, "Recruits", 1)
 	DataManager.UpdateLeaderstats(player)
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
@@ -1058,12 +1082,167 @@ local function bindCoinCollectors()
 end
 bindCoinCollectors()
 
+-- ============================================================
+-- REWARDS CENTER HANDLERS (Login Streak, Playtime, Daily & Weekly Quests) + OFFLINE EARNINGS!
+-- ============================================================
+local function handleClaimLoginReward(player: Player)
+	local profile = DataManager.Get(player)
+	DataManager.RefreshRewardWindows(profile)
+	local today = RewardsConfig.GetUtcDay()
+	if profile.LastLoginClaimUtcDay == today then
+		ToastMessage:FireClient(player, "Already claimed today's Login Reward!")
+		return
+	end
+	local nextDay = math.clamp((profile.LoginStreakDay or 0) + 1, 1, #RewardsConfig.LoginDays)
+	local dayDef = RewardsConfig.LoginDays[nextDay]
+	if not dayDef then return end
+
+	profile.LoginStreakDay = nextDay
+	profile.LastLoginClaimUtcDay = today
+	local desc = grantRewardGrant(player, dayDef.Reward)
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	ToastMessage:FireClient(player, string.format("Day %d Claimed: %s!", nextDay, desc))
+end
+
+local function handleClaimPlaytimeReward(player: Player, milestoneId: any)
+	if type(milestoneId) ~= "string" then return end
+	local profile = DataManager.Get(player)
+	DataManager.RefreshRewardWindows(profile)
+
+	local found: RewardsConfig.PlaytimeMilestoneDef? = nil
+	for _, m in ipairs(RewardsConfig.PlaytimeMilestones) do
+		if m.Id == milestoneId then
+			found = m
+			break
+		end
+	end
+	if not found then return end
+	if profile.ClaimedPlaytime[milestoneId] then return end
+	if (profile.PlaytimeSeconds or 0) < found.Seconds then
+		ToastMessage:FireClient(player, "Keep playing to unlock this reward!")
+		return
+	end
+
+	profile.ClaimedPlaytime[milestoneId] = true
+	local desc = grantRewardGrant(player, found.Reward)
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	ToastMessage:FireClient(player, string.format("%s Playtime Claimed: %s!", found.ShortTime, desc))
+end
+
+local function handleClaimQuestReward(player: Player, scope: "Daily" | "Weekly", questId: any)
+	if type(questId) ~= "string" then return end
+	local profile = DataManager.Get(player)
+	DataManager.RefreshRewardWindows(profile)
+
+	local list = if scope == "Daily" then RewardsConfig.DailyQuests else RewardsConfig.WeeklyQuests
+	local progressMap = if scope == "Daily" then profile.DailyProgress else profile.WeeklyProgress
+	local claimedMap = if scope == "Daily" then profile.ClaimedDailyQuests else profile.ClaimedWeeklyQuests
+
+	local found: RewardsConfig.QuestDef? = nil
+	for _, q in ipairs(list) do
+		if q.Id == questId then
+			found = q
+			break
+		end
+	end
+	if not found then return end
+	if claimedMap[questId] then return end
+	if (progressMap[found.StatKey] or 0) < found.Goal then
+		ToastMessage:FireClient(player, "Quest not completed yet!")
+		return
+	end
+
+	claimedMap[questId] = true
+	local desc = grantRewardGrant(player, found.Reward)
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	ToastMessage:FireClient(player, string.format("%s Quest Claimed: %s!", scope, desc))
+end
+
+local function handleClaimOfflineEarnings(player: Player, mode: any)
+	local offer = DataManager.GetPendingOfflineEarnings(player)
+	if not offer or offer.Coins <= 0 then return end
+
+	if mode == "Double" then
+		if Constants.OFFLINE_DOUBLE_PRODUCT_ID > 0 then
+			pcall(function()
+				MarketplaceService:PromptProductPurchase(player, Constants.OFFLINE_DOUBLE_PRODUCT_ID)
+			end)
+		else
+			ToastMessage:FireClient(player, "2x Robux Product coming soon! Click KEEP EARNINGS.")
+		end
+		return
+	end
+
+	-- "Keep" (1x claim)
+	DataManager.ClearPendingOfflineEarnings(player)
+	local profile = DataManager.Get(player)
+	profile.Coins += offer.Coins
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	ToastMessage:FireClient(player, string.format("Claimed +$%s Offline Coins!", Constants.FormatNumber(offer.Coins)))
+end
+
+-- Developer Product receipt handler for 2x Offline Earnings!
+MarketplaceService.ProcessReceipt = function(receiptInfo)
+	local plr = Players:GetPlayerByUserId(receiptInfo.PlayerId)
+	if not plr then
+		return Enum.ProductPurchaseDecision.NotProcessedYet
+	end
+	if Constants.OFFLINE_DOUBLE_PRODUCT_ID > 0 and receiptInfo.ProductId == Constants.OFFLINE_DOUBLE_PRODUCT_ID then
+		local offer = DataManager.GetPendingOfflineEarnings(plr)
+		if offer and offer.Coins > 0 then
+			local doubled = offer.Coins * 2
+			DataManager.ClearPendingOfflineEarnings(plr)
+			local profile = DataManager.Get(plr)
+			profile.Coins += doubled
+			DataManager.UpdateLeaderstats(plr)
+			DataManager.SavePlayer(plr)
+			StageManager.SyncPlayer(plr)
+			ToastMessage:FireClient(plr, string.format("2x OFFLINE EARNINGS! +$%s Coins!", Constants.FormatNumber(doubled)))
+		end
+		return Enum.ProductPurchaseDecision.PurchaseGranted
+	end
+	return Enum.ProductPurchaseDecision.NotProcessedYet
+end
+
 -- Boot 10-Biome On-Plot Battle Engine (100% of Coins now come from defeating enemies & bosses!)
 PlotBattleManager.Start({
 	AddPendingCoins = addPlotPendingCoins,
 	SyncPlayer = StageManager.SyncPlayer,
 	SavePlayer = DataManager.SavePlayer,
+	OnQuestStat = recordQuestStat,
 })
+
+-- Lightweight 1Hz Playtime Accumulator + Quest Sync + Periodic Auto-Save!
+task.spawn(function()
+	local tickCount = 0
+	while true do
+		task.wait(1)
+		tickCount += 1
+		local nowUnix = os.time()
+		for _, plr in ipairs(Players:GetPlayers()) do
+			local profile = DataManager.Get(plr)
+			local rolledOver = DataManager.RefreshRewardWindows(profile, nowUnix)
+			profile.PlaytimeSeconds = (profile.PlaytimeSeconds or 0) + 1
+
+			local shouldSync = rolledOver or dirtyQuestSync[plr.UserId] == true or (tickCount % 15 == 0)
+			if shouldSync then
+				dirtyQuestSync[plr.UserId] = nil
+				StageManager.SyncPlayer(plr)
+			end
+			if tickCount % 60 == 0 then
+				DataManager.SavePlayer(plr)
+			end
+		end
+	end
+end)
 
 RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any, arg2: any, arg3: any)
 	if action == "PullPlotLever" then
@@ -1090,6 +1269,16 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		handleUpgradePlacedUnit(player, arg1)
 	elseif action == "PickUpAllUnits" then
 		handlePickUpAllUnits(player)
+	elseif action == "ClaimLoginReward" then
+		handleClaimLoginReward(player)
+	elseif action == "ClaimPlaytimeReward" then
+		handleClaimPlaytimeReward(player, arg1)
+	elseif action == "ClaimDailyQuest" then
+		handleClaimQuestReward(player, "Daily", arg1)
+	elseif action == "ClaimWeeklyQuest" then
+		handleClaimQuestReward(player, "Weekly", arg1)
+	elseif action == "ClaimOfflineEarnings" then
+		handleClaimOfflineEarnings(player, arg1)
 	elseif action == "MeleeAttack" then
 		local pid = playerPlots[player.UserId]
 		if pid then
@@ -1106,7 +1295,20 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 end)
 
 local function onPlayerAdded(player: Player)
-	DataManager.LoadPlayer(player)
+	local profile = DataManager.LoadPlayer(player)
+
+	-- Calculate Offline Earnings if Tutorial is finished & player left with active Troops deployed!
+	if profile.TutorialCompleted and #(profile.PlacedUnits or {}) > 0 and (profile.LastLogoutTime or 0) > 0 then
+		local elapsed = os.time() - profile.LastLogoutTime
+		if elapsed >= Constants.OFFLINE_MIN_SECONDS then
+			local earned = computeOfflineCoins(profile, elapsed)
+			if earned > 0 then
+				DataManager.SetPendingOfflineEarnings(player, earned, math.min(elapsed, Constants.OFFLINE_MAX_SECONDS))
+			end
+		end
+	end
+	profile.LastLogoutTime = os.time()
+
 	local pid = assignPlot(player)
 	if pid then
 		PlotBattleManager.BindPlot(pid, player)
@@ -1135,6 +1337,7 @@ end
 
 Players.PlayerAdded:Connect(onPlayerAdded)
 Players.PlayerRemoving:Connect(function(player)
+	dirtyQuestSync[player.UserId] = nil
 	releasePlot(player)
 	DataManager.UnloadPlayer(player)
 end)

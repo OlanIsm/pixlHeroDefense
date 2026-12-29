@@ -29,7 +29,16 @@ local PRELOAD_ASSET_IDS = {
 	"rbxassetid://15403066964",      -- DevJoob Store
 	"rbxassetid://17368164592",      -- DevJoob Areas Portal
 	"rbxassetid://127110909372919",  -- DevJoob Index Book
+	"rbxassetid://17368068524",      -- DevJoob Rewards
 	"rbxassetid://17368118782",      -- DevJoob Quests
+	"rbxassetid://15937828418",      -- DevJoob Playtime
+	"rbxassetid://12129301834",      -- DevJoob Trophy (Weekly)
+	"rbxassetid://15402967660",      -- DevJoob Gift (Login)
+	"rbxassetid://15402858705",      -- DevJoob Cash Stack (Offline Earnings)
+	"rbxassetid://17368048685",      -- DevJoob Robux Icon
+	"rbxassetid://15402844695",      -- DevJoob Coin Stack
+	"rbxassetid://15402852027",      -- DevJoob Coin Bag
+	"rbxassetid://15402855334",      -- DevJoob Coin Chest
 	"rbxassetid://17368089841",      -- DevJoob Settings Gear
 	"rbxassetid://109869490475403",  -- Boss Heart
 	"rbxassetid://98045667920759",   -- Boss Level
@@ -401,6 +410,7 @@ local function dismissLoadingScreen()
 	end
 
 	task.delay(fadeTime + 0.06, function()
+		player:SetAttribute("LoadingScreenDone", true)
 		if gui.Parent then
 			gui:Destroy()
 		end

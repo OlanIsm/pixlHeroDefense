@@ -136,10 +136,10 @@ local function spawnHeroOnSlot(
 	unitId: string,
 	isSilhouette: boolean,
 	yOffset: number?
-): Model?
+): (Model?, number)
 	local anchor = slotModel:FindFirstChild("HeroAnchor")
 	if not anchor or not anchor:IsA("BasePart") then
-		return nil
+		return nil, 0.225
 	end
 
 	local existing = displayFolder:FindFirstChild("SlotHero_" .. tostring(slotIndex))
@@ -190,7 +190,7 @@ local function spawnHeroOnSlot(
 	local targetCF = anchor.CFrame * CFrame.new(0, pivotToFeet + (yOffset or 0), 0)
 	hero:PivotTo(targetCF)
 	hero.Parent = displayFolder
-	return hero
+	return hero, pivotToFeet
 end
 
 local function animateLeverPull(machine: Model)
@@ -235,9 +235,9 @@ local function animateLeverPull(machine: Model)
 	end)
 end
 
-local function animateHeroPop(hero: Model, anchor: BasePart)
+local function animateHeroPop(hero: Model, anchor: BasePart, pivotToFeet: number)
 	task.spawn(function()
-		local finalCF = anchor.CFrame * CFrame.new(0, 0.225, 0)
+		local finalCF = anchor.CFrame * CFrame.new(0, pivotToFeet, 0)
 		local t0 = os.clock()
 		local dur = 0.26
 		while hero.Parent and os.clock() - t0 < dur do
@@ -339,7 +339,7 @@ local function playPlotRollSequence(plotId: number, offers: { { SlotIndex: numbe
 			local rarityColor = Units.RarityColors[def.Rarity] or DEFAULT_PAD_WHITE
 			local rank = Units.RarityRank[def.Rarity] or 1
 
-			local hero = spawnHeroOnSlot(displayFolder :: Folder, slotModel, offer.SlotIndex, def.Id, false, 1.55)
+			local hero, pivotToFeet = spawnHeroOnSlot(displayFolder :: Folder, slotModel, offer.SlotIndex, def.Id, false, 1.55)
 			setPadGlowColor(slotModel, rarityColor)
 			setSlotPlaque(
 				slotModel,
@@ -355,7 +355,7 @@ local function playPlotRollSequence(plotId: number, offers: { { SlotIndex: numbe
 			if anchor and anchor:IsA("BasePart") then
 				emitRevealBurst(anchor, rarityColor, rank >= 4)
 				if hero then
-					animateHeroPop(hero, anchor)
+					animateHeroPop(hero, anchor, pivotToFeet)
 				end
 			end
 

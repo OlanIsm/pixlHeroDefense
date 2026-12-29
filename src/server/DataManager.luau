@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
+local RewardsConfig = require(Shared:WaitForChild("RewardsConfig"))
 local Units = require(Shared:WaitForChild("Units"))
 
 export type UnitInstance = {
@@ -50,10 +51,29 @@ export type PlayerProfile = {
 	Party: { string },                -- Legacy mirror of Hotbar UnitIds
 	PlacedUnits: { PlacedUnitEntry }, -- Deployed Troops currently ON BATTLE!
 	TutorialCompleted: boolean,
+	-- Offline Earnings & 4-Tab Rewards Persistence
+	LastLogoutTime: number,
+	LoginStreakDay: number,
+	LastLoginClaimUtcDay: number,
+	PlaytimeUtcDay: number,
+	PlaytimeSeconds: number,
+	ClaimedPlaytime: { [string]: boolean },
+	DailyQuestUtcDay: number,
+	DailyProgress: { [string]: number },
+	ClaimedDailyQuests: { [string]: boolean },
+	WeeklyQuestUtcWeek: number,
+	WeeklyProgress: { [string]: number },
+	ClaimedWeeklyQuests: { [string]: boolean },
+}
+
+export type OfflineEarningsOffer = {
+	Coins: number,
+	ElapsedSeconds: number,
 }
 
 local DataManager = {}
 local profiles: { [number]: PlayerProfile } = {}
+local pendingOffline: { [number]: OfflineEarningsOffer } = {}
 
 local dataStore: GlobalDataStore? = nil
 do
@@ -99,6 +119,18 @@ local function createDefaultProfile(): PlayerProfile
 		Party = party,
 		PlacedUnits = {},
 		TutorialCompleted = false,
+		LastLogoutTime = 0,
+		LoginStreakDay = 0,
+		LastLoginClaimUtcDay = 0,
+		PlaytimeUtcDay = RewardsConfig.GetUtcDay(),
+		PlaytimeSeconds = 0,
+		ClaimedPlaytime = {},
+		DailyQuestUtcDay = RewardsConfig.GetUtcDay(),
+		DailyProgress = {},
+		ClaimedDailyQuests = {},
+		WeeklyQuestUtcWeek = RewardsConfig.GetUtcWeek(),
+		WeeklyProgress = {},
+		ClaimedWeeklyQuests = {},
 	}
 end
 
@@ -139,7 +171,55 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		Party = {},
 		PlacedUnits = {},
 		TutorialCompleted = raw.TutorialCompleted == true,
+		LastLogoutTime = if type(raw.LastLogoutTime) == "number" then math.max(0, math.floor(raw.LastLogoutTime)) else 0,
+		LoginStreakDay = if type(raw.LoginStreakDay) == "number" then math.clamp(math.floor(raw.LoginStreakDay), 0, 7) else 0,
+		LastLoginClaimUtcDay = if type(raw.LastLoginClaimUtcDay) == "number" then math.max(0, math.floor(raw.LastLoginClaimUtcDay)) else 0,
+		PlaytimeUtcDay = if type(raw.PlaytimeUtcDay) == "number" then math.max(0, math.floor(raw.PlaytimeUtcDay)) else def.PlaytimeUtcDay,
+		PlaytimeSeconds = if type(raw.PlaytimeSeconds) == "number" then math.max(0, math.floor(raw.PlaytimeSeconds)) else 0,
+		ClaimedPlaytime = {},
+		DailyQuestUtcDay = if type(raw.DailyQuestUtcDay) == "number" then math.max(0, math.floor(raw.DailyQuestUtcDay)) else def.DailyQuestUtcDay,
+		DailyProgress = {},
+		ClaimedDailyQuests = {},
+		WeeklyQuestUtcWeek = if type(raw.WeeklyQuestUtcWeek) == "number" then math.max(0, math.floor(raw.WeeklyQuestUtcWeek)) else def.WeeklyQuestUtcWeek,
+		WeeklyProgress = {},
+		ClaimedWeeklyQuests = {},
 	}
+
+	if type(raw.ClaimedPlaytime) == "table" then
+		for k, v in pairs(raw.ClaimedPlaytime) do
+			if type(k) == "string" and v == true then
+				profile.ClaimedPlaytime[k] = true
+			end
+		end
+	end
+	if type(raw.DailyProgress) == "table" then
+		for k, v in pairs(raw.DailyProgress) do
+			if type(k) == "string" and type(v) == "number" and v > 0 then
+				profile.DailyProgress[k] = math.floor(v)
+			end
+		end
+	end
+	if type(raw.ClaimedDailyQuests) == "table" then
+		for k, v in pairs(raw.ClaimedDailyQuests) do
+			if type(k) == "string" and v == true then
+				profile.ClaimedDailyQuests[k] = true
+			end
+		end
+	end
+	if type(raw.WeeklyProgress) == "table" then
+		for k, v in pairs(raw.WeeklyProgress) do
+			if type(k) == "string" and type(v) == "number" and v > 0 then
+				profile.WeeklyProgress[k] = math.floor(v)
+			end
+		end
+	end
+	if type(raw.ClaimedWeeklyQuests) == "table" then
+		for k, v in pairs(raw.ClaimedWeeklyQuests) do
+			if type(k) == "string" and v == true then
+				profile.ClaimedWeeklyQuests[k] = true
+			end
+		end
+	end
 
 	if type(raw.OwnedWeapons) == "table" then
 		for wId, flag in pairs(raw.OwnedWeapons) do
@@ -262,6 +342,67 @@ local function sanitizeProfile(raw: any): PlayerProfile
 	return profile
 end
 
+function DataManager.RefreshRewardWindows(profile: PlayerProfile, unixNow: number?): boolean
+	local now = unixNow or os.time()
+	local today = RewardsConfig.GetUtcDay(now)
+	local thisWeek = RewardsConfig.GetUtcWeek(now)
+	local changed = false
+
+	-- Reset Daily Playtime when UTC day rolls over
+	if profile.PlaytimeUtcDay ~= today then
+		profile.PlaytimeUtcDay = today
+		profile.PlaytimeSeconds = 0
+		table.clear(profile.ClaimedPlaytime)
+		changed = true
+	end
+
+	-- Reset Daily Quests when UTC day rolls over
+	if profile.DailyQuestUtcDay ~= today then
+		profile.DailyQuestUtcDay = today
+		table.clear(profile.DailyProgress)
+		table.clear(profile.ClaimedDailyQuests)
+		changed = true
+	end
+
+	-- Reset Weekly Quests when UTC week rolls over
+	if profile.WeeklyQuestUtcWeek ~= thisWeek then
+		profile.WeeklyQuestUtcWeek = thisWeek
+		table.clear(profile.WeeklyProgress)
+		table.clear(profile.ClaimedWeeklyQuests)
+		changed = true
+	end
+
+	-- Reset 7-Day Login Streak if player missed a full day OR finished Day 7 on a prior day
+	if profile.LastLoginClaimUtcDay > 0 then
+		local gap = today - profile.LastLoginClaimUtcDay
+		if gap > 1 or (profile.LoginStreakDay >= 7 and gap >= 1) then
+			profile.LoginStreakDay = 0
+			changed = true
+		end
+	end
+
+	return changed
+end
+
+function DataManager.SetPendingOfflineEarnings(player: Player, coins: number, elapsedSeconds: number)
+	if coins > 0 then
+		pendingOffline[player.UserId] = {
+			Coins = math.floor(coins),
+			ElapsedSeconds = math.floor(elapsedSeconds),
+		}
+	else
+		pendingOffline[player.UserId] = nil
+	end
+end
+
+function DataManager.GetPendingOfflineEarnings(player: Player): OfflineEarningsOffer?
+	return pendingOffline[player.UserId]
+end
+
+function DataManager.ClearPendingOfflineEarnings(player: Player)
+	pendingOffline[player.UserId] = nil
+end
+
 function DataManager.UpdateLeaderstats(player: Player)
 	local profile = profiles[player.UserId]
 	if not profile then
@@ -305,6 +446,7 @@ function DataManager.LoadPlayer(player: Player): PlayerProfile
 	end
 
 	local profile = sanitizeProfile(loaded)
+	DataManager.RefreshRewardWindows(profile)
 	profiles[player.UserId] = profile
 	DataManager.UpdateLeaderstats(player)
 	return profile
@@ -320,7 +462,11 @@ end
 
 function DataManager.SavePlayer(player: Player)
 	local profile = profiles[player.UserId]
-	if not profile or not dataStore then
+	if not profile then
+		return
+	end
+	profile.LastLogoutTime = os.time()
+	if not dataStore then
 		return
 	end
 	local key = "User_" .. tostring(player.UserId)
@@ -332,6 +478,7 @@ end
 function DataManager.UnloadPlayer(player: Player)
 	DataManager.SavePlayer(player)
 	profiles[player.UserId] = nil
+	pendingOffline[player.UserId] = nil
 end
 
 game:BindToClose(function()

@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Units = require(Shared:WaitForChild("Units"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
+local RewardsAndOfflineUI = require(script.Parent:WaitForChild("RewardsAndOfflineUI"))
 
 local UIBuilder = {}
 
@@ -23,6 +24,7 @@ local ICONS = {
 	Store = "rbxassetid://15403066964",                          -- DevJoob Menus/Store
 	Areas = "rbxassetid://17368164592",                          -- DevJoob Menus/Portal
 	Index = "rbxassetid://127110909372919",                      -- DevJoob Menus/Index
+	Rewards = "rbxassetid://17368068524",                        -- DevJoob Menus/Rewards
 	Quests = "rbxassetid://17368118782",                         -- DevJoob Menus/Quests
 	BossHeart = "rbxassetid://109869490475403",                  -- Custom Boss Heart currency icon
 	PurpleGem = "rbxassetid://17368064384",                      -- DevJoob Gems/GemIcon (alternate big gem!)
@@ -489,18 +491,31 @@ function UIBuilder.Create(callbacks: {
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.Parent = playerGui
 
-	-- Soft Dark Vignette Backdrop behind open Modals (Click outside to close)
+	-- Transparent Click-Catcher Backdrop behind open Modals (NO dark dim! World stays bright & softly blurred!)
 	local modalBackdrop = Instance.new("TextButton")
 	modalBackdrop.Name = "ModalBackdrop"
 	modalBackdrop.Size = UDim2.new(1, 0, 1, 100)
 	modalBackdrop.Position = UDim2.new(0, 0, 0, -60)
-	modalBackdrop.BackgroundColor3 = Color3.fromRGB(10, 12, 22)
+	modalBackdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
 	modalBackdrop.BackgroundTransparency = 1
 	modalBackdrop.Text = ""
 	modalBackdrop.AutoButtonColor = false
 	modalBackdrop.Visible = false
 	modalBackdrop.ZIndex = 4
 	modalBackdrop.Parent = gui
+
+	-- Soft bright Lighting BlurEffect (active ONLY while a menu/modal is open — zero dark overlay!)
+	local existingBlur = Lighting:FindFirstChild("MenuBlurEffect")
+	local menuBlur: BlurEffect
+	if existingBlur and existingBlur:IsA("BlurEffect") then
+		menuBlur = existingBlur
+	else
+		menuBlur = Instance.new("BlurEffect")
+		menuBlur.Name = "MenuBlurEffect"
+		menuBlur.Parent = Lighting
+	end
+	menuBlur.Size = 0
+	menuBlur.Enabled = false
 
 	-- ============================================================
 	-- TOP-CENTER QUICK ACTION BUTTONS: GREEN "EQUIP BEST" & BLUE "BASE" (Raised higher!)
@@ -625,9 +640,32 @@ function UIBuilder.Create(callbacks: {
 
 	local unitsNavBtn = makeGridTile({ Name = "TroopsTile", Label = "Troops", IconImage = ICONS.Troops, OutlineColor = Color3.fromRGB(255, 112, 92), TopColor = Color3.fromRGB(242, 94, 76), BottomColor = Color3.fromRGB(178, 38, 34), Order = 1, Parent = navGrid })
 	local indexNavBtn = makeGridTile({ Name = "IndexTile", Label = "Index", IconImage = ICONS.Index, OutlineColor = Color3.fromRGB(204, 116, 255), TopColor = Color3.fromRGB(174, 82, 246), BottomColor = Color3.fromRGB(102, 34, 184), Order = 2, Parent = navGrid })
-	local questsNavBtn = makeGridTile({ Name = "QuestsTile", Label = "Quests", IconImage = ICONS.Quests, OutlineColor = Color3.fromRGB(104, 242, 134), TopColor = Color3.fromRGB(72, 208, 102), BottomColor = Color3.fromRGB(32, 138, 58), Order = 3, Parent = navGrid })
+	local rewardsNavBtn = makeGridTile({ Name = "RewardsTile", Label = "Rewards", IconImage = ICONS.Rewards, OutlineColor = Color3.fromRGB(255, 212, 74), TopColor = Color3.fromRGB(255, 198, 48), BottomColor = Color3.fromRGB(232, 114, 22), Order = 3, Parent = navGrid })
 	local storeNavBtn = makeGridTile({ Name = "StoreTile", Label = "Store", IconImage = ICONS.Store, OutlineColor = Color3.fromRGB(255, 102, 168), TopColor = Color3.fromRGB(246, 84, 148), BottomColor = Color3.fromRGB(176, 36, 94), Order = 4, Parent = navGrid })
-	local areasNavBtn = makeGridTile({ Name = "AreasTile", Label = "Areas", IconImage = ICONS.Areas, OutlineColor = Color3.fromRGB(255, 198, 66), TopColor = Color3.fromRGB(248, 174, 52), BottomColor = Color3.fromRGB(194, 102, 28), Order = 5, Parent = navGrid })
+	local areasNavBtn = makeGridTile({ Name = "AreasTile", Label = "Areas", IconImage = ICONS.Areas, OutlineColor = Color3.fromRGB(96, 232, 255), TopColor = Color3.fromRGB(58, 206, 255), BottomColor = Color3.fromRGB(26, 118, 224), Order = 5, Parent = navGrid })
+
+	-- Red "!" Notification Badge on the Rewards HUD button whenever any Login / Playtime / Quest reward is ready!
+	local rewardsHudDot = Instance.new("Frame")
+	rewardsHudDot.Name = "RewardsNotifDot"
+	rewardsHudDot.AnchorPoint = Vector2.new(1, 0)
+	rewardsHudDot.Size = UDim2.fromOffset(22, 22)
+	rewardsHudDot.Position = UDim2.new(1, 5, 0, -5)
+	rewardsHudDot.BackgroundColor3 = Color3.fromRGB(255, 58, 68)
+	rewardsHudDot.Visible = false
+	rewardsHudDot.ZIndex = 8
+	rewardsHudDot.Parent = rewardsNavBtn
+	corner(rewardsHudDot, 11)
+	borderStroke(rewardsHudDot, Color3.fromRGB(14, 16, 24), 2.4)
+	local rDotLbl = Instance.new("TextLabel")
+	rDotLbl.Size = UDim2.fromScale(1, 1)
+	rDotLbl.BackgroundTransparency = 1
+	rDotLbl.FontFace = Constants.GAME_FONT
+	rDotLbl.Text = "!"
+	rDotLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	rDotLbl.TextScaled = true
+	rDotLbl.ZIndex = 9
+	rDotLbl.Parent = rewardsHudDot
+	textOutline(rDotLbl, 1.8)
 
 	-- ============================================================
 	-- BOTTOM-LEFT CORNER: BIG BORDERLESS CURRENCY STACK (BossHearts, Gems, Coins)
@@ -806,8 +844,8 @@ function UIBuilder.Create(callbacks: {
 	indexModal.AnchorPoint = Vector2.new(0.5, 0.5)
 	indexModal.Size = UDim2.fromOffset(680, 520)
 	indexModal.Position = UDim2.fromScale(0.5, 0.5)
-	indexModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
-	indexModal.BackgroundTransparency = 0.22
+	indexModal.BackgroundColor3 = Color3.fromRGB(16, 22, 30)
+	indexModal.BackgroundTransparency = 0.34
 	indexModal.Visible = false
 	indexModal.ZIndex = 6
 	indexModal.Parent = gui
@@ -940,7 +978,8 @@ function UIBuilder.Create(callbacks: {
 	idxFooter.Name = "IndexLuckFooter"
 	idxFooter.Size = UDim2.new(1, -24, 0, 68)
 	idxFooter.Position = UDim2.new(0, 12, 1, -76)
-	idxFooter.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
+	idxFooter.BackgroundColor3 = Color3.fromRGB(16, 22, 30)
+	idxFooter.BackgroundTransparency = 0.38
 	idxFooter.ZIndex = 8
 	idxFooter.Parent = indexModal
 	corner(idxFooter, 6)
@@ -996,8 +1035,8 @@ function UIBuilder.Create(callbacks: {
 	partyModal.AnchorPoint = Vector2.new(0.5, 0.5)
 	partyModal.Size = UDim2.fromOffset(660, 448)
 	partyModal.Position = UDim2.fromScale(0.5, 0.5)
-	partyModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
-	partyModal.BackgroundTransparency = 0.22
+	partyModal.BackgroundColor3 = Color3.fromRGB(16, 22, 30)
+	partyModal.BackgroundTransparency = 0.34
 	partyModal.Visible = false
 	partyModal.ZIndex = 6
 	partyModal.Parent = gui
@@ -1068,7 +1107,8 @@ function UIBuilder.Create(callbacks: {
 	local troopInspector = Instance.new("Frame")
 	troopInspector.Size = UDim2.new(0.43, -14, 1, -76)
 	troopInspector.Position = UDim2.new(0.57, 4, 0, 68)
-	troopInspector.BackgroundColor3 = Color3.fromRGB(22, 26, 36)
+	troopInspector.BackgroundColor3 = Color3.fromRGB(18, 24, 34)
+	troopInspector.BackgroundTransparency = 0.38
 	troopInspector.ZIndex = 7
 	troopInspector.Parent = partyModal
 	corner(troopInspector, 10)
@@ -1109,6 +1149,7 @@ function UIBuilder.Create(callbacks: {
 	inspStatsBox.Size = UDim2.new(1, -20, 0, 74)
 	inspStatsBox.Position = UDim2.new(0, 10, 1, -134)
 	inspStatsBox.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
+	inspStatsBox.BackgroundTransparency = 0.38
 	inspStatsBox.ZIndex = 8
 	inspStatsBox.Parent = troopInspector
 	corner(inspStatsBox, 8)
@@ -1157,8 +1198,8 @@ function UIBuilder.Create(callbacks: {
 	backpackModal.AnchorPoint = Vector2.new(0.5, 0.5)
 	backpackModal.Size = UDim2.fromOffset(640, 470)
 	backpackModal.Position = UDim2.fromScale(0.5, 0.5)
-	backpackModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
-	backpackModal.BackgroundTransparency = 0.22
+	backpackModal.BackgroundColor3 = Color3.fromRGB(16, 22, 30)
+	backpackModal.BackgroundTransparency = 0.34
 	backpackModal.Active = true
 	backpackModal.Visible = false
 	backpackModal.ZIndex = 6
@@ -1236,8 +1277,8 @@ function UIBuilder.Create(callbacks: {
 	local backpackScroll = Instance.new("ScrollingFrame")
 	backpackScroll.Size = UDim2.new(1, -24, 1, -124)
 	backpackScroll.Position = UDim2.new(0, 12, 0, 112)
-	backpackScroll.BackgroundColor3 = Color3.fromRGB(14, 12, 18)
-	backpackScroll.BackgroundTransparency = 0.34
+	backpackScroll.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
+	backpackScroll.BackgroundTransparency = 0.44
 	backpackScroll.BorderSizePixel = 0
 	backpackScroll.Active = true
 	backpackScroll.ScrollBarThickness = 6
@@ -1260,15 +1301,15 @@ function UIBuilder.Create(callbacks: {
 
 	-- ============================================================
 	-- ============================================================
-	-- MODAL 3: AREAS FAST-TELEPORT POPUP (Golden-Amber Stud Header matching Areas Button + Translucent Body!)
+	-- MODAL 3: AREAS FAST-TELEPORT POPUP (Cyan-Blue Stud Header matching Areas Button + Translucent Body!)
 	-- ============================================================
 	local areasModal = Instance.new("Frame")
 	areasModal.Name = "AreasModal"
 	areasModal.AnchorPoint = Vector2.new(0.5, 0.5)
 	areasModal.Size = UDim2.fromOffset(500, 336)
 	areasModal.Position = UDim2.fromScale(0.5, 0.5)
-	areasModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
-	areasModal.BackgroundTransparency = 0.22
+	areasModal.BackgroundColor3 = Color3.fromRGB(16, 22, 30)
+	areasModal.BackgroundTransparency = 0.34
 	areasModal.Visible = false
 	areasModal.ZIndex = 6
 	areasModal.Parent = gui
@@ -1278,7 +1319,7 @@ function UIBuilder.Create(callbacks: {
 
 	local _, aClose = buildStudModalHeader(
 		areasModal, "Areas", ICONS.Areas,
-		Color3.fromRGB(248, 174, 52), Color3.fromRGB(194, 102, 28),
+		Color3.fromRGB(58, 206, 255), Color3.fromRGB(26, 118, 224),
 		"CloseAreas"
 	)
 
@@ -1308,8 +1349,8 @@ function UIBuilder.Create(callbacks: {
 	storeModal.AnchorPoint = Vector2.new(0.5, 0.5)
 	storeModal.Size = UDim2.fromOffset(620, 456)
 	storeModal.Position = UDim2.fromScale(0.5, 0.5)
-	storeModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
-	storeModal.BackgroundTransparency = 0.22
+	storeModal.BackgroundColor3 = Color3.fromRGB(16, 22, 30)
+	storeModal.BackgroundTransparency = 0.34
 	storeModal.Visible = false
 	storeModal.ZIndex = 6
 	storeModal.Parent = gui
@@ -1417,116 +1458,28 @@ function UIBuilder.Create(callbacks: {
 	floatNotifLayer.Parent = gui
 
 	-- ============================================================
-	-- MODAL 5: QUESTS MODAL (Green Stud Header matching Quests Button + Translucent Body!)
+	-- MODAL 5: REWARDS CENTER (4 Tabs: Login Streak, Playtime 5m->2h, Daily Quests, Weekly Quests + Enlarging Right Sidebar!)
+	-- & MODAL 5B: OFFLINE EARNINGS POPUP (Welcome back after Tutorial with active Troops!)
 	-- ============================================================
-	local questsModal = Instance.new("Frame")
-	questsModal.Name = "QuestsModal"
-	questsModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	questsModal.Size = UDim2.fromOffset(540, 424)
-	questsModal.Position = UDim2.fromScale(0.5, 0.5)
-	questsModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
-	questsModal.BackgroundTransparency = 0.22
-	questsModal.Visible = false
-	questsModal.ZIndex = 6
-	questsModal.Parent = gui
-	corner(questsModal, 14)
-	borderStroke(questsModal, Color3.fromRGB(10, 12, 18), 4.5)
-	ensureModalScale(questsModal)
+	local closeAllModalsRef: (() -> ())? = nil
+	local rewardsHub = RewardsAndOfflineUI.BuildRewardsModal({
+		Parent = gui,
+		OnAction = callbacks.OnAction,
+		OnClose = function()
+			if closeAllModalsRef then closeAllModalsRef() end
+		end,
+		HudNotifDot = rewardsHudDot,
+	})
+	local rewardsModal = rewardsHub.Modal
 
-	local _, qClose = buildStudModalHeader(
-		questsModal, "Quests", ICONS.Quests,
-		Color3.fromRGB(72, 208, 102), Color3.fromRGB(32, 138, 58),
-		"CloseQuests"
-	)
-
-	local questsList = Instance.new("Frame")
-	questsList.Size = UDim2.new(1, -32, 1, -86)
-	questsList.Position = UDim2.new(0, 16, 0, 74)
-	questsList.BackgroundTransparency = 1
-	questsList.ZIndex = 7
-	questsList.Parent = questsModal
-
-	local qLayout = Instance.new("UIListLayout")
-	qLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	qLayout.Padding = UDim.new(0, 10)
-	qLayout.Parent = questsList
-
-	local questDefs = {
-		{ Id = "q_hero", Title = "Recruit Your First Hero", Reward = "+100 Gems", Goal = 1, GetVal = function(p: any) local c = 0 for _ in pairs(p.OwnedUnits or {}) do c += 1 end return c end },
-		{ Id = "q_slots", Title = "Upgrade Roll Slots to Lv.2", Reward = "+250 Coins", Goal = 2, GetVal = function(p: any) return p.RollSlotsLevel or 1 end },
-		{ Id = "q_luck", Title = "Upgrade Luck Boost to x3", Reward = "+150 Gems", Goal = 3, GetVal = function(p: any) return p.LuckLevel or 1 end },
-		{ Id = "q_index", Title = "Discover 5 Heroes in Index", Reward = "+300 Gems", Goal = 5, GetVal = function(p: any) local c = 0 for _ in pairs(p.DiscoveredUnits or {}) do c += 1 end return c end },
-	}
-	local questRowRefs: { { ProgLbl: TextLabel, BarFill: Frame, GetVal: (any) -> number, Goal: number } } = {}
-	for idx, qd in ipairs(questDefs) do
-		local qCard = Instance.new("Frame")
-		qCard.LayoutOrder = idx
-		qCard.Size = UDim2.new(1, 0, 0, 72)
-		qCard.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-		qCard.ClipsDescendants = true
-		qCard.Parent = questsList
-		corner(qCard, 12)
-		borderStroke(qCard, Color3.fromRGB(18, 28, 22), 3.2)
-		addButtonGradient(qCard, Color3.fromRGB(68, 178, 92), Color3.fromRGB(36, 114, 56))
-		addStudOverlay(qCard, 18, 0.80, 12, Color3.fromRGB(0, 0, 0))
-
-		local qt = Instance.new("TextLabel")
-		qt.Size = UDim2.new(0.68, 0, 0, 26)
-		qt.Position = UDim2.new(0, 14, 0, 8)
-		qt.BackgroundTransparency = 1
-		qt.FontFace = Constants.GAME_FONT
-		qt.Text = qd.Title
-		qt.TextColor3 = Color3.fromRGB(255, 255, 255)
-		qt.TextXAlignment = Enum.TextXAlignment.Left
-		qt.TextScaled = true
-		qt.ZIndex = 3
-		qt.Parent = qCard
-		textOutline(qt, 2.0)
-
-		local rew = Instance.new("TextLabel")
-		rew.Size = UDim2.new(0.28, -12, 0, 26)
-		rew.Position = UDim2.new(0.72, 0, 0, 8)
-		rew.BackgroundTransparency = 1
-		rew.FontFace = Constants.GAME_FONT
-		rew.Text = qd.Reward
-		rew.TextColor3 = Color3.fromRGB(255, 232, 92)
-		rew.TextXAlignment = Enum.TextXAlignment.Right
-		rew.TextScaled = true
-		rew.ZIndex = 3
-		rew.Parent = qCard
-		textOutline(rew, 2.0)
-
-		local barBg = Instance.new("Frame")
-		barBg.Size = UDim2.new(1, -28, 0, 22)
-		barBg.Position = UDim2.new(0, 14, 1, -30)
-		barBg.BackgroundColor3 = Color3.fromRGB(18, 28, 22)
-		barBg.ClipsDescendants = true
-		barBg.ZIndex = 3
-		barBg.Parent = qCard
-		corner(barBg, 7)
-		borderStroke(barBg, Color3.fromRGB(14, 20, 16), 2)
-
-		local barFill = Instance.new("Frame")
-		barFill.Size = UDim2.fromScale(0, 1)
-		barFill.BackgroundColor3 = Color3.fromRGB(118, 255, 134)
-		barFill.BorderSizePixel = 0
-		barFill.ZIndex = 3
-		barFill.Parent = barBg
-		corner(barFill, 7)
-
-		local progLbl = Instance.new("TextLabel")
-		progLbl.Size = UDim2.fromScale(1, 1)
-		progLbl.BackgroundTransparency = 1
-		progLbl.FontFace = Constants.GAME_FONT
-		progLbl.Text = string.format("0 / %d", qd.Goal)
-		progLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-		progLbl.TextScaled = true
-		progLbl.ZIndex = 4
-		progLbl.Parent = barBg
-		textOutline(progLbl, 1.8)
-
-		table.insert(questRowRefs, { ProgLbl = progLbl, BarFill = barFill, GetVal = qd.GetVal, Goal = qd.Goal })
-	end
+	local offlinePopup = RewardsAndOfflineUI.BuildOfflineEarningsModal({
+		Parent = gui,
+		OnAction = callbacks.OnAction,
+		OnClose = function()
+			if closeAllModalsRef then closeAllModalsRef() end
+		end,
+	})
+	local offlineModal = offlinePopup.Modal
 
 	-- ============================================================
 	-- MODAL 6: SETTINGS MODAL (Steel-Blue Stud Header matching Gear Button + Translucent Body!)
@@ -1536,8 +1489,8 @@ function UIBuilder.Create(callbacks: {
 	settingsModal.AnchorPoint = Vector2.new(0.5, 0.5)
 	settingsModal.Size = UDim2.fromOffset(490, 406)
 	settingsModal.Position = UDim2.fromScale(0.5, 0.5)
-	settingsModal.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
-	settingsModal.BackgroundTransparency = 0.22
+	settingsModal.BackgroundColor3 = Color3.fromRGB(16, 22, 30)
+	settingsModal.BackgroundTransparency = 0.34
 	settingsModal.Visible = false
 	settingsModal.ZIndex = 6
 	settingsModal.Parent = gui
@@ -1786,8 +1739,8 @@ function UIBuilder.Create(callbacks: {
 	troopRightPanel.AnchorPoint = Vector2.new(1, 0.5)
 	troopRightPanel.Size = UDim2.fromOffset(274, 412)
 	troopRightPanel.Position = UDim2.new(1, -16, 0.5, 0)
-	troopRightPanel.BackgroundColor3 = Color3.fromRGB(16, 18, 26)
-	troopRightPanel.BackgroundTransparency = 0.22
+	troopRightPanel.BackgroundColor3 = Color3.fromRGB(16, 22, 30)
+	troopRightPanel.BackgroundTransparency = 0.34
 	troopRightPanel.Visible = false
 	troopRightPanel.ZIndex = 8
 	troopRightPanel.Parent = gui
@@ -1883,6 +1836,7 @@ function UIBuilder.Create(callbacks: {
 	trStatsCard.Size = UDim2.new(1, -24, 0, 102)
 	trStatsCard.Position = UDim2.new(0, 12, 0, 206)
 	trStatsCard.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
+	trStatsCard.BackgroundTransparency = 0.38
 	trStatsCard.ZIndex = 9
 	trStatsCard.Parent = troopRightPanel
 	corner(trStatsCard, 10)
@@ -2009,31 +1963,44 @@ function UIBuilder.Create(callbacks: {
 	end)
 
 	-- ============================================================
-	-- CENTER-POP SPRING MODAL ANIMATOR (Every modal pops from dead center!)
+	-- CENTER-POP SPRING MODAL ANIMATOR + SOFT WORLD BLUR (ZERO DARK DIMMING!)
 	-- ============================================================
-	local allModals = { indexModal, questsModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
-	-- CRITICAL: Mark every modal & scroll container Active=true so clicks inside a modal NEVER pass through to modalBackdrop!
+	local allModals = { indexModal, rewardsModal, offlineModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
+	-- CRITICAL: Mark every opaque modal & scroll container Active=true so clicks inside NEVER pass through to modalBackdrop!
 	for _, m in ipairs(allModals) do
-		m.Active = true
+		if m ~= rewardsModal then
+			m.Active = true
+		end
 	end
 	troopRightPanel.Active = true
 	indexScroll.Active = true
 	troopsScroll.Active = true
 	local currentModal: Frame? = nil
 
+	local function getResponsiveModalScale(m: Frame): number
+		local vp = gui.AbsoluteSize
+		if vp.X <= 1 or vp.Y <= 1 then return 1 end
+		local sx = (vp.X - 28) / math.max(1, m.Size.X.Offset)
+		local sy = (vp.Y - 36) / math.max(1, m.Size.Y.Offset)
+		return math.clamp(math.min(1.0, sx, sy), 0.55, 1.0)
+	end
+
 	local function updateBackdrop(show: boolean)
 		if show then
+			modalBackdrop.BackgroundTransparency = 1 -- NEVER dim the background world!
 			modalBackdrop.Visible = true
-			TweenService:Create(modalBackdrop, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				BackgroundTransparency = 0.48,
+			menuBlur.Enabled = true
+			TweenService:Create(menuBlur, TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Size = 12,
 			}):Play()
 		else
-			local tw = TweenService:Create(modalBackdrop, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-				BackgroundTransparency = 1,
+			local tw = TweenService:Create(menuBlur, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Size = 0,
 			})
 			tw:Play()
 			tw.Completed:Connect(function()
 				if currentModal == nil then
+					menuBlur.Enabled = false
 					modalBackdrop.Visible = false
 				end
 			end)
@@ -2048,7 +2015,7 @@ function UIBuilder.Create(callbacks: {
 	local function closeModalAnimated(m: Frame)
 		if not m.Visible then return end
 		local sc = ensureModalScale(m)
-		local tw = TweenService:Create(sc, TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.80 })
+		local tw = TweenService:Create(sc, TweenInfo.new(0.13, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = sc.Scale * 0.80 })
 		tw:Play()
 		tw.Completed:Connect(function()
 			if currentModal ~= m then
@@ -2073,6 +2040,7 @@ function UIBuilder.Create(callbacks: {
 		end
 		updateBackdrop(false)
 	end
+	closeAllModalsRef = closeAllModals
 
 	local function openModalAnimated(m: Frame)
 		if currentModal == m and m.Visible then return end
@@ -2083,12 +2051,13 @@ function UIBuilder.Create(callbacks: {
 		-- Always strictly centered so UIScale pops directly from the middle of the screen!
 		m.AnchorPoint = Vector2.new(0.5, 0.5)
 		m.Position = UDim2.fromScale(0.5, 0.5)
+		local targetScale = getResponsiveModalScale(m)
 		local sc = ensureModalScale(m)
-		sc.Scale = 0.72
+		sc.Scale = targetScale * 0.72
 		m.Visible = true
 		SoundController.PlayModalOpen()
 		updateBackdrop(true)
-		TweenService:Create(sc, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		TweenService:Create(sc, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
 	end
 
 	-- Wire Area rows
@@ -2172,6 +2141,9 @@ function UIBuilder.Create(callbacks: {
 		callbacks.OnAction("TeleportArea", "MyPlot")
 	end)
 	modalBackdrop.MouseButton1Click:Connect(function()
+		if currentModal == offlineModal then
+			return -- Force explicit KEEP EARNINGS / DOUBLE IT! / X click on Offline Earnings!
+		end
 		if currentModal and currentModal.Visible then
 			local mLoc = game:GetService("UserInputService"):GetMouseLocation()
 			local inset = game:GetService("GuiService"):GetGuiInset()
@@ -2179,7 +2151,7 @@ function UIBuilder.Create(callbacks: {
 			local pos = currentModal.AbsolutePosition
 			local sz = currentModal.AbsoluteSize
 			if mx >= pos.X and mx <= pos.X + sz.X and my >= pos.Y and my <= pos.Y + sz.Y then
-				return -- Click was INSIDE the open modal — never close!
+				return -- Click was INSIDE the open modal (or its right sidebar!) — never close!
 			end
 		end
 		closeAllModals()
@@ -2188,8 +2160,8 @@ function UIBuilder.Create(callbacks: {
 	indexNavBtn.MouseButton1Click:Connect(function()
 		if currentModal == indexModal then closeAllModals() else openModalAnimated(indexModal) end
 	end)
-	questsNavBtn.MouseButton1Click:Connect(function()
-		if currentModal == questsModal then closeAllModals() else openModalAnimated(questsModal) end
+	rewardsNavBtn.MouseButton1Click:Connect(function()
+		if currentModal == rewardsModal then closeAllModals() else openModalAnimated(rewardsModal) end
 	end)
 	unitsNavBtn.MouseButton1Click:Connect(function()
 		if currentModal == partyModal then closeAllModals() else openModalAnimated(partyModal) end
@@ -2215,12 +2187,14 @@ function UIBuilder.Create(callbacks: {
 	end)
 
 	idxClose.MouseButton1Click:Connect(closeAllModals)
-	qClose.MouseButton1Click:Connect(closeAllModals)
 	pClose.MouseButton1Click:Connect(closeAllModals)
 	bpClose.MouseButton1Click:Connect(closeAllModals)
 	aClose.MouseButton1Click:Connect(closeAllModals)
 	sClose.MouseButton1Click:Connect(closeAllModals)
 	setClose.MouseButton1Click:Connect(closeAllModals)
+
+	local offlineAutoShown = false
+	local offlineWaitingLaunch = false
 
 	local api = {}
 
@@ -2633,11 +2607,35 @@ function UIBuilder.Create(callbacks: {
 		local fillRatio = if discoveredCount >= #Units.List then 1 else math.clamp((discoveredCount - milestones * 5) / math.max(1, nextTarget - milestones * 5), 0, 1)
 		idxBarFill.Size = UDim2.fromScale(fillRatio, 1)
 
-		-- Update Quests Modal live progress bars!
-		for _, qr in ipairs(questRowRefs) do
-			local cur = math.min(qr.Goal, qr.GetVal(profile))
-			qr.BarFill.Size = UDim2.fromScale(math.clamp(cur / math.max(1, qr.Goal), 0, 1), 1)
-			qr.ProgLbl.Text = if cur >= qr.Goal then "COMPLETED!" else string.format("%d / %d", cur, qr.Goal)
+		-- Update 4-Tab Rewards Center (Login Streak, Playtime 5m->2h, Daily & Weekly Quests!)
+		rewardsHub.UpdateState(profile, state.ServerUnixTime)
+
+		-- Trigger Offline Earnings Welcome-Back Popup ONCE after LoadingScreen clears (ONLY if Tutorial is done!)
+		local off = state.OfflineEarnings
+		if off and type(off.Coins) == "number" and off.Coins > 0 and profile.TutorialCompleted == true then
+			offlinePopup.SetOffer(off.Coins, off.ElapsedSeconds or 0)
+			if not offlineAutoShown and not offlineWaitingLaunch then
+				offlineWaitingLaunch = true
+				task.spawn(function()
+					local deadline = os.clock() + 8.0
+					while os.clock() < deadline do
+						local doneAttr = player:GetAttribute("LoadingScreenDone") == true
+						local lsGui = playerGui:FindFirstChild("RollHeroesLoadingScreen")
+						if doneAttr or lsGui == nil then
+							break
+						end
+						task.wait(0.15)
+					end
+					task.wait(0.20)
+					if not offlineAutoShown and lastKnownProfile and lastKnownProfile.TutorialCompleted == true then
+						offlineAutoShown = true
+						openModalAnimated(offlineModal)
+					end
+				end)
+			end
+		elseif currentModal == offlineModal then
+			-- Server cleared pending offline offer (e.g., 2x Robux purchase succeeded) -> close popup!
+			closeAllModals()
 		end
 
 		-- ============================================================
