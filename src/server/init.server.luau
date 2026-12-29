@@ -1512,7 +1512,7 @@ MarketplaceService.ProcessReceipt = function(receiptInfo)
 			local profile = DataManager.Get(plr)
 			profile.Coins += doubled
 			DataManager.UpdateLeaderstats(plr)
-			DataManager.SavePlayer(plr)
+			DataManager.SavePlayerNow(plr)
 			StageManager.SyncPlayer(plr)
 			ToastMessage:FireClient(plr, string.format("2x OFFLINE EARNINGS! +$%s Coins!", Constants.FormatNumber(doubled)))
 		end
@@ -1610,6 +1610,10 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 end)
 
 local function onPlayerAdded(player: Player)
+	-- Ensure Roblox's native Shift-key Shift Lock stays disabled even if player enabled Shift Lock Switch in Esc menu!
+	pcall(function()
+		player.DevEnableMouseLockOption = false
+	end)
 	local profile = DataManager.LoadPlayer(player)
 
 	-- Calculate Offline Earnings if Tutorial is finished & player left with active Troops deployed!

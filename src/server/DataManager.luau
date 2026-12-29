@@ -487,30 +487,105 @@ function DataManager.Get(player: Player): PlayerProfile
 	return DataManager.LoadPlayer(player)
 end
 
+-- ============================================================
+-- ASYNC WRITE-BACK CACHE (Zero gameplay lag + zero 6-second DataStore throttling!)
+-- ============================================================
+local SAVE_MIN_INTERVAL = 8 -- Safely above Roblox's 6s per-key DataStore write limit
+local dirtyUsers: { [number]: boolean } = {}
+local savingUsers: { [number]: boolean } = {}
+local lastSavedAt: { [number]: number } = {}
+
+local function flushUserToDataStore(userId: number): boolean
+	local profile = profiles[userId]
+	if not profile then
+		dirtyUsers[userId] = nil
+		return true
+	end
+	profile.LastLogoutTime = os.time()
+	if not dataStore then
+		dirtyUsers[userId] = nil
+		lastSavedAt[userId] = os.clock()
+		return true
+	end
+
+	-- Wait briefly if an earlier async write for this same key is mid-flight
+	local waitStart = os.clock()
+	while savingUsers[userId] and (os.clock() - waitStart) < 6 do
+		task.wait(0.05)
+	end
+
+	savingUsers[userId] = true
+	dirtyUsers[userId] = nil
+	local key = "User_" .. tostring(userId)
+	local ok, err = pcall(function()
+		dataStore:SetAsync(key, profile, { userId })
+	end)
+	savingUsers[userId] = nil
+
+	if ok then
+		lastSavedAt[userId] = os.clock()
+		return true
+	else
+		warn("[DataManager] Async save retry scheduled for", userId, err)
+		dirtyUsers[userId] = true
+		return false
+	end
+end
+
+-- Non-blocking instant mark-dirty (returns in <0.01ms so Claim / Upgrade / Buy NEVER stall!)
 function DataManager.SavePlayer(player: Player)
-	local profile = profiles[player.UserId]
+	local userId = player.UserId
+	local profile = profiles[userId]
 	if not profile then
 		return
 	end
 	profile.LastLogoutTime = os.time()
-	if not dataStore then
-		return
-	end
-	local key = "User_" .. tostring(player.UserId)
-	pcall(function()
-		dataStore:SetAsync(key, profile, { player.UserId })
-	end)
+	dirtyUsers[userId] = true
 end
 
+-- Immediate blocking save ONLY for critical paths (PlayerRemoving, BindToClose, Robux ProcessReceipt!)
+function DataManager.SavePlayerNow(player: Player): boolean
+	return flushUserToDataStore(player.UserId)
+end
+
+-- Background async saver loop: batches rapid clicks cleanly without hitting Roblox's 6s write cooldown!
+task.spawn(function()
+	while true do
+		task.wait(2)
+		local now = os.clock()
+		for userId in pairs(dirtyUsers) do
+			if not savingUsers[userId] then
+				local elapsed = now - (lastSavedAt[userId] or 0)
+				if elapsed >= SAVE_MIN_INTERVAL then
+					task.spawn(flushUserToDataStore, userId)
+				end
+			end
+		end
+	end
+end)
+
 function DataManager.UnloadPlayer(player: Player)
-	DataManager.SavePlayer(player)
-	profiles[player.UserId] = nil
-	pendingOffline[player.UserId] = nil
+	local userId = player.UserId
+	flushUserToDataStore(userId)
+	profiles[userId] = nil
+	pendingOffline[userId] = nil
+	dirtyUsers[userId] = nil
+	lastSavedAt[userId] = nil
 end
 
 game:BindToClose(function()
-	for _, player in ipairs(Players:GetPlayers()) do
-		DataManager.SavePlayer(player)
+	local activePlayers = Players:GetPlayers()
+	local remaining = #activePlayers
+	if remaining == 0 then return end
+	for _, player in ipairs(activePlayers) do
+		task.spawn(function()
+			flushUserToDataStore(player.UserId)
+			remaining -= 1
+		end)
+	end
+	local deadline = os.clock() + 25
+	while remaining > 0 and os.clock() < deadline do
+		task.wait(0.05)
 	end
 end)
 
