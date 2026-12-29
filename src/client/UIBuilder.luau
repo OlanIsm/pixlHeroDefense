@@ -1,5 +1,6 @@
 --!strict
 
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1963,7 +1964,7 @@ function UIBuilder.Create(callbacks: {
 	end)
 
 	-- ============================================================
-	-- CENTER-POP SPRING MODAL ANIMATOR + SOFT WORLD BLUR (ZERO DARK DIMMING!)
+	-- CENTER-POP SPRING MODAL ANIMATOR + CINEMA FOCUS (SOFT BLUR + HIDE SURROUNDING HUD!)
 	-- ============================================================
 	local allModals = { indexModal, rewardsModal, offlineModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
 	-- CRITICAL: Mark every opaque modal & scroll container Active=true so clicks inside NEVER pass through to modalBackdrop!
@@ -1977,21 +1978,107 @@ function UIBuilder.Create(callbacks: {
 	troopsScroll.Active = true
 	local currentModal: Frame? = nil
 
-	local function getResponsiveModalScale(m: Frame): number
-		local vp = gui.AbsoluteSize
-		if vp.X <= 1 or vp.Y <= 1 then return 1 end
-		local sx = (vp.X - 28) / math.max(1, m.Size.X.Offset)
-		local sy = (vp.Y - 36) / math.max(1, m.Size.Y.Offset)
-		return math.clamp(math.min(1.0, sx, sy), 0.55, 1.0)
+	-- Rest & off-screen tucked positions for all surrounding HUD panels (zero HUD clutter while focused on a menu!)
+	local hudFocusPanels: { { Obj: GuiObject, RestPos: UDim2, HiddenPos: UDim2 } } = {
+		{ Obj = lobbyLeft,      RestPos = lobbyLeft.Position,      HiddenPos = UDim2.new(0, -240, 0.44, 0) },
+		{ Obj = lobbyTopCenter, RestPos = lobbyTopCenter.Position, HiddenPos = UDim2.new(0.5, 0, 0, -140) },
+		{ Obj = settingsBtn,    RestPos = settingsBtn.Position,    HiddenPos = UDim2.new(1, 96, 0, -44) },
+		{ Obj = lobbyPartyBar,  RestPos = lobbyPartyBar.Position,  HiddenPos = UDim2.new(0.5, 0, 1, 130) },
+		{ Obj = backpackBtn,    RestPos = backpackBtn.Position,    HiddenPos = UDim2.new(0.5, 0, 1, 130) },
+		{ Obj = statsStack,     RestPos = statsStack.Position,     HiddenPos = UDim2.new(0, -310, 1, -14) },
+	}
+	local statsPeekToken = 0
+
+	local function peekStatsStackDuringModal()
+		if currentModal == nil then return end
+		statsPeekToken += 1
+		local myToken = statsPeekToken
+		statsStack.Visible = true
+		TweenService:Create(statsStack, TweenInfo.new(0.20, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0, 18, 1, -14),
+		}):Play()
+		task.delay(2.2, function()
+			if statsPeekToken == myToken and currentModal ~= nil then
+				local tw = TweenService:Create(statsStack, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Position = UDim2.new(0, -310, 1, -14),
+				})
+				tw:Play()
+				tw.Completed:Connect(function()
+					if statsPeekToken == myToken and currentModal ~= nil then
+						statsStack.Visible = false
+					end
+				end)
+			end
+		end)
 	end
 
+	local function setHudFocusMode(modalOpen: boolean)
+		statsPeekToken += 1
+		local myToken = statsPeekToken
+		for _, item in ipairs(hudFocusPanels) do
+			if modalOpen then
+				local tw = TweenService:Create(item.Obj, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Position = item.HiddenPos,
+				})
+				tw:Play()
+				tw.Completed:Connect(function()
+					if currentModal ~= nil and (item.Obj ~= statsStack or statsPeekToken == myToken) then
+						item.Obj.Visible = false
+					end
+				end)
+			else
+				item.Obj.Visible = true
+				TweenService:Create(item.Obj, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+					Position = item.RestPos,
+				}):Play()
+			end
+		end
+
+		-- Also hide Troop Right Inspector & pause Tutorial floating box while focused on any center modal
+		if modalOpen and troopRightPanel.Visible then
+			inspectedWorldTroopId = nil
+			troopRightPanel.Visible = false
+			if callbacks.OnCloseRightInspector then
+				callbacks.OnCloseRightInspector()
+			end
+		end
+		local tutGui = playerGui:FindFirstChild("TutorialStudGuide")
+		if tutGui and tutGui:IsA("ScreenGui") then
+			tutGui.Enabled = not modalOpen
+		end
+	end
+
+	local function getModalCenterPosition(): UDim2
+		local topInset = GuiService:GetGuiInset().Y
+		return UDim2.new(0.5, 0, 0.5, -math.floor(topInset * 0.5))
+	end
+
+	local function getResponsiveModalScale(m: Frame): number
+		local vp = gui.AbsoluteSize
+		if vp.X <= 1 or vp.Y <= 1 then return 1.18 end
+		local topInset = GuiService:GetGuiInset().Y
+		local fullH = vp.Y + topInset
+		-- Bold, commanding center-screen presence (~76% screen height, max 88% width) on desktop, smooth shrink on mobile!
+		local sx = (vp.X * 0.88) / math.max(1, m.Size.X.Offset)
+		local sy = (fullH * 0.76) / math.max(1, m.Size.Y.Offset)
+		return math.clamp(math.min(sx, sy), 0.58, 1.38)
+	end
+
+	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		if currentModal and currentModal.Visible then
+			currentModal.Position = getModalCenterPosition()
+			ensureModalScale(currentModal).Scale = getResponsiveModalScale(currentModal)
+		end
+	end)
+
 	local function updateBackdrop(show: boolean)
+		setHudFocusMode(show)
 		if show then
 			modalBackdrop.BackgroundTransparency = 1 -- NEVER dim the background world!
 			modalBackdrop.Visible = true
 			menuBlur.Enabled = true
 			TweenService:Create(menuBlur, TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Size = 12,
+				Size = 15,
 			}):Play()
 		else
 			local tw = TweenService:Create(menuBlur, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
@@ -2048,9 +2135,9 @@ function UIBuilder.Create(callbacks: {
 			if other ~= m then closeModalInstant(other) end
 		end
 		currentModal = m
-		-- Always strictly centered so UIScale pops directly from the middle of the screen!
+		-- True physical screen center (compensating for Roblox Topbar GuiInset!) + generous responsive scale!
 		m.AnchorPoint = Vector2.new(0.5, 0.5)
-		m.Position = UDim2.fromScale(0.5, 0.5)
+		m.Position = getModalCenterPosition()
 		local targetScale = getResponsiveModalScale(m)
 		local sc = ensureModalScale(m)
 		sc.Scale = targetScale * 0.72
@@ -2377,6 +2464,11 @@ function UIBuilder.Create(callbacks: {
 	function api.PlayCurrencyBurstToHUD(currencyKey: string, totalAmount: number, worldOrigin: Vector3?, iconCount: number?)
 		local tr = trackersByKey[currencyKey]
 		if not tr or totalAmount <= 0 then return end
+
+		-- If player claimed currency while focused inside a modal (e.g. Rewards), briefly peek the currency stack so coins swoop cleanly into it!
+		if currentModal ~= nil then
+			peekStatsStackDuringModal()
+		end
 
 		local count = math.clamp(iconCount or 14, 1, 22)
 		api.ReserveCurrencyPickup(currencyKey, totalAmount)
