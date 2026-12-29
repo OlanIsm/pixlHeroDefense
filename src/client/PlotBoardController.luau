@@ -119,6 +119,79 @@ local function addSingleCoinBadge(parent: Instance, size: UDim2, pos: UDim2, zBa
 	return wrap
 end
 
+-- Crisp 100% Scale Stacked Gold Star Coins Icon (zero CDN lag, bold dark outline, matches HUD Coins!)
+local function addStackedCoinsBadge(parent: Instance, size: UDim2, pos: UDim2, zBase: number)
+	local wrap = Instance.new("Frame")
+	wrap.Name = "StackedCoinsIcon"
+	wrap.Size = size
+	wrap.Position = pos
+	wrap.BackgroundTransparency = 1
+	wrap.ZIndex = zBase
+	wrap.Parent = parent
+
+	local ar = Instance.new("UIAspectRatioConstraint")
+	ar.AspectRatio = 1
+	ar.Parent = wrap
+
+	local function makeCoinDisc(cSize: UDim2, cPos: UDim2, z: number, withStar: boolean)
+		local c = Instance.new("Frame")
+		c.Size = cSize
+		c.Position = cPos
+		c.BackgroundColor3 = Color3.fromRGB(255, 214, 48)
+		c.ZIndex = z
+		c.Parent = wrap
+		local cc = Instance.new("UICorner")
+		cc.CornerRadius = UDim.new(0.5, 0)
+		cc.Parent = c
+		local cs = Instance.new("UIStroke")
+		cs.Color = Color3.fromRGB(18, 14, 10)
+		cs.Thickness = 4.5
+		cs.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		cs.Parent = c
+		local cg = Instance.new("UIGradient")
+		cg.Color = ColorSequence.new(Color3.fromRGB(255, 244, 128), Color3.fromRGB(228, 134, 16))
+		cg.Rotation = 90
+		cg.Parent = c
+
+		local inner = Instance.new("Frame")
+		inner.Size = UDim2.fromScale(0.74, 0.74)
+		inner.Position = UDim2.fromScale(0.13, 0.13)
+		inner.BackgroundColor3 = Color3.fromRGB(255, 206, 44)
+		inner.ZIndex = z + 1
+		inner.Parent = c
+		local ic = Instance.new("UICorner")
+		ic.CornerRadius = UDim.new(0.5, 0)
+		ic.Parent = inner
+		local is = Instance.new("UIStroke")
+		is.Color = Color3.fromRGB(162, 86, 10)
+		is.Thickness = 2.8
+		is.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		is.Parent = inner
+
+		if withStar then
+			local star = Instance.new("TextLabel")
+			star.Size = UDim2.fromScale(0.92, 0.92)
+			star.Position = UDim2.fromScale(0.04, 0.02)
+			star.BackgroundTransparency = 1
+			star.Font = Enum.Font.FredokaOne
+			star.Text = "★"
+			star.TextColor3 = Color3.fromRGB(255, 246, 152)
+			star.TextScaled = true
+			star.ZIndex = z + 2
+			star.Parent = inner
+			local ss = Instance.new("UIStroke")
+			ss.Color = Color3.fromRGB(142, 72, 8)
+			ss.Thickness = 3
+			ss.Parent = star
+		end
+	end
+
+	-- Back-left coin + front-right star coin!
+	makeCoinDisc(UDim2.fromScale(0.64, 0.64), UDim2.fromScale(0.04, 0.30), zBase, false)
+	makeCoinDisc(UDim2.fromScale(0.76, 0.76), UDim2.fromScale(0.20, 0.08), zBase + 3, true)
+	return wrap
+end
+
 local function corner(parent: Instance, scaleR: number)
 	local c = Instance.new("UICorner")
 	c.CornerRadius = UDim.new(scaleR, 0)
@@ -273,7 +346,9 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 	iconBox.ZIndex = 3
 	iconBox.Parent = innerCard
 
-	if props.NoOutline then
+	if props.Kind == "Coins" then
+		addStackedCoinsBadge(iconBox, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
+	elseif props.NoOutline then
 		addCleanIcon(iconBox, props.Icon, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
 	else
 		addOutlinedIcon(iconBox, props.Icon, UDim2.fromScale(0.94, 0.94), UDim2.fromScale(0.03, 0.03), 3)
