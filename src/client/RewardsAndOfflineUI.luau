@@ -591,10 +591,16 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 	-- ============================================================
 	type QuestCardRef = {
 		Def: RewardsConfig.QuestDef,
+		Card: Frame,
+		IconImg: ImageLabel,
+		TitleLbl: TextLabel,
+		RewLbl: TextLabel,
 		BarFill: Frame,
 		ProgLbl: TextLabel,
 		ClaimBtn: TextButton,
 		ClaimBtnLbl: TextLabel,
+		TopCol: Color3,
+		BotCol: Color3,
 	}
 
 	local function buildQuestPage(name: string, scope: "Daily" | "Weekly", defs: { RewardsConfig.QuestDef }, topCol: Color3, botCol: Color3): (Frame, { QuestCardRef })
@@ -760,10 +766,16 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 
 			table.insert(refs, {
 				Def = qd,
+				Card = card,
+				IconImg = ico,
+				TitleLbl = titleLbl,
+				RewLbl = rewLbl,
 				BarFill = barFill,
 				ProgLbl = progLbl,
 				ClaimBtn = claimBtn,
 				ClaimBtnLbl = cLbl,
+				TopCol = topCol,
+				BotCol = botCol,
 			})
 		end
 
@@ -1050,7 +1062,7 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 			end
 		end
 
-		-- 3) Daily & Weekly Quests
+		-- 3) Daily & Weekly Quests (Smart Auto-Sort: CLAIM! at top -> Active middle -> Claimed darkened at bottom!)
 		local function refreshQuestList(refs: { QuestCardRef }, progMap: { [string]: number }, claimMap: { [string]: boolean }): boolean
 			local anyReady = false
 			for _, qr in ipairs(refs) do
@@ -1066,14 +1078,35 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 					else string.format("%d / %d", cur, qr.Def.Goal)
 
 				if isClaimed then
+					-- Push claimed quest to the very bottom & darken card cleanly!
+					qr.Card.LayoutOrder = 300 + qr.Def.Order
+					setGradient(qr.Card, Color3.fromRGB(48, 56, 66), Color3.fromRGB(28, 34, 42))
+					setGradient(qr.BarFill, Color3.fromRGB(74, 92, 80), Color3.fromRGB(48, 62, 54))
+					qr.IconImg.ImageColor3 = Color3.fromRGB(132, 142, 154)
+					qr.TitleLbl.TextColor3 = Color3.fromRGB(168, 178, 190)
+					qr.RewLbl.TextColor3 = Color3.fromRGB(178, 174, 134)
 					qr.ClaimBtn:SetAttribute("CanClaim", false)
-					setGradient(qr.ClaimBtn, Color3.fromRGB(134, 144, 160), Color3.fromRGB(84, 92, 108))
+					setGradient(qr.ClaimBtn, Color3.fromRGB(112, 120, 134), Color3.fromRGB(72, 78, 90))
 					qr.ClaimBtnLbl.Text = "Claimed"
 				elseif isReady then
+					-- Always pin ready-to-claim quests to the very top!
+					qr.Card.LayoutOrder = 100 + qr.Def.Order
+					setGradient(qr.Card, qr.TopCol, qr.BotCol)
+					setGradient(qr.BarFill, Color3.fromRGB(154, 255, 86), Color3.fromRGB(56, 206, 52))
+					qr.IconImg.ImageColor3 = Color3.fromRGB(255, 255, 255)
+					qr.TitleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+					qr.RewLbl.TextColor3 = Color3.fromRGB(255, 236, 98)
 					qr.ClaimBtn:SetAttribute("CanClaim", true)
 					setGradient(qr.ClaimBtn, Color3.fromRGB(114, 255, 92), Color3.fromRGB(38, 194, 48))
 					qr.ClaimBtnLbl.Text = "CLAIM!"
 				else
+					-- Active / In-progress quests stay in the middle
+					qr.Card.LayoutOrder = 200 + qr.Def.Order
+					setGradient(qr.Card, qr.TopCol, qr.BotCol)
+					setGradient(qr.BarFill, Color3.fromRGB(154, 255, 86), Color3.fromRGB(56, 206, 52))
+					qr.IconImg.ImageColor3 = Color3.fromRGB(255, 255, 255)
+					qr.TitleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+					qr.RewLbl.TextColor3 = Color3.fromRGB(255, 236, 98)
 					qr.ClaimBtn:SetAttribute("CanClaim", false)
 					setGradient(qr.ClaimBtn, Color3.fromRGB(168, 176, 192), Color3.fromRGB(108, 116, 132))
 					qr.ClaimBtnLbl.Text = "Locked"

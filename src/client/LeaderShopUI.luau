@@ -86,7 +86,7 @@ function LeaderShopUI.Build(params: {
 	local modal = Instance.new("Frame")
 	modal.Name = "LeaderShopModal"
 	modal.AnchorPoint = Vector2.new(0.5, 0.5)
-	modal.Size = UDim2.fromOffset(780, 520)
+	modal.Size = UDim2.fromOffset(920, 566)
 	modal.Position = UDim2.fromScale(0.5, 0.5)
 	modal.BackgroundColor3 = MODAL_BG_COLOR
 	modal.BackgroundTransparency = MODAL_BG_ALPHA
@@ -238,7 +238,7 @@ function LeaderShopUI.Build(params: {
 	closeBtn.MouseButton1Click:Connect(params.OnClose)
 
 	-- ============================================================
-	-- PAGE A: 5 LEADER CARTS SHOP VIEW (1:1 Wizard Shop Layout!)
+	-- PAGE A: 5 LEADER CARTS SHOP VIEW (Big Showcase Cards, Clean Zero-Clutter Layout!)
 	-- ============================================================
 	local shopPage = Instance.new("Frame")
 	shopPage.Name = "CartsPage"
@@ -248,32 +248,9 @@ function LeaderShopUI.Build(params: {
 	shopPage.ZIndex = 7
 	shopPage.Parent = modal
 
-	-- Live Hover Info Strip at bottom of Carts view so hovering any Leader shows full buff stats!
-	local hoverBar = Instance.new("Frame")
-	hoverBar.Size = UDim2.new(1, -6, 0, 32)
-	hoverBar.Position = UDim2.new(0, 3, 1, -34)
-	hoverBar.BackgroundColor3 = Color3.fromRGB(12, 16, 24)
-	hoverBar.BackgroundTransparency = 0.25
-	hoverBar.ZIndex = 9
-	hoverBar.Parent = shopPage
-	corner(hoverBar, 6)
-	borderStroke(hoverBar, Color3.fromRGB(10, 12, 18), 2.5)
-
-	local hoverInfoLbl = Instance.new("TextLabel")
-	hoverInfoLbl.Size = UDim2.new(1, -16, 1, -4)
-	hoverInfoLbl.Position = UDim2.fromOffset(8, 2)
-	hoverInfoLbl.BackgroundTransparency = 1
-	hoverInfoLbl.FontFace = Constants.GAME_FONT
-	hoverInfoLbl.Text = "Hover any Leader to inspect buffs! Leaders stand HUGE on your Rear Podium (Upgrade Only • No Traits)"
-	hoverInfoLbl.TextColor3 = Color3.fromRGB(255, 238, 138)
-	hoverInfoLbl.TextScaled = true
-	hoverInfoLbl.ZIndex = 10
-	hoverInfoLbl.Parent = hoverBar
-	textOutline(hoverInfoLbl, 2.2)
-
 	local cartsScroll = Instance.new("ScrollingFrame")
 	cartsScroll.Name = "CartsScroll"
-	cartsScroll.Size = UDim2.new(1, 0, 1, -40)
+	cartsScroll.Size = UDim2.fromScale(1, 1)
 	cartsScroll.Position = UDim2.fromOffset(0, 0)
 	cartsScroll.BackgroundTransparency = 1
 	cartsScroll.BorderSizePixel = 0
@@ -309,7 +286,7 @@ function LeaderShopUI.Build(params: {
 		local card = Instance.new("Frame")
 		card.Name = "Cart_" .. cart.Id
 		card.LayoutOrder = cart.Order
-		card.Size = UDim2.new(1, 0, 0, 204)
+		card.Size = UDim2.new(1, 0, 0, 252)
 		card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		card.ClipsDescendants = true
 		card.ZIndex = 8
@@ -319,10 +296,10 @@ function LeaderShopUI.Build(params: {
 		setGradient(card, cart.CardTop, cart.CardBot)
 		addStudOverlay(card, 18, 0.78, 6)
 
-		-- LEFT COLUMN: Cart Title + Giant Cart/Chest Icon + Subtitle
+		-- LEFT COLUMN: Cart Title + Chest Icon + Subtitle
 		local cTitle = Instance.new("TextLabel")
-		cTitle.Size = UDim2.fromOffset(184, 32)
-		cTitle.Position = UDim2.fromOffset(10, 6)
+		cTitle.Size = UDim2.fromOffset(156, 36)
+		cTitle.Position = UDim2.fromOffset(8, 10)
 		cTitle.BackgroundTransparency = 1
 		cTitle.FontFace = Constants.GAME_FONT
 		cTitle.Text = cart.Name
@@ -334,8 +311,8 @@ function LeaderShopUI.Build(params: {
 		textOutline(cTitle, 3.0)
 
 		local cIco = Instance.new("ImageLabel")
-		cIco.Size = UDim2.fromOffset(122, 122)
-		cIco.Position = UDim2.fromOffset(41, 40)
+		cIco.Size = UDim2.fromOffset(124, 124)
+		cIco.Position = UDim2.fromOffset(24, 58)
 		cIco.BackgroundTransparency = 1
 		cIco.Image = cart.Icon
 		cIco.ScaleType = Enum.ScaleType.Fit
@@ -343,21 +320,22 @@ function LeaderShopUI.Build(params: {
 		cIco.Parent = card
 
 		local cSub = Instance.new("TextLabel")
-		cSub.Size = UDim2.fromOffset(184, 24)
-		cSub.Position = UDim2.new(0, 10, 1, -30)
+		cSub.Size = UDim2.fromOffset(156, 30)
+		cSub.Position = UDim2.new(0, 8, 1, -38)
 		cSub.BackgroundTransparency = 1
 		cSub.FontFace = Constants.GAME_FONT
 		cSub.Text = cart.Subtitle
 		cSub.TextColor3 = Color3.fromRGB(255, 244, 178)
+		cSub.TextWrapped = true
 		cSub.TextScaled = true
 		cSub.ZIndex = 10
 		cSub.Parent = card
 		textOutline(cSub, 2.2)
 
-		-- RIGHT TOP: 5 LEADER PREVIEW MINI-CARDS SIDE-BY-SIDE!
+		-- RIGHT TOP: 5 LARGE LEADER SHOWCASE CARDS SIDE-BY-SIDE!
 		local previewRow = Instance.new("Frame")
-		previewRow.Size = UDim2.new(1, -206, 0, 130)
-		previewRow.Position = UDim2.fromOffset(198, 8)
+		previewRow.Size = UDim2.new(1, -180, 0, 180)
+		previewRow.Position = UDim2.fromOffset(172, 8)
 		previewRow.BackgroundTransparency = 1
 		previewRow.ZIndex = 9
 		previewRow.Parent = card
@@ -366,107 +344,97 @@ function LeaderShopUI.Build(params: {
 		prLayout.FillDirection = Enum.FillDirection.Horizontal
 		prLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
 		prLayout.SortOrder = Enum.SortOrder.LayoutOrder
-		prLayout.Padding = UDim.new(0, 5)
+		prLayout.Padding = UDim.new(0, 6)
 		prLayout.Parent = previewRow
 
 		for lIdx, lid in ipairs(cart.LeaderIds) do
 			local lDef = Leaders.ById[lid]
 			if lDef then
+				local isChase = (lDef.Chance <= 1.001)
+				local isTopChase = (lDef.IsBest or lDef.Chance <= 0.501)
 				local pal = Units.RarityCardPalettes[lDef.Rarity] or Units.RarityCardPalettes.Rare
-				local lCard = Instance.new("TextButton")
+				local lCard = Instance.new("Frame")
 				lCard.Name = "Preview_" .. lid
 				lCard.LayoutOrder = lIdx
-				lCard.Size = UDim2.new(0.2, -4, 1, 0)
+				lCard.Size = UDim2.new(0.2, -5, 1, 0)
 				lCard.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-				lCard.Text = ""
-				lCard.AutoButtonColor = false
 				lCard.ClipsDescendants = true
 				lCard.ZIndex = 10
 				lCard.Parent = previewRow
-				corner(lCard, 4)
-				borderStroke(lCard, if lDef.IsBest then Color3.fromRGB(255, 232, 72) else Color3.fromRGB(10, 12, 18), if lDef.IsBest then 3.2 else 2.6)
+				corner(lCard, 6)
+				local strokeCol = if isTopChase
+					then Color3.fromRGB(255, 232, 72)
+					elseif isChase then Color3.fromRGB(255, 174, 52)
+					else Color3.fromRGB(10, 12, 18)
+				borderStroke(lCard, strokeCol, if isTopChase then 3.6 elseif isChase then 3.2 else 2.8)
 				setGradient(lCard, pal.Top, pal.Bottom)
-				addStudOverlay(lCard, 14, 0.80, 4)
+				addStudOverlay(lCard, 16, 0.80, 6)
 
 				local lName = Instance.new("TextLabel")
-				lName.Size = UDim2.new(1, -6, 0, 26)
-				lName.Position = UDim2.fromOffset(3, 2)
+				lName.Size = UDim2.new(1, -8, 0, 28)
+				lName.Position = UDim2.fromOffset(4, 3)
 				lName.BackgroundTransparency = 1
 				lName.FontFace = Constants.GAME_FONT
 				lName.Text = lDef.Name
-				lName.TextColor3 = if lDef.IsBest then Color3.fromRGB(255, 242, 118) else Color3.fromRGB(255, 255, 255)
+				lName.TextColor3 = if isTopChase then Color3.fromRGB(255, 242, 118) elseif isChase then Color3.fromRGB(255, 224, 150) else Color3.fromRGB(255, 255, 255)
 				lName.TextWrapped = true
 				lName.TextScaled = true
 				lName.ZIndex = 12
 				lName.Parent = lCard
-				textOutline(lName, 2.2)
+				textOutline(lName, 2.4)
 
+				-- BIG crisp Leader character portrait!
 				local lImg = Instance.new("ImageLabel")
-				lImg.Size = UDim2.new(1, -10, 0, 68)
-				lImg.Position = UDim2.fromOffset(5, 28)
+				lImg.Size = UDim2.new(1, -8, 0, 108)
+				lImg.Position = UDim2.fromOffset(4, 30)
 				lImg.BackgroundTransparency = 1
 				lImg.Image = lDef.Icon
 				lImg.ScaleType = Enum.ScaleType.Fit
 				lImg.ZIndex = 11
 				lImg.Parent = lCard
 
-				-- Buff Tag (bottom-left)
+				-- Buff Tag
 				local bTag = Instance.new("TextLabel")
-				bTag.Size = UDim2.new(1, -6, 0, 16)
-				bTag.Position = UDim2.new(0, 3, 1, -34)
+				bTag.Size = UDim2.new(1, -8, 0, 19)
+				bTag.Position = UDim2.new(0, 4, 1, -41)
 				bTag.BackgroundTransparency = 1
 				bTag.FontFace = Constants.GAME_FONT
 				bTag.Text = Leaders.FormatShortTag(lDef.Id)
-				bTag.TextColor3 = if lDef.IsBest then Color3.fromRGB(255, 232, 72) else Color3.fromRGB(168, 255, 162)
+				bTag.TextColor3 = if isTopChase then Color3.fromRGB(255, 232, 72) else Color3.fromRGB(168, 255, 162)
 				bTag.TextScaled = true
 				bTag.ZIndex = 12
 				bTag.Parent = lCard
-				textOutline(bTag, 2.0)
+				textOutline(bTag, 2.2)
 
-				-- Drop Chance % (bottom-right, exact Wizard Shop style!)
+				-- Drop Chance % (Chase #4 = ★ 1%, Ultimate Chase #5 = ★ 0.5%!)
 				local chLbl = Instance.new("TextLabel")
-				chLbl.Size = UDim2.new(1, -6, 0, 18)
-				chLbl.Position = UDim2.new(0, 3, 1, -19)
+				chLbl.Size = UDim2.new(1, -8, 0, 21)
+				chLbl.Position = UDim2.new(0, 4, 1, -22)
 				chLbl.BackgroundTransparency = 1
 				chLbl.FontFace = Constants.GAME_FONT
-				chLbl.Text = (if lDef.IsBest then "★ " else "") .. tostring(lDef.Chance) .. "%"
-				chLbl.TextColor3 = if lDef.IsBest then Color3.fromRGB(255, 232, 72) else Color3.fromRGB(255, 255, 255)
+				chLbl.Text = (if isChase then "★ " else "") .. Leaders.FormatChance(lDef.Chance)
+				chLbl.TextColor3 = if isTopChase then Color3.fromRGB(255, 232, 72) elseif isChase then Color3.fromRGB(255, 198, 86) else Color3.fromRGB(255, 255, 255)
 				chLbl.TextXAlignment = Enum.TextXAlignment.Right
 				chLbl.TextScaled = true
 				chLbl.ZIndex = 12
 				chLbl.Parent = lCard
-				textOutline(chLbl, 2.4)
-
-				local function showHoverStats()
-					local tag = if lDef.IsBest then " ★ BEST CHASE" else ""
-					hoverInfoLbl.Text = string.format(
-						"%s [%s%s • %d%%]  |  Lv.1: %s   ->   Lv.10: %s",
-						lDef.Name,
-						lDef.Rarity,
-						tag,
-						lDef.Chance,
-						Leaders.FormatBuffSummary(lDef.Id, 1),
-						Leaders.FormatBuffSummary(lDef.Id, Leaders.MAX_LEVEL)
-					)
-				end
-				lCard.MouseEnter:Connect(showHoverStats)
-				lCard.MouseButton1Click:Connect(showHoverStats)
+				textOutline(chLbl, 2.5)
 			end
 		end
 
 		-- RIGHT BOTTOM ACTION ROW (Robux Button + Green Gem Buy Button + Stacked x5 / x10 Pills!)
 		local actRow = Instance.new("Frame")
-		actRow.Size = UDim2.new(1, -206, 0, 52)
-		actRow.Position = UDim2.new(0, 198, 1, -58)
+		actRow.Size = UDim2.new(1, -180, 0, 52)
+		actRow.Position = UDim2.new(0, 172, 1, -58)
 		actRow.BackgroundTransparency = 1
 		actRow.ZIndex = 10
 		actRow.Parent = card
 
-		-- Optional Robux Button (left side of action row, matching reference!)
+		-- Optional Robux Button (aligned cleanly right beside Gem Buy button!)
 		local rbxBtn = Instance.new("TextButton")
 		rbxBtn.Name = "RobuxBuyBtn"
-		rbxBtn.Size = UDim2.fromOffset(136, 48)
-		rbxBtn.Position = UDim2.fromOffset(66, 2)
+		rbxBtn.Size = UDim2.fromOffset(152, 48)
+		rbxBtn.Position = UDim2.new(1, -464, 0, 2)
 		rbxBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		rbxBtn.Text = ""
 		rbxBtn.AutoButtonColor = true

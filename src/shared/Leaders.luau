@@ -148,40 +148,40 @@ type RawLeader = {
 }
 
 local RAW_LEADERS: { RawLeader } = {
-	-- CART 1: VANGUARD CART (500 Gems) — Custom Leader Portraits!
-	{ Id = "ldr_iron_cmdr",      Name = "Fire King",               CartId = "cart_bronze",    Rarity = "Rare",      Chance = 40, IsBest = false, ModelUnitId = "man_at_arms",       Icon = "rbxassetid://97498047225980",  Dmg = 1.25, UpgGems = 200 },
-	{ Id = "ldr_guild_treas",    Name = "Frost Empress",           CartId = "cart_bronze",    Rarity = "Rare",      Chance = 28, IsBest = false, ModelUnitId = "frost_adept",       Icon = "rbxassetid://75896740430925",  Coin = 1.30, UpgGems = 200 },
-	{ Id = "ldr_swift_capt",     Name = "Tempest Overlord",        CartId = "cart_bronze",    Rarity = "Rare",      Chance = 18, IsBest = false, ModelUnitId = "forest_scout",      Icon = "rbxassetid://137396797660366", Spd = 1.20, UpgGems = 220 },
-	{ Id = "ldr_bounty_ward",    Name = "Nightshade Empress",      CartId = "cart_bronze",    Rarity = "Epic",      Chance = 10, IsBest = false, ModelUnitId = "iron_bulwark",      Icon = "rbxassetid://107641254837984", Drop = 1.25, UpgGems = 280 },
-	{ Id = "ldr_silver_warlord", Name = "Overlord Malakor",        CartId = "cart_bronze",    Rarity = "Epic",      Chance = 4,  IsBest = true,  ModelUnitId = "silver_vanguard",   Icon = "rbxassetid://86916238135817",  Dmg = 1.35, Spd = 1.25, Coin = 1.40, Drop = 1.30, UpgGems = 380 },
+	-- CART 1: VANGUARD CART (500 Gems) — 45% / 33.5% / 20% / ★ 1% / ★ 0.5% Chase!
+	{ Id = "ldr_iron_cmdr",      Name = "Fire King",               CartId = "cart_bronze",    Rarity = "Rare",      Chance = 45,   IsBest = false, ModelUnitId = "man_at_arms",       Icon = "rbxassetid://97498047225980",  Dmg = 1.25, UpgGems = 200 },
+	{ Id = "ldr_guild_treas",    Name = "Frost Empress",           CartId = "cart_bronze",    Rarity = "Rare",      Chance = 33.5, IsBest = false, ModelUnitId = "frost_adept",       Icon = "rbxassetid://75896740430925",  Coin = 1.30, UpgGems = 200 },
+	{ Id = "ldr_swift_capt",     Name = "Tempest Overlord",        CartId = "cart_bronze",    Rarity = "Rare",      Chance = 20,   IsBest = false, ModelUnitId = "forest_scout",      Icon = "rbxassetid://137396797660366", Spd = 1.20, UpgGems = 220 },
+	{ Id = "ldr_bounty_ward",    Name = "Nightshade Empress",      CartId = "cart_bronze",    Rarity = "Epic",      Chance = 1,    IsBest = false, ModelUnitId = "iron_bulwark",      Icon = "rbxassetid://107641254837984", Drop = 1.25, UpgGems = 280 },
+	{ Id = "ldr_silver_warlord", Name = "Overlord Malakor",        CartId = "cart_bronze",    Rarity = "Epic",      Chance = 0.5,  IsBest = true,  ModelUnitId = "silver_vanguard",   Icon = "rbxassetid://86916238135817",  Dmg = 1.35, Spd = 1.25, Coin = 1.40, Drop = 1.30, UpgGems = 380 },
 
-	-- CART 2: EMERALD CART (2,500 Gems) — Custom Leader Portraits!
-	{ Id = "ldr_emerald_champ",  Name = "Poseidon Rex",            CartId = "cart_emerald",   Rarity = "Epic",      Chance = 40, IsBest = false, ModelUnitId = "iron_duelist",      Icon = "rbxassetid://99494629958185",  Dmg = 1.55, UpgGems = 850 },
-	{ Id = "ldr_merchant_baron", Name = "Sylvanus Rex",            CartId = "cart_emerald",   Rarity = "Epic",      Chance = 28, IsBest = false, ModelUnitId = "storm_mage",        Icon = "rbxassetid://117987177057650", Coin = 1.65, UpgGems = 850 },
-	{ Id = "ldr_gale_marshal",   Name = "Empress Vespera",         CartId = "cart_emerald",   Rarity = "Epic",      Chance = 18, IsBest = false, ModelUnitId = "falcon_marksman",   Icon = "rbxassetid://105143929315900", Spd = 1.45, UpgGems = 950 },
-	{ Id = "ldr_relic_hunter",   Name = "Solaris Imperator",       CartId = "cart_emerald",   Rarity = "Legendary", Chance = 10, IsBest = false, ModelUnitId = "hex_witch",         Icon = "rbxassetid://135436429635453", Drop = 1.50, UpgGems = 1200 },
-	{ Id = "ldr_verdant_sov",    Name = "Cosmos Imperator",        CartId = "cart_emerald",   Rarity = "Legendary", Chance = 4,  IsBest = true,  ModelUnitId = "stone_guardian",    Icon = "rbxassetid://94640483347643",  Dmg = 1.75, Spd = 1.50, Coin = 1.80, Drop = 1.60, UpgGems = 1600 },
+	-- CART 2: EMERALD CART (2,500 Gems) — 45% / 33.5% / 20% / ★ 1% / ★ 0.5% Chase!
+	{ Id = "ldr_emerald_champ",  Name = "Poseidon Rex",            CartId = "cart_emerald",   Rarity = "Epic",      Chance = 45,   IsBest = false, ModelUnitId = "iron_duelist",      Icon = "rbxassetid://99494629958185",  Dmg = 1.55, UpgGems = 850 },
+	{ Id = "ldr_merchant_baron", Name = "Sylvanus Rex",            CartId = "cart_emerald",   Rarity = "Epic",      Chance = 33.5, IsBest = false, ModelUnitId = "storm_mage",        Icon = "rbxassetid://117987177057650", Coin = 1.65, UpgGems = 850 },
+	{ Id = "ldr_gale_marshal",   Name = "Empress Vespera",         CartId = "cart_emerald",   Rarity = "Epic",      Chance = 20,   IsBest = false, ModelUnitId = "falcon_marksman",   Icon = "rbxassetid://105143929315900", Spd = 1.45, UpgGems = 950 },
+	{ Id = "ldr_relic_hunter",   Name = "Solaris Imperator",       CartId = "cart_emerald",   Rarity = "Legendary", Chance = 1,    IsBest = false, ModelUnitId = "hex_witch",         Icon = "rbxassetid://135436429635453", Drop = 1.50, UpgGems = 1200 },
+	{ Id = "ldr_verdant_sov",    Name = "Cosmos Imperator",        CartId = "cart_emerald",   Rarity = "Legendary", Chance = 0.5,  IsBest = true,  ModelUnitId = "stone_guardian",    Icon = "rbxassetid://94640483347643",  Dmg = 1.75, Spd = 1.50, Coin = 1.80, Drop = 1.60, UpgGems = 1600 },
 
-	-- CART 3: ARCANE CART (15,000 Gems) — Custom Leader Portraits!
-	{ Id = "ldr_frost_gen",      Name = "Anubis Pharaoh",          CartId = "cart_sapphire",  Rarity = "Legendary", Chance = 40, IsBest = false, ModelUnitId = "dragonslayer",      Icon = "rbxassetid://85027600545374",  Dmg = 2.00, UpgGems = 4500 },
-	{ Id = "ldr_royal_chanc",    Name = "Plague Lord Morbus",      CartId = "cart_sapphire",  Rarity = "Legendary", Chance = 28, IsBest = false, ModelUnitId = "inferno_archmage",  Icon = "rbxassetid://135768023002161", Coin = 2.15, UpgGems = 4500 },
-	{ Id = "ldr_tempest_adm",    Name = "Valkyrie Regina",         CartId = "cart_sapphire",  Rarity = "Legendary", Chance = 18, IsBest = false, ModelUnitId = "eagle_eye",         Icon = "rbxassetid://87182207361805",  Spd = 1.75, UpgGems = 5000 },
-	{ Id = "ldr_treasure_arch",  Name = "Lunar Empress Selene",    CartId = "cart_sapphire",  Rarity = "Mythic",    Chance = 10, IsBest = false, ModelUnitId = "blood_moon_witch",  Icon = "rbxassetid://105734917383618", Drop = 1.85, UpgGems = 6500 },
-	{ Id = "ldr_storm_emp",      Name = "Draco Rex Aurelius",      CartId = "cart_sapphire",  Rarity = "Mythic",    Chance = 4,  IsBest = true,  ModelUnitId = "golden_colossus",   Icon = "rbxassetid://113584988296497", Dmg = 2.25, Spd = 1.85, Coin = 2.35, Drop = 2.00, UpgGems = 8500 },
+	-- CART 3: ARCANE CART (15,000 Gems) — 45% / 33.5% / 20% / ★ 1% / ★ 0.5% Chase!
+	{ Id = "ldr_frost_gen",      Name = "Anubis Pharaoh",          CartId = "cart_sapphire",  Rarity = "Legendary", Chance = 45,   IsBest = false, ModelUnitId = "dragonslayer",      Icon = "rbxassetid://85027600545374",  Dmg = 2.00, UpgGems = 4500 },
+	{ Id = "ldr_royal_chanc",    Name = "Plague Lord Morbus",      CartId = "cart_sapphire",  Rarity = "Legendary", Chance = 33.5, IsBest = false, ModelUnitId = "inferno_archmage",  Icon = "rbxassetid://135768023002161", Coin = 2.15, UpgGems = 4500 },
+	{ Id = "ldr_tempest_adm",    Name = "Valkyrie Regina",         CartId = "cart_sapphire",  Rarity = "Legendary", Chance = 20,   IsBest = false, ModelUnitId = "eagle_eye",         Icon = "rbxassetid://87182207361805",  Spd = 1.75, UpgGems = 5000 },
+	{ Id = "ldr_treasure_arch",  Name = "Lunar Empress Selene",    CartId = "cart_sapphire",  Rarity = "Mythic",    Chance = 1,    IsBest = false, ModelUnitId = "blood_moon_witch",  Icon = "rbxassetid://105734917383618", Drop = 1.85, UpgGems = 6500 },
+	{ Id = "ldr_storm_emp",      Name = "Draco Rex Aurelius",      CartId = "cart_sapphire",  Rarity = "Mythic",    Chance = 0.5,  IsBest = true,  ModelUnitId = "golden_colossus",   Icon = "rbxassetid://113584988296497", Dmg = 2.25, Spd = 1.85, Coin = 2.35, Drop = 2.00, UpgGems = 8500 },
 
-	-- CART 4: ECLIPSE CART (85,000 Gems) — Custom Leader Portraits!
-	{ Id = "ldr_inferno_over",   Name = "Tectonic Imperator Atlas",CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 40, IsBest = false, ModelUnitId = "godslayer",         Icon = "rbxassetid://140473104816802", Dmg = 2.65, UpgGems = 24000 },
-	{ Id = "ldr_blood_tycoon",   Name = "Blood Lord",              CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 28, IsBest = false, ModelUnitId = "astral_archon",     Icon = "rbxassetid://109750631174837", Coin = 2.90, UpgGems = 24000 },
-	{ Id = "ldr_valkyrie_prime", Name = "Zephyr Rex",              CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 18, IsBest = false, ModelUnitId = "cosmic_hunter",     Icon = "rbxassetid://123573087863603", Spd = 2.10, UpgGems = 28000 },
-	{ Id = "ldr_abyss_coll",     Name = "Aurora Freya",            CartId = "cart_crimson",   Rarity = "Secret",    Chance = 10, IsBest = false, ModelUnitId = "eclipse_matriarch", Icon = "rbxassetid://108772704224713", Drop = 2.35, UpgGems = 35000 },
-	{ Id = "ldr_demon_monarch",  Name = "Time King",               CartId = "cart_crimson",   Rarity = "Secret",    Chance = 4,  IsBest = true,  ModelUnitId = "world_bastion",     Icon = "rbxassetid://134115761962111", Dmg = 3.00, Spd = 2.25, Coin = 3.20, Drop = 2.50, UpgGems = 48000 },
+	-- CART 4: ECLIPSE CART (85,000 Gems) — 45% / 33.5% / 20% / ★ 1% / ★ 0.5% Chase!
+	{ Id = "ldr_inferno_over",   Name = "Tectonic Imperator Atlas",CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 45,   IsBest = false, ModelUnitId = "godslayer",         Icon = "rbxassetid://140473104816802", Dmg = 2.65, UpgGems = 24000 },
+	{ Id = "ldr_blood_tycoon",   Name = "Blood Lord",              CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 33.5, IsBest = false, ModelUnitId = "astral_archon",     Icon = "rbxassetid://109750631174837", Coin = 2.90, UpgGems = 24000 },
+	{ Id = "ldr_valkyrie_prime", Name = "Zephyr Rex",              CartId = "cart_crimson",   Rarity = "Mythic",    Chance = 20,   IsBest = false, ModelUnitId = "cosmic_hunter",     Icon = "rbxassetid://123573087863603", Spd = 2.10, UpgGems = 28000 },
+	{ Id = "ldr_abyss_coll",     Name = "Aurora Freya",            CartId = "cart_crimson",   Rarity = "Secret",    Chance = 1,    IsBest = false, ModelUnitId = "eclipse_matriarch", Icon = "rbxassetid://108772704224713", Drop = 2.35, UpgGems = 35000 },
+	{ Id = "ldr_demon_monarch",  Name = "Time King",               CartId = "cart_crimson",   Rarity = "Secret",    Chance = 0.5,  IsBest = true,  ModelUnitId = "world_bastion",     Icon = "rbxassetid://134115761962111", Dmg = 3.00, Spd = 2.25, Coin = 3.20, Drop = 2.50, UpgGems = 48000 },
 
-	-- CART 5: CELESTIAL CART (500,000 Gems) — Custom Leader Portraits!
-	{ Id = "ldr_solar_grand",    Name = "Steam King",              CartId = "cart_celestial", Rarity = "Secret",    Chance = 40, IsBest = false, ModelUnitId = "nightfall_knight",  Icon = "rbxassetid://96161277603007",  Dmg = 3.50, UpgGems = 120000 },
-	{ Id = "ldr_gold_augustus",  Name = "Necromancer King",        CartId = "cart_celestial", Rarity = "Secret",    Chance = 28, IsBest = false, ModelUnitId = "rune_sage",         Icon = "rbxassetid://76275760122732",  Coin = 3.85, UpgGems = 120000 },
-	{ Id = "ldr_chrono_seraph",  Name = "Shadow Queen",            CartId = "cart_celestial", Rarity = "Divine",    Chance = 18, IsBest = false, ModelUnitId = "seraph_archer",     Icon = "rbxassetid://81901539456655",  Spd = 2.50, UpgGems = 150000 },
-	{ Id = "ldr_astral_oracle",  Name = "Necromancer Queen",       CartId = "cart_celestial", Rarity = "Divine",    Chance = 10, IsBest = false, ModelUnitId = "dawn_enchantress",  Icon = "rbxassetid://91441354852487",  Drop = 3.00, UpgGems = 180000 },
-	{ Id = "ldr_divine_imp",     Name = "Archon Demigod",          CartId = "cart_celestial", Rarity = "Divine",    Chance = 4,  IsBest = true,  ModelUnitId = "sunblade_paladin",  Icon = "rbxassetid://106698847561733", Dmg = 4.20, Spd = 2.75, Coin = 4.50, Drop = 3.25, UpgGems = 240000 },
+	-- CART 5: CELESTIAL CART (500,000 Gems) — 45% / 33.5% / 20% / ★ 1% / ★ 0.5% Chase!
+	{ Id = "ldr_solar_grand",    Name = "Steam King",              CartId = "cart_celestial", Rarity = "Secret",    Chance = 45,   IsBest = false, ModelUnitId = "nightfall_knight",  Icon = "rbxassetid://96161277603007",  Dmg = 3.50, UpgGems = 120000 },
+	{ Id = "ldr_gold_augustus",  Name = "Necromancer King",        CartId = "cart_celestial", Rarity = "Secret",    Chance = 33.5, IsBest = false, ModelUnitId = "rune_sage",         Icon = "rbxassetid://76275760122732",  Coin = 3.85, UpgGems = 120000 },
+	{ Id = "ldr_chrono_seraph",  Name = "Shadow Queen",            CartId = "cart_celestial", Rarity = "Divine",    Chance = 20,   IsBest = false, ModelUnitId = "seraph_archer",     Icon = "rbxassetid://81901539456655",  Spd = 2.50, UpgGems = 150000 },
+	{ Id = "ldr_astral_oracle",  Name = "Necromancer Queen",       CartId = "cart_celestial", Rarity = "Divine",    Chance = 1,    IsBest = false, ModelUnitId = "dawn_enchantress",  Icon = "rbxassetid://91441354852487",  Drop = 3.00, UpgGems = 180000 },
+	{ Id = "ldr_divine_imp",     Name = "Archon Demigod",          CartId = "cart_celestial", Rarity = "Divine",    Chance = 0.5,  IsBest = true,  ModelUnitId = "sunblade_paladin",  Icon = "rbxassetid://106698847561733", Dmg = 4.20, Spd = 2.75, Coin = 4.50, Drop = 3.25, UpgGems = 240000 },
 }
 
 Leaders.List = {} :: { LeaderDef }
@@ -271,6 +271,13 @@ function Leaders.FormatBuffSummary(leaderId: string, level: number?): string
 	if b.CoinMult > 1.001 then table.insert(parts, string.format("%.2fx Coins", b.CoinMult)) end
 	if b.DropMult > 1.001 then table.insert(parts, string.format("%.2fx Drops", b.DropMult)) end
 	return table.concat(parts, " • ")
+end
+
+function Leaders.FormatChance(chance: number): string
+	if math.abs(chance - math.floor(chance)) < 0.001 then
+		return string.format("%d%%", math.floor(chance + 0.5))
+	end
+	return string.format("%.1f%%", chance)
 end
 
 function Leaders.FormatShortTag(leaderId: string): string
