@@ -9,7 +9,6 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Units = require(Shared:WaitForChild("Units"))
-local HeroModels = require(Shared:WaitForChild("HeroModels"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
 local UIBuilder = {}
@@ -105,33 +104,44 @@ local function ensureModalScale(frame: Frame): UIScale
 	return sc
 end
 
--- Live 3D Stud Minifigure Preview inside a ViewportFrame
-local function createHeroViewport(parent: Instance, unitId: string, size: UDim2, pos: UDim2, silhouette: boolean?)
-	local vp = Instance.new("ViewportFrame")
-	vp.Name = "HeroPreview"
-	vp.Size = size
-	vp.Position = pos
-	vp.BackgroundTransparency = 1
-	vp.Ambient = Color3.fromRGB(185, 195, 215)
-	vp.LightColor = Color3.fromRGB(255, 248, 232)
-	vp.LightDirection = Vector3.new(-1, -1.4, -1)
-	vp.ImageColor3 = if silhouette then Color3.fromRGB(18, 20, 28) else Color3.fromRGB(255, 255, 255)
-	vp.ZIndex = 2
-	vp.Parent = parent
+local function addCardSunburst(parent: GuiObject, rayColor: Color3, transparency: number?)
+	local holder = Instance.new("Frame")
+	holder.Name = "Sunburst"
+	holder.Size = UDim2.fromScale(1, 1)
+	holder.BackgroundTransparency = 1
+	holder.ClipsDescendants = true
+	holder.ZIndex = 1
+	holder.Parent = parent
 
-	local wm = Instance.new("WorldModel")
-	wm.Parent = vp
+	for i = 0, 5 do
+		local beam = Instance.new("Frame")
+		beam.AnchorPoint = Vector2.new(0.5, 0.5)
+		beam.Position = UDim2.fromScale(0.5, 0.5)
+		beam.Size = UDim2.fromScale(0.14, 2.2)
+		beam.Rotation = i * 30
+		beam.BackgroundColor3 = rayColor
+		beam.BackgroundTransparency = transparency or 0.80
+		beam.BorderSizePixel = 0
+		beam.ZIndex = 1
+		beam.Parent = holder
+	end
+	return holder
+end
 
-	local hero = HeroModels.BuildCharacter(unitId, Vector3.new(0, 0, 0))
-	hero.Parent = wm
-
-	local cam = Instance.new("Camera")
-	cam.FieldOfView = 36
-	cam.CFrame = CFrame.lookAt(Vector3.new(3.2, 4.4, -7.8), Vector3.new(0, 3.1, 0))
-	cam.Parent = vp
-	vp.CurrentCamera = cam
-
-	return vp
+-- Crisp 2D Uploaded Hero Portrait (Full color when unlocked, pitch-black silhouette when locked!)
+local function createHeroPortrait(parent: Instance, unitId: string, size: UDim2, pos: UDim2, silhouette: boolean?, zIndex: number?): ImageLabel
+	local def = Units.ById[unitId] or Units.List[1]
+	local img = Instance.new("ImageLabel")
+	img.Name = "HeroPortrait"
+	img.Size = size
+	img.Position = pos
+	img.BackgroundTransparency = 1
+	img.Image = def.Icon
+	img.ScaleType = Enum.ScaleType.Fit
+	img.ImageColor3 = if silhouette then Color3.fromRGB(0, 0, 0) else Color3.fromRGB(255, 255, 255)
+	img.ZIndex = zIndex or 3
+	img.Parent = parent
+	return img
 end
 
 local function makeGridTile(props: {
@@ -189,7 +199,7 @@ local function makeGridTile(props: {
 	lbl.Size = UDim2.new(1, -4, 0, 22)
 	lbl.Position = UDim2.new(0, 2, 1, -24)
 	lbl.BackgroundTransparency = 1
-	lbl.Font = Enum.Font.FredokaOne
+	lbl.Font = Enum.Font.Cartoon
 	lbl.Text = props.Label
 	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	lbl.TextScaled = true
@@ -281,17 +291,25 @@ local function makeCleanStatRow(parent: Instance, name: string, iconImage: strin
 
 	local lbl = Instance.new("TextLabel")
 	lbl.Name = "Value"
-	lbl.Size = UDim2.new(1, -(sz + 12), 0, 48)
-	lbl.Position = UDim2.new(0, sz + 12, 0.5, -24)
+	lbl.Size = UDim2.new(1, -(sz + 12), 0, 50)
+	lbl.Position = UDim2.new(0, sz + 12, 0.5, -25)
 	lbl.BackgroundTransparency = 1
-	lbl.Font = Enum.Font.FredokaOne
+	lbl.Font = Enum.Font.Cartoon
 	lbl.Text = initialText
-	lbl.TextColor3 = textColor
+	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	lbl.TextXAlignment = Enum.TextXAlignment.Left
 	lbl.TextScaled = true
 	lbl.ZIndex = 2
 	lbl.Parent = row
-	textOutline(lbl, 3.8)
+	textOutline(lbl, 4.4)
+
+	local h, s, v = textColor:ToHSV()
+	local topTint = Color3.fromHSV(h, math.clamp(s * 0.58, 0, 1), 1)
+	local botTint = Color3.fromHSV(h, math.clamp(s * 1.05, 0, 1), math.clamp(v * 0.94, 0, 1))
+	local tGrad = Instance.new("UIGradient")
+	tGrad.Color = ColorSequence.new(topTint, botTint)
+	tGrad.Rotation = 90
+	tGrad.Parent = lbl
 
 	return {
 		Row = row,
@@ -299,7 +317,7 @@ local function makeCleanStatRow(parent: Instance, name: string, iconImage: strin
 		BaseLabelPos = lbl.Position,
 		RowScale = rowScale,
 		IconScale = iconScale,
-		BaseColor = textColor,
+		BaseColor = Color3.fromRGB(255, 255, 255),
 		Displayed = 0,
 		Target = 0,
 		ServerValue = 0,
@@ -398,7 +416,7 @@ local function makeButton(props: {
 	if props.Position then btn.Position = props.Position end
 	if props.Order then btn.LayoutOrder = props.Order end
 	btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	btn.Font = Enum.Font.FredokaOne
+	btn.Font = Enum.Font.Cartoon
 	btn.Text = props.Text
 	btn.TextTransparency = 1
 	btn.AutoButtonColor = true
@@ -414,7 +432,7 @@ local function makeButton(props: {
 	btnLabel.Size = UDim2.new(1, -16, 1, -8)
 	btnLabel.Position = UDim2.new(0, 8, 0, 4)
 	btnLabel.BackgroundTransparency = 1
-	btnLabel.Font = Enum.Font.FredokaOne
+	btnLabel.Font = Enum.Font.Cartoon
 	btnLabel.Text = props.Text
 	btnLabel.TextColor3 = Color3.fromRGB(255, 255, 255)
 	btnLabel.TextScaled = true
@@ -449,13 +467,14 @@ local function makeButton(props: {
 end
 
 local CARD_GRADIENTS: { [string]: { Color3 } } = {
-	Common = { Color3.fromRGB(160, 178, 204), Color3.fromRGB(98, 114, 142) },
-	Uncommon = { Color3.fromRGB(92, 226, 114), Color3.fromRGB(38, 144, 62) },
-	Rare = { Color3.fromRGB(82, 186, 255), Color3.fromRGB(34, 108, 212) },
-	Epic = { Color3.fromRGB(214, 112, 255), Color3.fromRGB(128, 44, 198) },
-	Legendary = { Color3.fromRGB(255, 218, 78), Color3.fromRGB(234, 132, 28) },
-	Mythic = { Color3.fromRGB(255, 86, 142), Color3.fromRGB(168, 24, 78) },
-	Secret = { Color3.fromRGB(52, 248, 234), Color3.fromRGB(26, 52, 128) },
+	Common = { Units.RarityCardPalettes.Common.Top, Units.RarityCardPalettes.Common.Bottom },
+	Uncommon = { Units.RarityCardPalettes.Uncommon.Top, Units.RarityCardPalettes.Uncommon.Bottom },
+	Rare = { Units.RarityCardPalettes.Rare.Top, Units.RarityCardPalettes.Rare.Bottom },
+	Epic = { Units.RarityCardPalettes.Epic.Top, Units.RarityCardPalettes.Epic.Bottom },
+	Legendary = { Units.RarityCardPalettes.Legendary.Top, Units.RarityCardPalettes.Legendary.Bottom },
+	Mythic = { Units.RarityCardPalettes.Mythic.Top, Units.RarityCardPalettes.Mythic.Bottom },
+	Secret = { Units.RarityCardPalettes.Secret.Top, Units.RarityCardPalettes.Secret.Bottom },
+	Divine = { Units.RarityCardPalettes.Divine.Top, Units.RarityCardPalettes.Divine.Bottom },
 }
 
 function UIBuilder.Create(callbacks: {
@@ -674,7 +693,7 @@ function UIBuilder.Create(callbacks: {
 	bpCountBadge.Size = UDim2.fromOffset(22, 16)
 	bpCountBadge.Position = UDim2.new(1, -18, 0, -5)
 	bpCountBadge.BackgroundColor3 = Color3.fromRGB(28, 36, 54)
-	bpCountBadge.Font = Enum.Font.FredokaOne
+	bpCountBadge.Font = Enum.Font.Cartoon
 	bpCountBadge.Text = "0"
 	bpCountBadge.TextColor3 = Color3.fromRGB(255, 232, 92)
 	bpCountBadge.TextScaled = true
@@ -725,201 +744,242 @@ function UIBuilder.Create(callbacks: {
 	lpsLayout.Parent = lobbyPartySlots
 
 	-- ============================================================
-	-- MODAL 1: HERO INDEX MODAL (ALL 7 RARITIES: Common -> Secret, Centered!)
+	-- MODAL 1: HERO INDEX MODAL (1:1 Reference — Unified 4-Col Grid, All 56 Heroes, 8 Rarities!)
 	-- ============================================================
 	local indexModal = Instance.new("Frame")
 	indexModal.Name = "IndexModal"
 	indexModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	indexModal.Size = UDim2.fromOffset(660, 490)
+	indexModal.Size = UDim2.fromOffset(680, 520)
 	indexModal.Position = UDim2.fromScale(0.5, 0.5)
-	indexModal.BackgroundColor3 = Color3.fromRGB(48, 28, 86)
+	indexModal.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
+	indexModal.BackgroundTransparency = 0.08
 	indexModal.Visible = false
 	indexModal.ZIndex = 6
 	indexModal.Parent = gui
-	corner(indexModal, 18)
-	borderStroke(indexModal, Color3.fromRGB(204, 116, 255), 4.5)
-	addStudOverlay(indexModal, 24, 0.84, 18, Color3.fromRGB(255, 255, 255))
+	corner(indexModal, 12)
+	borderStroke(indexModal, Color3.fromRGB(10, 12, 18), 4.5)
 	ensureModalScale(indexModal)
 
+	-- Bright Cyan-Blue Classic-Stud Top Header (Book Icon + "Index" + "X/56" + Red "X")
+	local idxHeader = Instance.new("Frame")
+	idxHeader.Name = "IndexHeader"
+	idxHeader.Size = UDim2.new(1, 0, 0, 62)
+	idxHeader.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	idxHeader.ClipsDescendants = true
+	idxHeader.ZIndex = 7
+	idxHeader.Parent = indexModal
+	corner(idxHeader, 10)
+	addButtonGradient(idxHeader, Color3.fromRGB(58, 214, 255), Color3.fromRGB(26, 134, 252))
+	addStudOverlay(idxHeader, 20, 0.80, 10, Color3.fromRGB(0, 0, 0))
+
+	local idxHeaderDivider = Instance.new("Frame")
+	idxHeaderDivider.Size = UDim2.new(1, 0, 0, 4)
+	idxHeaderDivider.Position = UDim2.new(0, 0, 1, -4)
+	idxHeaderDivider.BackgroundColor3 = Color3.fromRGB(10, 12, 18)
+	idxHeaderDivider.BorderSizePixel = 0
+	idxHeaderDivider.ZIndex = 9
+	idxHeaderDivider.Parent = idxHeader
+
+	local idxBookIco = Instance.new("ImageLabel")
+	idxBookIco.Size = UDim2.fromOffset(44, 44)
+	idxBookIco.Position = UDim2.new(0, 16, 0.5, -22)
+	idxBookIco.BackgroundTransparency = 1
+	idxBookIco.Image = ICONS.Index
+	idxBookIco.ScaleType = Enum.ScaleType.Fit
+	idxBookIco.ZIndex = 8
+	idxBookIco.Parent = idxHeader
+
 	local idxTitle = Instance.new("TextLabel")
-	idxTitle.Size = UDim2.new(0, 260, 0, 40)
-	idxTitle.Position = UDim2.new(0, 18, 0, 10)
+	idxTitle.Size = UDim2.new(0, 240, 0, 42)
+	idxTitle.Position = UDim2.new(0, 68, 0.5, -21)
 	idxTitle.BackgroundTransparency = 1
-	idxTitle.Font = Enum.Font.FredokaOne
-	idxTitle.Text = "HERO INDEX"
-	idxTitle.TextColor3 = Color3.fromRGB(228, 164, 255)
+	idxTitle.Font = Enum.Font.Cartoon
+	idxTitle.Text = "Index"
+	idxTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 	idxTitle.TextXAlignment = Enum.TextXAlignment.Left
 	idxTitle.TextScaled = true
-	idxTitle.ZIndex = 3
-	idxTitle.Parent = indexModal
-	textOutline(idxTitle, 2.5)
+	idxTitle.ZIndex = 8
+	idxTitle.Parent = idxHeader
+	textOutline(idxTitle, 3.6)
 
 	local idxCountLbl = Instance.new("TextLabel")
-	idxCountLbl.Size = UDim2.new(0, 260, 0, 32)
-	idxCountLbl.Position = UDim2.new(1, -320, 0, 14)
-	idxCountLbl.BackgroundColor3 = Color3.fromRGB(24, 16, 46)
-	idxCountLbl.Font = Enum.Font.FredokaOne
-	idxCountLbl.Text = string.format("Discovered: 0 / %d", #Units.List)
-	idxCountLbl.TextColor3 = Color3.fromRGB(255, 230, 96)
+	idxCountLbl.Size = UDim2.new(0, 140, 0, 40)
+	idxCountLbl.Position = UDim2.new(1, -206, 0.5, -20)
+	idxCountLbl.BackgroundTransparency = 1
+	idxCountLbl.Font = Enum.Font.Cartoon
+	idxCountLbl.Text = string.format("0/%d", #Units.List)
+	idxCountLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	idxCountLbl.TextXAlignment = Enum.TextXAlignment.Right
 	idxCountLbl.TextScaled = true
-	idxCountLbl.ZIndex = 3
-	idxCountLbl.Parent = indexModal
-	corner(idxCountLbl, 10)
-	borderStroke(idxCountLbl, Color3.fromRGB(186, 98, 255), 2.5)
-	textOutline(idxCountLbl, 2)
+	idxCountLbl.ZIndex = 8
+	idxCountLbl.Parent = idxHeader
+	textOutline(idxCountLbl, 3.6)
 
-	local idxClose = makeButton({ Name = "CloseIndex", Text = "X", Size = UDim2.fromOffset(38, 38), Position = UDim2.new(1, -48, 0, 11), Color = Color3.fromRGB(224, 72, 78), Parent = indexModal })
-	idxClose.ZIndex = 4
+	local idxClose = makeButton({
+		Name = "CloseIndex",
+		Text = "X",
+		Size = UDim2.fromOffset(44, 44),
+		Position = UDim2.new(1, -56, 0.5, -22),
+		Color = Color3.fromRGB(252, 86, 86),
+		BottomColor = Color3.fromRGB(214, 42, 46),
+		OutlineColor = Color3.fromRGB(12, 14, 20),
+		Parent = idxHeader,
+	})
+	idxClose.ZIndex = 9
 
+	-- Unified 4-Column Scrolling Grid (NO separate rarity banners — color-coded per card!)
 	local indexScroll = Instance.new("ScrollingFrame")
 	indexScroll.Name = "IndexScroll"
-	indexScroll.Size = UDim2.new(1, -28, 1, -68)
-	indexScroll.Position = UDim2.new(0, 14, 0, 58)
+	indexScroll.Size = UDim2.new(1, -24, 1, -150)
+	indexScroll.Position = UDim2.new(0, 12, 0, 70)
 	indexScroll.BackgroundTransparency = 1
 	indexScroll.BorderSizePixel = 0
 	indexScroll.ScrollBarThickness = 8
-	indexScroll.ScrollBarImageColor3 = Color3.fromRGB(204, 116, 255)
+	indexScroll.ScrollBarImageColor3 = Color3.fromRGB(98, 198, 255)
 	indexScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	indexScroll.CanvasSize = UDim2.fromOffset(0, 0)
-	indexScroll.ZIndex = 2
+	indexScroll.ZIndex = 7
 	indexScroll.Parent = indexModal
 
-	local idxScrollLayout = Instance.new("UIListLayout")
-	idxScrollLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	idxScrollLayout.Padding = UDim.new(0, 12)
-	idxScrollLayout.Parent = indexScroll
+	local idxGridPad = Instance.new("UIPadding")
+	idxGridPad.PaddingTop = UDim.new(0, 8)
+	idxGridPad.PaddingBottom = UDim.new(0, 12)
+	idxGridPad.PaddingLeft = UDim.new(0, 10)
+	idxGridPad.PaddingRight = UDim.new(0, 10)
+	idxGridPad.Parent = indexScroll
 
-	local indexCardRefs: { [string]: { NameLbl: TextLabel, SubLbl: TextLabel, PriceLbl: TextLabel, Viewport: ViewportFrame, Stroke: UIStroke } } = {}
+	local idxGridLayout = Instance.new("UIGridLayout")
+	idxGridLayout.CellSize = UDim2.fromOffset(146, 162)
+	idxGridLayout.CellPadding = UDim2.fromOffset(12, 14)
+	idxGridLayout.FillDirection = Enum.FillDirection.Horizontal
+	idxGridLayout.FillDirectionMaxCells = 4
+	idxGridLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	idxGridLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	idxGridLayout.Parent = indexScroll
 
-	for rOrder, rarity in ipairs(Units.RarityOrder) do
-		local unitsInRarity = {}
-		for _, u in ipairs(Units.List) do
-			if u.Rarity == rarity then
-				table.insert(unitsInRarity, u)
-			end
-		end
-		if #unitsInRarity == 0 then continue end
+	local indexCardRefs: { [string]: { NameLbl: TextLabel, Portrait: ImageLabel } } = {}
 
-		local rCol = Units.RarityColors[rarity] or Color3.fromRGB(200, 200, 200)
-		local cols = CARD_GRADIENTS[rarity] or CARD_GRADIENTS.Common
+	for uIdx, unit in ipairs(Units.List) do
+		local pal = Units.RarityCardPalettes[unit.Rarity] or Units.RarityCardPalettes.Common
+		local rarTextCol = Units.RarityColors[unit.Rarity] or Color3.fromRGB(255, 255, 255)
 
-		local section = Instance.new("Frame")
-		section.Name = "RaritySection_" .. rarity
-		section.LayoutOrder = rOrder
-		section.Size = UDim2.new(1, -12, 0, 0)
-		section.AutomaticSize = Enum.AutomaticSize.Y
-		section.BackgroundTransparency = 1
-		section.Parent = indexScroll
+		local card = Instance.new("Frame")
+		card.Name = "IdxCard_" .. unit.Id
+		card.LayoutOrder = uIdx
+		card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		card.ClipsDescendants = true
+		card.ZIndex = 7
+		card.Parent = indexScroll
+		corner(card, 4)
+		borderStroke(card, Color3.fromRGB(12, 14, 20), 3.6)
 
-		local secLayout = Instance.new("UIListLayout")
-		secLayout.SortOrder = Enum.SortOrder.LayoutOrder
-		secLayout.Padding = UDim.new(0, 8)
-		secLayout.Parent = section
+		addButtonGradient(card, pal.Top, pal.Bottom)
+		addCardSunburst(card, pal.Ray, if unit.Rarity == "Secret" then 0.86 elseif unit.Rarity == "Divine" then 0.72 else 0.78)
+		addStudOverlay(card, 18, if unit.Rarity == "Divine" then 0.88 elseif unit.Rarity == "Secret" then 0.80 else 0.82, 4, Color3.fromRGB(0, 0, 0))
 
-		-- Rarity Banner Header
-		local header = Instance.new("Frame")
-		header.LayoutOrder = 1
-		header.Size = UDim2.new(1, 0, 0, 32)
-		header.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-		header.Parent = section
-		corner(header, 8)
-		borderStroke(header, Color3.fromRGB(18, 20, 32), 2.5)
-		addButtonGradient(header, cols[1], cols[2])
-		addStudOverlay(header, 16, 0.78, 8, Color3.fromRGB(0, 0, 0))
+		-- Top: Hero Name if unlocked, OR "???" if locked!
+		local nm = Instance.new("TextLabel")
+		nm.Name = "HeroName"
+		nm.Size = UDim2.new(1, -8, 0, 24)
+		nm.Position = UDim2.new(0, 4, 0, 2)
+		nm.BackgroundTransparency = 1
+		nm.Font = Enum.Font.Cartoon
+		nm.Text = "???"
+		nm.TextColor3 = Color3.fromRGB(255, 255, 255)
+		nm.TextScaled = true
+		nm.ZIndex = 10
+		nm.Parent = card
+		textOutline(nm, 3.0)
 
-		local hLbl = Instance.new("TextLabel")
-		hLbl.Size = UDim2.new(1, -16, 1, -4)
-		hLbl.Position = UDim2.new(0, 10, 0, 2)
-		hLbl.BackgroundTransparency = 1
-		hLbl.Font = Enum.Font.FredokaOne
-		hLbl.Text = string.upper(rarity)
-		hLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-		hLbl.TextXAlignment = Enum.TextXAlignment.Left
-		hLbl.TextScaled = true
-		hLbl.ZIndex = 3
-		hLbl.Parent = header
-		textOutline(hLbl, 2.2)
+		-- Center: Uploaded 2D Portrait (Pitch-black silhouette until discovered!)
+		local portrait = createHeroPortrait(card, unit.Id, UDim2.new(1, -14, 0, 92), UDim2.new(0, 7, 0, 23), true, 9)
 
-		-- Grid of Heroes in this Rarity
-		local grid = Instance.new("Frame")
-		grid.LayoutOrder = 2
-		grid.Size = UDim2.new(1, 0, 0, 0)
-		grid.AutomaticSize = Enum.AutomaticSize.Y
-		grid.BackgroundTransparency = 1
-		grid.Parent = section
+		-- Lower: Rarity Title (color-coded with bold black outline)
+		local rarLbl = Instance.new("TextLabel")
+		rarLbl.Name = "RarityLabel"
+		rarLbl.Size = UDim2.new(1, -8, 0, 24)
+		rarLbl.Position = UDim2.new(0, 4, 1, -46)
+		rarLbl.BackgroundTransparency = 1
+		rarLbl.Font = Enum.Font.Cartoon
+		rarLbl.Text = unit.Rarity
+		rarLbl.TextColor3 = rarTextCol
+		rarLbl.TextScaled = true
+		rarLbl.ZIndex = 10
+		rarLbl.Parent = card
+		textOutline(rarLbl, 3.0)
 
-		local gLayout = Instance.new("UIGridLayout")
-		gLayout.CellSize = UDim2.fromOffset(192, 162)
-		gLayout.CellPadding = UDim2.fromOffset(10, 10)
-		gLayout.SortOrder = Enum.SortOrder.LayoutOrder
-		gLayout.Parent = grid
+		-- Bottom: Chance ("1 in 3", "1 in 5M", "1 in 35M") right under Rarity Title!
+		local chanceLbl = Instance.new("TextLabel")
+		chanceLbl.Name = "ChanceLabel"
+		chanceLbl.Size = UDim2.new(1, -8, 0, 21)
+		chanceLbl.Position = UDim2.new(0, 4, 1, -23)
+		chanceLbl.BackgroundTransparency = 1
+		chanceLbl.Font = Enum.Font.Cartoon
+		chanceLbl.Text = unit.OneInLabel
+		chanceLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+		chanceLbl.TextScaled = true
+		chanceLbl.ZIndex = 10
+		chanceLbl.Parent = card
+		textOutline(chanceLbl, 2.8)
 
-		for uIdx, unit in ipairs(unitsInRarity) do
-			local card = Instance.new("Frame")
-			card.Name = "IdxCard_" .. unit.Id
-			card.LayoutOrder = uIdx
-			card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-			card.Parent = grid
-			corner(card, 12)
-
-			local st = Instance.new("UIStroke")
-			st.Color = rCol
-			st.Thickness = 3.5
-			st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-			st.Parent = card
-
-			addButtonGradient(card, cols[1], cols[2])
-			addStudOverlay(card, 16, 0.78, 12, Color3.fromRGB(0, 0, 0))
-
-			local nm = Instance.new("TextLabel")
-			nm.Size = UDim2.new(1, -10, 0, 24)
-			nm.Position = UDim2.new(0, 5, 0, 4)
-			nm.BackgroundTransparency = 1
-			nm.Font = Enum.Font.FredokaOne
-			nm.Text = "???"
-			nm.TextColor3 = Color3.fromRGB(255, 255, 255)
-			nm.TextScaled = true
-			nm.ZIndex = 3
-			nm.Parent = card
-			textOutline(nm, 2.2)
-
-			local vp = createHeroViewport(card, unit.Id, UDim2.new(1, -12, 0, 88), UDim2.new(0, 6, 0, 26), true)
-
-			local sub = Instance.new("TextLabel")
-			sub.Size = UDim2.new(1, -10, 0, 20)
-			sub.Position = UDim2.new(0, 5, 1, -46)
-			sub.BackgroundTransparency = 1
-			sub.Font = Enum.Font.GothamBold
-			sub.Text = string.format("%.2f%% Chance", unit.Odds)
-			sub.TextColor3 = Color3.fromRGB(238, 244, 255)
-			sub.TextScaled = true
-			sub.ZIndex = 3
-			sub.Parent = card
-			textOutline(sub, 1.8)
-
-			local price = Instance.new("TextLabel")
-			price.Size = UDim2.new(1, -12, 0, 22)
-			price.Position = UDim2.new(0, 6, 1, -26)
-			price.BackgroundColor3 = Color3.fromRGB(20, 24, 38)
-			price.BackgroundTransparency = 0.25
-			price.Font = Enum.Font.FredokaOne
-			price.Text = string.format("Base: %s Coins", Constants.FormatNumber(unit.BasePrice))
-			price.TextColor3 = Color3.fromRGB(255, 224, 72)
-			price.TextScaled = true
-			price.ZIndex = 3
-			price.Parent = card
-			corner(price, 6)
-			textOutline(price, 1.8)
-
-			indexCardRefs[unit.Id] = {
-				NameLbl = nm,
-				SubLbl = sub,
-				PriceLbl = price,
-				Viewport = vp,
-				Stroke = st,
-			}
-		end
+		indexCardRefs[unit.Id] = {
+			NameLbl = nm,
+			Portrait = portrait,
+		}
 	end
+
+	-- Bottom Luck Milestone Footer ("Find 5 heroes for +5% Luck (now +X%)" + Green Progress Bar!)
+	local idxFooter = Instance.new("Frame")
+	idxFooter.Name = "IndexLuckFooter"
+	idxFooter.Size = UDim2.new(1, -24, 0, 68)
+	idxFooter.Position = UDim2.new(0, 12, 1, -76)
+	idxFooter.BackgroundColor3 = Color3.fromRGB(20, 22, 30)
+	idxFooter.ZIndex = 8
+	idxFooter.Parent = indexModal
+	corner(idxFooter, 6)
+	borderStroke(idxFooter, Color3.fromRGB(10, 12, 18), 3)
+
+	local idxMilestoneTitle = Instance.new("TextLabel")
+	idxMilestoneTitle.Size = UDim2.new(1, -16, 0, 24)
+	idxMilestoneTitle.Position = UDim2.new(0, 8, 0, 5)
+	idxMilestoneTitle.BackgroundTransparency = 1
+	idxMilestoneTitle.Font = Enum.Font.Cartoon
+	idxMilestoneTitle.Text = "Find 5 heroes for +5% Luck  (now +0%)"
+	idxMilestoneTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+	idxMilestoneTitle.TextScaled = true
+	idxMilestoneTitle.ZIndex = 9
+	idxMilestoneTitle.Parent = idxFooter
+	textOutline(idxMilestoneTitle, 2.6)
+
+	local idxBarTrack = Instance.new("Frame")
+	idxBarTrack.Size = UDim2.new(1, -24, 0, 26)
+	idxBarTrack.Position = UDim2.new(0, 12, 1, -33)
+	idxBarTrack.BackgroundColor3 = Color3.fromRGB(12, 14, 20)
+	idxBarTrack.ClipsDescendants = true
+	idxBarTrack.ZIndex = 9
+	idxBarTrack.Parent = idxFooter
+	corner(idxBarTrack, 5)
+	borderStroke(idxBarTrack, Color3.fromRGB(8, 10, 14), 2.5)
+
+	local idxBarFill = Instance.new("Frame")
+	idxBarFill.Size = UDim2.fromScale(0, 1)
+	idxBarFill.BackgroundColor3 = Color3.fromRGB(128, 246, 62)
+	idxBarFill.BorderSizePixel = 0
+	idxBarFill.ZIndex = 9
+	idxBarFill.Parent = idxBarTrack
+	corner(idxBarFill, 4)
+	addButtonGradient(idxBarFill, Color3.fromRGB(172, 255, 62), Color3.fromRGB(72, 212, 48))
+
+	local idxBarLbl = Instance.new("TextLabel")
+	idxBarLbl.Size = UDim2.fromScale(1, 1)
+	idxBarLbl.BackgroundTransparency = 1
+	idxBarLbl.Font = Enum.Font.Cartoon
+	idxBarLbl.Text = "0/5"
+	idxBarLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	idxBarLbl.TextScaled = true
+	idxBarLbl.ZIndex = 10
+	idxBarLbl.Parent = idxBarTrack
+	textOutline(idxBarLbl, 2.4)
 
 	-- ============================================================
 	-- MODAL 2: MY TROOPS MODAL (1:1 Reference "MY KNIGHTS" — Deployed Battle Units ONLY!)
@@ -961,7 +1021,7 @@ function UIBuilder.Create(callbacks: {
 	pTitle.Size = UDim2.new(1, -135, 0, 42)
 	pTitle.Position = UDim2.new(0, 70, 0.5, -21)
 	pTitle.BackgroundTransparency = 1
-	pTitle.Font = Enum.Font.FredokaOne
+	pTitle.Font = Enum.Font.Cartoon
 	pTitle.Text = "MY TROOPS"
 	pTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 	pTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -985,7 +1045,7 @@ function UIBuilder.Create(callbacks: {
 	troopsCountLbl.Size = UDim2.new(1, -142, 0, 34)
 	troopsCountLbl.Position = UDim2.new(0, 4, 0, 2)
 	troopsCountLbl.BackgroundTransparency = 1
-	troopsCountLbl.Font = Enum.Font.FredokaOne
+	troopsCountLbl.Font = Enum.Font.Cartoon
 	troopsCountLbl.Text = "0 Troops on Battle"
 	troopsCountLbl.TextColor3 = Color3.fromRGB(238, 244, 255)
 	troopsCountLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -1040,7 +1100,7 @@ function UIBuilder.Create(callbacks: {
 	inspName.Size = UDim2.new(1, -16, 0, 32)
 	inspName.Position = UDim2.new(0, 8, 0, 8)
 	inspName.BackgroundTransparency = 1
-	inspName.Font = Enum.Font.FredokaOne
+	inspName.Font = Enum.Font.Cartoon
 	inspName.Text = "No Troop Selected"
 	inspName.TextColor3 = Color3.fromRGB(255, 255, 255)
 	inspName.TextScaled = true
@@ -1052,7 +1112,7 @@ function UIBuilder.Create(callbacks: {
 	inspRarity.Size = UDim2.new(1, -16, 0, 20)
 	inspRarity.Position = UDim2.new(0, 8, 0, 40)
 	inspRarity.BackgroundTransparency = 1
-	inspRarity.Font = Enum.Font.FredokaOne
+	inspRarity.Font = Enum.Font.Cartoon
 	inspRarity.Text = "Deploy units from Hotbar!"
 	inspRarity.TextColor3 = Color3.fromRGB(168, 184, 212)
 	inspRarity.TextScaled = true
@@ -1080,7 +1140,7 @@ function UIBuilder.Create(callbacks: {
 	inspStatsLbl.Size = UDim2.new(1, -14, 1, -10)
 	inspStatsLbl.Position = UDim2.new(0, 7, 0, 5)
 	inspStatsLbl.BackgroundTransparency = 1
-	inspStatsLbl.Font = Enum.Font.FredokaOne
+	inspStatsLbl.Font = Enum.Font.Cartoon
 	inspStatsLbl.Text = "LEVEL: -\nDAMAGE: -"
 	inspStatsLbl.TextColor3 = Color3.fromRGB(255, 232, 128)
 	inspStatsLbl.TextScaled = true
@@ -1136,7 +1196,7 @@ function UIBuilder.Create(callbacks: {
 	bpTitle.Size = UDim2.new(0.45, 0, 1, 0)
 	bpTitle.Position = UDim2.new(0, 8, 0, 0)
 	bpTitle.BackgroundTransparency = 1
-	bpTitle.Font = Enum.Font.FredokaOne
+	bpTitle.Font = Enum.Font.Cartoon
 	bpTitle.Text = "BACKPACK"
 	bpTitle.TextColor3 = Color3.fromRGB(255, 224, 92)
 	bpTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1149,7 +1209,7 @@ function UIBuilder.Create(callbacks: {
 	bpSubLbl.Size = UDim2.new(0.42, 0, 0.72, 0)
 	bpSubLbl.Position = UDim2.new(0.45, 0, 0.14, 0)
 	bpSubLbl.BackgroundTransparency = 1
-	bpSubLbl.Font = Enum.Font.GothamBold
+	bpSubLbl.Font = Enum.Font.Cartoon
 	bpSubLbl.Text = "Click unit to Equip / Unequip Hotbar"
 	bpSubLbl.TextColor3 = Color3.fromRGB(196, 214, 244)
 	bpSubLbl.TextScaled = true
@@ -1203,7 +1263,7 @@ function UIBuilder.Create(callbacks: {
 	aTitle.Size = UDim2.new(1, -70, 0, 40)
 	aTitle.Position = UDim2.new(0, 18, 0, 10)
 	aTitle.BackgroundTransparency = 1
-	aTitle.Font = Enum.Font.FredokaOne
+	aTitle.Font = Enum.Font.Cartoon
 	aTitle.Text = "FAST TELEPORT AREAS"
 	aTitle.TextColor3 = Color3.fromRGB(255, 224, 96)
 	aTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1254,7 +1314,7 @@ function UIBuilder.Create(callbacks: {
 	sTitle.Size = UDim2.new(1, -70, 0, 40)
 	sTitle.Position = UDim2.new(0, 18, 0, 10)
 	sTitle.BackgroundTransparency = 1
-	sTitle.Font = Enum.Font.FredokaOne
+	sTitle.Font = Enum.Font.Cartoon
 	sTitle.Text = "GEM STORE & PACKS (DEMO)"
 	sTitle.TextColor3 = Color3.fromRGB(255, 148, 198)
 	sTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1301,7 +1361,7 @@ function UIBuilder.Create(callbacks: {
 		tag.Size = UDim2.new(1, -12, 0, 20)
 		tag.Position = UDim2.new(0, 6, 0, 4)
 		tag.BackgroundTransparency = 1
-		tag.Font = Enum.Font.GothamBlack
+		tag.Font = Enum.Font.Cartoon
 		tag.Text = item.Tag
 		tag.TextColor3 = Color3.fromRGB(255, 242, 150)
 		tag.TextScaled = true
@@ -1322,7 +1382,7 @@ function UIBuilder.Create(callbacks: {
 		nm.Size = UDim2.new(1, -10, 0, 26)
 		nm.Position = UDim2.new(0, 5, 0, 94)
 		nm.BackgroundTransparency = 1
-		nm.Font = Enum.Font.FredokaOne
+		nm.Font = Enum.Font.Cartoon
 		nm.Text = item.Name
 		nm.TextColor3 = Color3.fromRGB(255, 255, 255)
 		nm.TextScaled = true
@@ -1370,7 +1430,7 @@ function UIBuilder.Create(callbacks: {
 	qTitle.Size = UDim2.new(1, -70, 0, 40)
 	qTitle.Position = UDim2.new(0, 18, 0, 10)
 	qTitle.BackgroundTransparency = 1
-	qTitle.Font = Enum.Font.FredokaOne
+	qTitle.Font = Enum.Font.Cartoon
 	qTitle.Text = "DAILY QUESTS"
 	qTitle.TextColor3 = Color3.fromRGB(142, 255, 162)
 	qTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1417,7 +1477,7 @@ function UIBuilder.Create(callbacks: {
 		qt.Size = UDim2.new(0.68, 0, 0, 26)
 		qt.Position = UDim2.new(0, 14, 0, 8)
 		qt.BackgroundTransparency = 1
-		qt.Font = Enum.Font.FredokaOne
+		qt.Font = Enum.Font.Cartoon
 		qt.Text = qd.Title
 		qt.TextColor3 = Color3.fromRGB(255, 255, 255)
 		qt.TextXAlignment = Enum.TextXAlignment.Left
@@ -1430,7 +1490,7 @@ function UIBuilder.Create(callbacks: {
 		rew.Size = UDim2.new(0.28, -12, 0, 26)
 		rew.Position = UDim2.new(0.72, 0, 0, 8)
 		rew.BackgroundTransparency = 1
-		rew.Font = Enum.Font.FredokaOne
+		rew.Font = Enum.Font.Cartoon
 		rew.Text = qd.Reward
 		rew.TextColor3 = Color3.fromRGB(255, 232, 92)
 		rew.TextXAlignment = Enum.TextXAlignment.Right
@@ -1460,7 +1520,7 @@ function UIBuilder.Create(callbacks: {
 		local progLbl = Instance.new("TextLabel")
 		progLbl.Size = UDim2.fromScale(1, 1)
 		progLbl.BackgroundTransparency = 1
-		progLbl.Font = Enum.Font.FredokaOne
+		progLbl.Font = Enum.Font.Cartoon
 		progLbl.Text = string.format("0 / %d", qd.Goal)
 		progLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 		progLbl.TextScaled = true
@@ -1492,7 +1552,7 @@ function UIBuilder.Create(callbacks: {
 	setTitle.Size = UDim2.new(1, -90, 0, 46)
 	setTitle.Position = UDim2.new(0, 22, 0, 10)
 	setTitle.BackgroundTransparency = 1
-	setTitle.Font = Enum.Font.FredokaOne
+	setTitle.Font = Enum.Font.Cartoon
 	setTitle.Text = "SETTINGS"
 	setTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
 	setTitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -1535,7 +1595,7 @@ function UIBuilder.Create(callbacks: {
 	musicLbl.Size = UDim2.new(0.55, 0, 0, 30)
 	musicLbl.Position = UDim2.new(0, 14, 0, 8)
 	musicLbl.BackgroundTransparency = 1
-	musicLbl.Font = Enum.Font.FredokaOne
+	musicLbl.Font = Enum.Font.Cartoon
 	musicLbl.Text = "Jazz Music"
 	musicLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	musicLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -1582,7 +1642,7 @@ function UIBuilder.Create(callbacks: {
 	local volPctLbl = Instance.new("TextLabel")
 	volPctLbl.Size = UDim2.fromScale(1, 1)
 	volPctLbl.BackgroundTransparency = 1
-	volPctLbl.Font = Enum.Font.FredokaOne
+	volPctLbl.Font = Enum.Font.Cartoon
 	volPctLbl.Text = string.format("%d%%", math.floor(SoundController.GetMusicVolume() * 100 + 0.5))
 	volPctLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	volPctLbl.TextScaled = true
@@ -1620,7 +1680,7 @@ function UIBuilder.Create(callbacks: {
 	trackHeader.Size = UDim2.new(1, -126, 0, 20)
 	trackHeader.Position = UDim2.new(0, 14, 0, 6)
 	trackHeader.BackgroundTransparency = 1
-	trackHeader.Font = Enum.Font.GothamBold
+	trackHeader.Font = Enum.Font.Cartoon
 	trackHeader.Text = "NOW PLAYING"
 	trackHeader.TextColor3 = Color3.fromRGB(176, 208, 255)
 	trackHeader.TextXAlignment = Enum.TextXAlignment.Left
@@ -1632,7 +1692,7 @@ function UIBuilder.Create(callbacks: {
 	trackNameLbl.Size = UDim2.new(1, -126, 0, 28)
 	trackNameLbl.Position = UDim2.new(0, 14, 0, 28)
 	trackNameLbl.BackgroundTransparency = 1
-	trackNameLbl.Font = Enum.Font.FredokaOne
+	trackNameLbl.Font = Enum.Font.Cartoon
 	trackNameLbl.Text = SoundController.GetCurrentTrackName()
 	trackNameLbl.TextColor3 = Color3.fromRGB(255, 240, 152)
 	trackNameLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -1666,7 +1726,7 @@ function UIBuilder.Create(callbacks: {
 	sfxLbl.Size = UDim2.new(0.62, 0, 0, 32)
 	sfxLbl.Position = UDim2.new(0, 14, 0.5, -16)
 	sfxLbl.BackgroundTransparency = 1
-	sfxLbl.Font = Enum.Font.FredokaOne
+	sfxLbl.Font = Enum.Font.Cartoon
 	sfxLbl.Text = "Sound Effects (SFX)"
 	sfxLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	sfxLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -1701,7 +1761,7 @@ function UIBuilder.Create(callbacks: {
 	shadLbl.Size = UDim2.new(0.62, 0, 0, 32)
 	shadLbl.Position = UDim2.new(0, 14, 0.5, -16)
 	shadLbl.BackgroundTransparency = 1
-	shadLbl.Font = Enum.Font.FredokaOne
+	shadLbl.Font = Enum.Font.Cartoon
 	shadLbl.Text = "Shadows"
 	shadLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	shadLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -1835,7 +1895,7 @@ function UIBuilder.Create(callbacks: {
 		t1.Size = UDim2.new(1, -140, 0, 28)
 		t1.Position = UDim2.new(0, 66, 0, 6)
 		t1.BackgroundTransparency = 1
-		t1.Font = Enum.Font.FredokaOne
+		t1.Font = Enum.Font.Cartoon
 		t1.Text = area.Title
 		t1.TextColor3 = Color3.fromRGB(255, 255, 255)
 		t1.TextXAlignment = Enum.TextXAlignment.Left
@@ -1848,7 +1908,7 @@ function UIBuilder.Create(callbacks: {
 		t2.Size = UDim2.new(1, -140, 0, 20)
 		t2.Position = UDim2.new(0, 66, 0, 35)
 		t2.BackgroundTransparency = 1
-		t2.Font = Enum.Font.GothamBold
+		t2.Font = Enum.Font.Cartoon
 		t2.Text = area.Sub
 		t2.TextColor3 = Color3.fromRGB(242, 248, 255)
 		t2.TextXAlignment = Enum.TextXAlignment.Left
@@ -1861,7 +1921,7 @@ function UIBuilder.Create(callbacks: {
 		tpBadge.Size = UDim2.fromOffset(64, 34)
 		tpBadge.Position = UDim2.new(1, -76, 0.5, -17)
 		tpBadge.BackgroundColor3 = Color3.fromRGB(20, 26, 40)
-		tpBadge.Font = Enum.Font.FredokaOne
+		tpBadge.Font = Enum.Font.Cartoon
 		tpBadge.Text = "GO"
 		tpBadge.TextColor3 = Color3.fromRGB(255, 255, 255)
 		tpBadge.TextScaled = true
@@ -1946,7 +2006,7 @@ function UIBuilder.Create(callbacks: {
 		lbl.Size = UDim2.fromOffset(560, 40)
 		lbl.Position = UDim2.new(0.5, 0, 0, 92)
 		lbl.BackgroundTransparency = 1
-		lbl.Font = Enum.Font.FredokaOne
+		lbl.Font = Enum.Font.Cartoon
 		lbl.Text = text
 		lbl.TextColor3 = Color3.fromRGB(255, 255, 255) -- Pure crisp white text!
 		lbl.TextScaled = true
@@ -2055,7 +2115,7 @@ function UIBuilder.Create(callbacks: {
 		inspRarity.TextColor3 = Units.RarityColors[u.Rarity] or Color3.fromRGB(255, 255, 255)
 		inspStatsLbl.Text = string.format("LEVEL: Lv.%d   •   SPOT #%d\nDMG: %d   •   %d DPS", entry.Level or 1, spotIdx or 1, st.Damage, dps)
 		inspPickUpBtn.Visible = true
-		createHeroViewport(inspViewportHolder, entry.UnitId, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), false)
+		createHeroPortrait(inspViewportHolder, entry.UnitId, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), false, 9)
 	end
 
 	function api.SetActiveHotbarSlot(slotIndex: number?)
@@ -2115,7 +2175,7 @@ function UIBuilder.Create(callbacks: {
 
 		bpCountBadge.Text = tostring(#invUnits)
 
-		-- Update Index Modal cards & Discovered count!
+		-- Update Index Modal cards, Discovered count & +5% Luck Milestone Bar!
 		local discoveredCount = 0
 		for _, unit in ipairs(Units.List) do
 			local isDiscovered = discoveredMap[unit.Id] == true or (ownedMap[unit.Id] or 0) > 0
@@ -2125,20 +2185,22 @@ function UIBuilder.Create(callbacks: {
 			local iref = indexCardRefs[unit.Id]
 			if iref then
 				if isDiscovered then
-					local lvl = levelsMap[unit.Id] or 1
-					iref.Viewport.ImageColor3 = Color3.fromRGB(255, 255, 255)
+					iref.Portrait.ImageColor3 = Color3.fromRGB(255, 255, 255)
 					iref.NameLbl.Text = unit.Name
-					iref.SubLbl.Text = string.format("Lv.%d  •  DMG %d", lvl, Units.GetStatsAtLevel(unit.Id, lvl).Damage)
-					iref.PriceLbl.Text = string.format("Base: %s Coins", Constants.FormatNumber(unit.BasePrice))
 				else
-					iref.Viewport.ImageColor3 = Color3.fromRGB(16, 18, 26)
+					iref.Portrait.ImageColor3 = Color3.fromRGB(0, 0, 0)
 					iref.NameLbl.Text = "???"
-					iref.SubLbl.Text = string.format("%.2f%% Chance", unit.Odds)
-					iref.PriceLbl.Text = string.format("Base: %s Coins", Constants.FormatNumber(unit.BasePrice))
 				end
 			end
 		end
-		idxCountLbl.Text = string.format("Discovered: %d / %d", discoveredCount, #Units.List)
+		idxCountLbl.Text = string.format("%d/%d", discoveredCount, #Units.List)
+		local milestones = math.floor(discoveredCount / 5)
+		local curLuckPct = milestones * 5
+		local nextTarget = math.min(#Units.List, (milestones + 1) * 5)
+		idxMilestoneTitle.Text = string.format("Find 5 heroes for +5%% Luck  (now +%d%%)", curLuckPct)
+		idxBarLbl.Text = string.format("%d/%d", discoveredCount, nextTarget)
+		local fillRatio = if discoveredCount >= #Units.List then 1 else math.clamp((discoveredCount - milestones * 5) / math.max(1, nextTarget - milestones * 5), 0, 1)
+		idxBarFill.Size = UDim2.fromScale(fillRatio, 1)
 
 		-- Update Quests Modal live progress bars!
 		for _, qr in ipairs(questRowRefs) do
@@ -2178,22 +2240,23 @@ function UIBuilder.Create(callbacks: {
 					card.ZIndex = 8
 					card.Parent = troopsScroll
 					corner(card, 10)
-					local cols = CARD_GRADIENTS[u.Rarity] or CARD_GRADIENTS.Common
-					addButtonGradient(card, cols[1], cols[2])
-					addStudOverlay(card, 16, 0.80, 10, Color3.fromRGB(0, 0, 0))
+					local pal = Units.RarityCardPalettes[u.Rarity] or Units.RarityCardPalettes.Common
+					addButtonGradient(card, pal.Top, pal.Bottom)
+					addCardSunburst(card, pal.Ray, 0.80)
+					addStudOverlay(card, 16, 0.82, 10, Color3.fromRGB(0, 0, 0))
 					borderStroke(card, Units.RarityColors[u.Rarity], 3)
 
 					local nm = Instance.new("TextLabel")
 					nm.Size = UDim2.new(1, -6, 0, 20); nm.Position = UDim2.new(0, 3, 0, 2)
-					nm.BackgroundTransparency = 1; nm.Font = Enum.Font.FredokaOne; nm.Text = u.Name
+					nm.BackgroundTransparency = 1; nm.Font = Enum.Font.Cartoon; nm.Text = u.Name
 					nm.TextColor3 = Color3.fromRGB(255, 255, 255); nm.TextScaled = true; nm.ZIndex = 9; nm.Parent = card
-					textOutline(nm, 2)
+					textOutline(nm, 2.2)
 
-					createHeroViewport(card, pe.UnitId, UDim2.new(1, -8, 0, 72), UDim2.new(0, 4, 0, 22), false)
+					createHeroPortrait(card, pe.UnitId, UDim2.new(1, -8, 0, 74), UDim2.new(0, 4, 0, 22), false, 9)
 
 					local lv = Instance.new("TextLabel")
 					lv.Size = UDim2.new(1, -6, 0, 22); lv.Position = UDim2.new(0, 3, 1, -24)
-					lv.BackgroundTransparency = 1; lv.Font = Enum.Font.FredokaOne; lv.Text = "Lv." .. tostring(pe.Level or 1)
+					lv.BackgroundTransparency = 1; lv.Font = Enum.Font.Cartoon; lv.Text = "Lv." .. tostring(pe.Level or 1)
 					lv.TextColor3 = Color3.fromRGB(255, 234, 112); lv.TextScaled = true; lv.ZIndex = 9; lv.Parent = card
 					textOutline(lv, 2)
 
@@ -2229,7 +2292,7 @@ function UIBuilder.Create(callbacks: {
 			if #invUnits == 0 then
 				local empty = Instance.new("TextLabel")
 				empty.Size = UDim2.fromOffset(380, 40)
-				empty.BackgroundTransparency = 1; empty.Font = Enum.Font.FredokaOne
+				empty.BackgroundTransparency = 1; empty.Font = Enum.Font.Cartoon
 				empty.Text = "Backpack Empty — Roll & buy heroes!"
 				empty.TextColor3 = Color3.fromRGB(168, 184, 212); empty.TextScaled = true; empty.ZIndex = 8; empty.Parent = backpackScroll
 			else
@@ -2248,17 +2311,17 @@ function UIBuilder.Create(callbacks: {
 						borderStroke(tile, if inHb then Color3.fromRGB(92, 255, 118) else (Units.RarityColors[u.Rarity] or Color3.fromRGB(140, 160, 190)), if inHb then 3.5 else 2.5)
 						addStudOverlay(tile, 14, 0.86, 10, Color3.fromRGB(255, 255, 255))
 
-						createHeroViewport(tile, inst.UnitId, UDim2.new(1, -6, 0, 58), UDim2.new(0, 3, 0, 4), false)
+						createHeroPortrait(tile, inst.UnitId, UDim2.new(1, -8, 0, 58), UDim2.new(0, 4, 0, 4), false, 9)
 
 						local lv = Instance.new("TextLabel")
 						lv.Size = UDim2.new(1, -6, 0, 16); lv.Position = UDim2.new(0, 3, 1, -34)
-						lv.BackgroundTransparency = 1; lv.Font = Enum.Font.FredokaOne; lv.Text = "Lv." .. tostring(inst.Level)
+						lv.BackgroundTransparency = 1; lv.Font = Enum.Font.Cartoon; lv.Text = "Lv." .. tostring(inst.Level)
 						lv.TextColor3 = Color3.fromRGB(255, 234, 112); lv.TextScaled = true; lv.ZIndex = 9; lv.Parent = tile
 						textOutline(lv, 1.8)
 
 						local nm = Instance.new("TextLabel")
 						nm.Size = UDim2.new(1, -6, 0, 18); nm.Position = UDim2.new(0, 3, 1, -19)
-						nm.BackgroundTransparency = 1; nm.Font = Enum.Font.FredokaOne; nm.Text = u.Name
+						nm.BackgroundTransparency = 1; nm.Font = Enum.Font.Cartoon; nm.Text = u.Name
 						nm.TextColor3 = Color3.fromRGB(255, 255, 255); nm.TextScaled = true; nm.ZIndex = 9; nm.Parent = tile
 						textOutline(nm, 1.8)
 
@@ -2266,7 +2329,7 @@ function UIBuilder.Create(callbacks: {
 							local tag = Instance.new("TextLabel")
 							tag.Size = UDim2.fromOffset(38, 15); tag.Position = UDim2.new(1, -40, 0, 2)
 							tag.BackgroundColor3 = Color3.fromRGB(36, 178, 66)
-							tag.Font = Enum.Font.FredokaOne; tag.Text = "BAR"; tag.TextColor3 = Color3.fromRGB(255, 255, 255)
+							tag.Font = Enum.Font.Cartoon; tag.Text = "BAR"; tag.TextColor3 = Color3.fromRGB(255, 255, 255)
 							tag.TextScaled = true; tag.ZIndex = 10; tag.Parent = tile
 							corner(tag, 4)
 						end
@@ -2319,7 +2382,7 @@ function UIBuilder.Create(callbacks: {
 				num.Size = UDim2.fromOffset(14, 14)
 				num.Position = UDim2.new(0, 3, 0, 2)
 				num.BackgroundTransparency = 1
-				num.Font = Enum.Font.FredokaOne
+				num.Font = Enum.Font.Cartoon
 				num.Text = tostring(slotIdx)
 				num.TextColor3 = Color3.fromRGB(220, 234, 255)
 				num.TextScaled = true
@@ -2353,7 +2416,7 @@ function UIBuilder.Create(callbacks: {
 					nm.Size = UDim2.new(1, -4, 0, 16)
 					nm.Position = UDim2.new(0, 2, 1, -18)
 					nm.BackgroundTransparency = 1
-					nm.Font = Enum.Font.FredokaOne
+					nm.Font = Enum.Font.Cartoon
 					nm.Text = weaponDef.Name
 					nm.TextColor3 = Color3.fromRGB(255, 255, 255)
 					nm.TextScaled = true
@@ -2375,14 +2438,13 @@ function UIBuilder.Create(callbacks: {
 						slotStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 						slotStroke.Parent = slot
 
-						local vp = createHeroViewport(slot, inst.UnitId, UDim2.new(1, -4, 0, 40), UDim2.new(0, 2, 0, 2), false)
-						vp.ZIndex = 2
+						createHeroPortrait(slot, inst.UnitId, UDim2.new(1, -6, 0, 40), UDim2.new(0, 3, 0, 2), false, 3)
 
 						local nm = Instance.new("TextLabel")
 						nm.Size = UDim2.new(1, -4, 0, 16)
 						nm.Position = UDim2.new(0, 2, 1, -18)
 						nm.BackgroundTransparency = 1
-						nm.Font = Enum.Font.FredokaOne
+						nm.Font = Enum.Font.Cartoon
 						nm.Text = "Lv." .. tostring(inst.Level)
 						nm.TextColor3 = Color3.fromRGB(255, 236, 112)
 						nm.TextScaled = true
@@ -2400,7 +2462,7 @@ function UIBuilder.Create(callbacks: {
 						local emptyLbl = Instance.new("TextLabel")
 						emptyLbl.Size = UDim2.fromScale(1, 1)
 						emptyLbl.BackgroundTransparency = 1
-						emptyLbl.Font = Enum.Font.FredokaOne
+						emptyLbl.Font = Enum.Font.Cartoon
 						emptyLbl.Text = "+"
 						emptyLbl.TextColor3 = Color3.fromRGB(112, 128, 158)
 						emptyLbl.TextScaled = true

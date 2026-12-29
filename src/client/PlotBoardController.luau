@@ -173,7 +173,7 @@ local function addStackedCoinsBadge(parent: Instance, size: UDim2, pos: UDim2, z
 			star.Size = UDim2.fromScale(0.92, 0.92)
 			star.Position = UDim2.fromScale(0.04, 0.02)
 			star.BackgroundTransparency = 1
-			star.Font = Enum.Font.FredokaOne
+			star.Font = Enum.Font.Cartoon
 			star.Text = "★"
 			star.TextColor3 = Color3.fromRGB(255, 246, 152)
 			star.TextScaled = true
@@ -377,7 +377,7 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 	titleLbl.Size = UDim2.fromScale(0.72, 0.38)
 	titleLbl.Position = UDim2.fromScale(0.26, 0.05)
 	titleLbl.BackgroundTransparency = 1
-	titleLbl.Font = Enum.Font.FredokaOne
+	titleLbl.Font = Enum.Font.Cartoon
 	titleLbl.Text = props.Title
 	titleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -392,7 +392,7 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 	multLbl.Size = UDim2.fromScale(0.32, 0.44)
 	multLbl.Position = UDim2.fromScale(0.26, 0.49)
 	multLbl.BackgroundTransparency = 1
-	multLbl.Font = Enum.Font.FredokaOne
+	multLbl.Font = Enum.Font.Cartoon
 	multLbl.Text = "x1 → x2"
 	multLbl.TextColor3 = Color3.fromRGB(142, 255, 118)
 	multLbl.TextXAlignment = Enum.TextXAlignment.Center
@@ -462,7 +462,7 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 	costLbl.Size = UDim2.fromScale(0.64, 1)
 	costLbl.Position = UDim2.fromScale(0.02, 0)
 	costLbl.BackgroundTransparency = 1
-	costLbl.Font = Enum.Font.FredokaOne
+	costLbl.Font = Enum.Font.Cartoon
 	costLbl.Text = "100"
 	costLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	costLbl.TextXAlignment = Enum.TextXAlignment.Right

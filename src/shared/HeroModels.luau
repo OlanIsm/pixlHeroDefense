@@ -183,6 +183,16 @@ function HeroModels.BuildCharacter(unitId: string, basePos: Vector3): Model
 		part("CyberScytheShaft", Vector3.new(0.35, 5.4, 0.35), Vector3.new(1.7, 3.4, -0.95), Color3.fromRGB(24, 28, 40))
 		part("CyberScytheBlade", Vector3.new(0.3, 1.0, 2.8), Vector3.new(1.7, 6.1, -1.85), Color3.fromRGB(48, 255, 214), Enum.Material.Neon, Vector3.new(16, 0, 0))
 
+	elseif def.Style == "Divine" then
+		part("SeraphHelm", Vector3.new(1.68, 0.96, 1.68), Vector3.new(0, 5.32, 0), Color3.fromRGB(248, 252, 255), Enum.Material.Metal)
+		part("SeraphCrown", Vector3.new(1.82, 0.48, 1.82), Vector3.new(0, 5.76, 0), Color3.fromRGB(255, 216, 68), Enum.Material.Metal)
+		part("DivineHalo", Vector3.new(2.85, 0.24, 2.85), Vector3.new(0, 6.75, 0.15), Color3.fromRGB(255, 232, 118), Enum.Material.Neon, Vector3.new(14, 0, 0))
+		part("SeraphCape", Vector3.new(2.35, 3.2, 0.32), Vector3.new(0, 2.55, 0.78), Color3.fromRGB(248, 250, 255))
+		part("SeraphWingL", Vector3.new(2.55, 1.9, 0.32), Vector3.new(-2.25, 4.0, 0.95), Color3.fromRGB(255, 246, 212), nil, Vector3.new(0, 22, 24))
+		part("SeraphWingR", Vector3.new(2.55, 1.9, 0.32), Vector3.new(2.25, 4.0, 0.95), Color3.fromRGB(255, 246, 212), nil, Vector3.new(0, -22, -24))
+		part("SunbladeHilt", Vector3.new(1.25, 0.34, 0.36), Vector3.new(1.68, 2.65, -1.1), Color3.fromRGB(255, 206, 52), Enum.Material.Metal)
+		part("SunbladeEdge", Vector3.new(0.32, 4.2, 0.92), Vector3.new(1.68, 4.75, -1.25), Color3.fromRGB(255, 236, 128), Enum.Material.Neon, Vector3.new(-10, 0, 0))
+
 	else -- Arcane King (Legendary)
 		part("RoyalCape", Vector3.new(2.3, 3.1, 0.35), Vector3.new(0, 2.55, 0.78), Color3.fromRGB(204, 42, 92))
 		part("CrownBase", Vector3.new(1.62, 0.65, 1.62), Vector3.new(0, 5.5, 0), Color3.fromRGB(255, 206, 48), Enum.Material.Neon)

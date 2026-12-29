@@ -90,7 +90,7 @@ function TowerVisuals.CreateTowerModel(unitId: string, basePos: Vector3, level: 
 	lbl.Name = "Label"
 	lbl.Size = UDim2.fromScale(1, 1)
 	lbl.BackgroundTransparency = 1
-	lbl.Font = Enum.Font.FredokaOne
+	lbl.Font = Enum.Font.Cartoon
 	lbl.Text = string.format("%s Lv.%d", def.Name, level)
 	lbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	lbl.TextScaled = true

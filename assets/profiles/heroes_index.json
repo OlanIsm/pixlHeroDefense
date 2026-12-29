@@ -1,0 +1,394 @@
+[
+  {
+    "rarity": "Common",
+    "id": "apprentice_mage",
+    "name": "Apprentice Mage",
+    "png": "common__apprentice_mage.png",
+    "orig": "common/Apprentice Mage.webp"
+  },
+  {
+    "rarity": "Common",
+    "id": "fork_guy",
+    "name": "Fork Guy",
+    "png": "common__fork_guy.png",
+    "orig": "common/ForkGuy.webp"
+  },
+  {
+    "rarity": "Common",
+    "id": "herb_witch",
+    "name": "Herb Witch",
+    "png": "common__herb_witch.png",
+    "orig": "common/Herb Witch.webp"
+  },
+  {
+    "rarity": "Common",
+    "id": "hunter",
+    "name": "Hunter",
+    "png": "common__hunter.png",
+    "orig": "common/Hunter.webp"
+  },
+  {
+    "rarity": "Common",
+    "id": "shield_recruit",
+    "name": "Shield Recruit",
+    "png": "common__shield_recruit.png",
+    "orig": "common/Shield Recruit.webp"
+  },
+  {
+    "rarity": "Common",
+    "id": "squire",
+    "name": "Squire",
+    "png": "common__squire.png",
+    "orig": "common/Squire.webp"
+  },
+  {
+    "rarity": "Common",
+    "id": "tailson",
+    "name": "Tailson",
+    "png": "common__tailson.png",
+    "orig": "common/Tailson.webp"
+  },
+  {
+    "rarity": "Uncommon",
+    "id": "ember_adept",
+    "name": "Ember Adept",
+    "png": "uncommon__ember_adept.png",
+    "orig": "uncommon/EmberAdept.webp"
+  },
+  {
+    "rarity": "Uncommon",
+    "id": "moss_witch",
+    "name": "Moss Witch",
+    "png": "uncommon__moss_witch.png",
+    "orig": "uncommon/MossWitch.webp"
+  },
+  {
+    "rarity": "Uncommon",
+    "id": "oak_defender",
+    "name": "Oak Defender",
+    "png": "uncommon__oak_defender.png",
+    "orig": "uncommon/OakDefender.webp"
+  },
+  {
+    "rarity": "Uncommon",
+    "id": "swordbearer",
+    "name": "Swordbearer",
+    "png": "uncommon__swordbearer.png",
+    "orig": "uncommon/Swordbearer.webp"
+  },
+  {
+    "rarity": "Uncommon",
+    "id": "tower_archer",
+    "name": "Tower Archer",
+    "png": "uncommon__tower_archer.png",
+    "orig": "uncommon/TowerArcher.webp"
+  },
+  {
+    "rarity": "Uncommon",
+    "id": "town_guard",
+    "name": "Town Guard",
+    "png": "uncommon__town_guard.png",
+    "orig": "uncommon/TownGuard.webp"
+  },
+  {
+    "rarity": "Uncommon",
+    "id": "trapper",
+    "name": "Trapper",
+    "png": "uncommon__trapper.png",
+    "orig": "uncommon/Trapper.webp"
+  },
+  {
+    "rarity": "Rare",
+    "id": "crossbowman",
+    "name": "Crossbowman",
+    "png": "rare__crossbowman.png",
+    "orig": "rare/Crossbowman.webp"
+  },
+  {
+    "rarity": "Rare",
+    "id": "forest_scout",
+    "name": "Forest Scout",
+    "png": "rare__forest_scout.png",
+    "orig": "rare/ForestScout.webp"
+  },
+  {
+    "rarity": "Rare",
+    "id": "frost_adept",
+    "name": "Frost Adept",
+    "png": "rare__frost_adept.png",
+    "orig": "rare/FrostAdept.webp"
+  },
+  {
+    "rarity": "Rare",
+    "id": "iron_bulwark",
+    "name": "Iron Bulwark",
+    "png": "rare__iron_bulwark.png",
+    "orig": "rare/IronBulwark.webp"
+  },
+  {
+    "rarity": "Rare",
+    "id": "man_at_arms",
+    "name": "Man-at-Arms",
+    "png": "rare__man_at_arms.png",
+    "orig": "rare/ManAtArms.webp"
+  },
+  {
+    "rarity": "Rare",
+    "id": "sergeant",
+    "name": "Sergeant",
+    "png": "rare__sergeant.png",
+    "orig": "rare/Sergeant.webp"
+  },
+  {
+    "rarity": "Rare",
+    "id": "swamp_witch",
+    "name": "Swamp Witch",
+    "png": "rare__swamp_witch.png",
+    "orig": "rare/SwampWitch.webp"
+  },
+  {
+    "rarity": "Epic",
+    "id": "falcon_marksman",
+    "name": "Falcon Marksman",
+    "png": "epic__falcon_marksman.png",
+    "orig": "epic/FalconMarksman.webp"
+  },
+  {
+    "rarity": "Epic",
+    "id": "hex_witch",
+    "name": "Hex Witch",
+    "png": "epic__hex_witch.png",
+    "orig": "epic/HexWitch.webp"
+  },
+  {
+    "rarity": "Epic",
+    "id": "iron_duelist",
+    "name": "Iron Duelist",
+    "png": "epic__iron_duelist.png",
+    "orig": "epic/IronDuelist.webp"
+  },
+  {
+    "rarity": "Epic",
+    "id": "shadow_bowman",
+    "name": "Shadow Bowman",
+    "png": "epic__shadow_bowman.png",
+    "orig": "epic/ShadowBowman.webp"
+  },
+  {
+    "rarity": "Epic",
+    "id": "silver_vanguard",
+    "name": "Silver Vanguard",
+    "png": "epic__silver_vanguard.png",
+    "orig": "epic/SilverVanguard.webp"
+  },
+  {
+    "rarity": "Epic",
+    "id": "stone_guardian",
+    "name": "Stone Guardian",
+    "png": "epic__stone_guardian.png",
+    "orig": "epic/StoneGuardian.webp"
+  },
+  {
+    "rarity": "Epic",
+    "id": "storm_mage",
+    "name": "Storm Mage",
+    "png": "epic__storm_mage.png",
+    "orig": "epic/StormMage.webp"
+  },
+  {
+    "rarity": "Legendary",
+    "id": "blood_moon_witch",
+    "name": "Blood Moon Witch",
+    "png": "legendary__blood_moon_witch.png",
+    "orig": "legendary/BloodMoonWitch.webp"
+  },
+  {
+    "rarity": "Legendary",
+    "id": "dragonslayer",
+    "name": "Dragonslayer",
+    "png": "legendary__dragonslayer.png",
+    "orig": "legendary/Dragonslayer.webp"
+  },
+  {
+    "rarity": "Legendary",
+    "id": "eagle_eye",
+    "name": "Eagle Eye",
+    "png": "legendary__eagle_eye.png",
+    "orig": "legendary/EagleEye.webp"
+  },
+  {
+    "rarity": "Legendary",
+    "id": "flame_archer",
+    "name": "Flame Archer",
+    "png": "legendary__flame_archer.png",
+    "orig": "legendary/FlameArcher.webp"
+  },
+  {
+    "rarity": "Legendary",
+    "id": "golden_colossus",
+    "name": "Golden Colossus",
+    "png": "legendary__golden_colossus.png",
+    "orig": "legendary/GoldenColossus.webp"
+  },
+  {
+    "rarity": "Legendary",
+    "id": "inferno_archmage",
+    "name": "Inferno Archmage",
+    "png": "legendary__inferno_archmage.png",
+    "orig": "legendary/InfernoArchmage.webp"
+  },
+  {
+    "rarity": "Legendary",
+    "id": "lionheart_knight",
+    "name": "Lionheart Knight",
+    "png": "legendary__lionheart_knight.png",
+    "orig": "legendary/LionheartKnight.webp"
+  },
+  {
+    "rarity": "Mythic",
+    "id": "astral_archon",
+    "name": "Astral Archon",
+    "png": "mythic__astral_archon.png",
+    "orig": "mythic/AstralArchon.webp"
+  },
+  {
+    "rarity": "Mythic",
+    "id": "cosmic_hunter",
+    "name": "Cosmic Hunter",
+    "png": "mythic__cosmic_hunter.png",
+    "orig": "mythic/CosmicHunter.webp"
+  },
+  {
+    "rarity": "Mythic",
+    "id": "eclipse_matriarch",
+    "name": "Eclipse Matriarch",
+    "png": "mythic__eclipse_matriarch.png",
+    "orig": "mythic/EclipseMatriarch.webp"
+  },
+  {
+    "rarity": "Mythic",
+    "id": "eternal_warlord",
+    "name": "Eternal Warlord",
+    "png": "mythic__eternal_warlord.png",
+    "orig": "mythic/EternalWarlord.webp"
+  },
+  {
+    "rarity": "Mythic",
+    "id": "godslayer",
+    "name": "Godslayer",
+    "png": "mythic__godslayer.png",
+    "orig": "mythic/Godslayer.webp"
+  },
+  {
+    "rarity": "Mythic",
+    "id": "infinity_bowman",
+    "name": "Infinity Bowman",
+    "png": "mythic__infinity_bowman.png",
+    "orig": "mythic/InfinityBowman.webp"
+  },
+  {
+    "rarity": "Mythic",
+    "id": "world_bastion",
+    "name": "World Bastion",
+    "png": "mythic__world_bastion.png",
+    "orig": "mythic/WorldBastion.webp"
+  },
+  {
+    "rarity": "Secret",
+    "id": "abyss_witch",
+    "name": "Abyss Witch",
+    "png": "secret__abyss_witch.png",
+    "orig": "secret/AbyssWitch.webp"
+  },
+  {
+    "rarity": "Secret",
+    "id": "nightfall_knight",
+    "name": "Nightfall Knight",
+    "png": "secret__nightfall_knight.png",
+    "orig": "secret/NightfallKnight.webp"
+  },
+  {
+    "rarity": "Secret",
+    "id": "obsidian_titan",
+    "name": "Obsidian Titan",
+    "png": "secret__obsidian_titan.png",
+    "orig": "secret/ObsidianTitan.webp"
+  },
+  {
+    "rarity": "Secret",
+    "id": "phantom_archer",
+    "name": "Phantom Archer",
+    "png": "secret__phantom_archer.png",
+    "orig": "secret/PhantomArcher.webp"
+  },
+  {
+    "rarity": "Secret",
+    "id": "rune_sage",
+    "name": "Rune Sage",
+    "png": "secret__rune_sage.png",
+    "orig": "secret/RuneSage.webp"
+  },
+  {
+    "rarity": "Secret",
+    "id": "star_piercer",
+    "name": "Star Piercer",
+    "png": "secret__star_piercer.png",
+    "orig": "secret/StarPiercer.webp"
+  },
+  {
+    "rarity": "Secret",
+    "id": "void_reaver",
+    "name": "Void Reaver",
+    "png": "secret__void_reaver.png",
+    "orig": "secret/VoidReaver.webp"
+  },
+  {
+    "rarity": "Divine",
+    "id": "celestial_magus",
+    "name": "Celestial Magus",
+    "png": "divine__celestial_magus.png",
+    "orig": "divine/CelestialMagus.webp"
+  },
+  {
+    "rarity": "Divine",
+    "id": "dawn_enchantress",
+    "name": "Dawn Enchantress",
+    "png": "divine__dawn_enchantress.png",
+    "orig": "divine/DawnEnchantress.webp"
+  },
+  {
+    "rarity": "Divine",
+    "id": "halo_ranger",
+    "name": "Halo Ranger",
+    "png": "divine__halo_ranger.png",
+    "orig": "divine/HaloRanger.webp"
+  },
+  {
+    "rarity": "Divine",
+    "id": "heavens_aegis",
+    "name": "Heaven's Aegis",
+    "png": "divine__heavens_aegis.png",
+    "orig": "divine/HeavensAegis.webp"
+  },
+  {
+    "rarity": "Divine",
+    "id": "holy_crusader",
+    "name": "Holy Crusader",
+    "png": "divine__holy_crusader.png",
+    "orig": "divine/HolyCrusader.webp"
+  },
+  {
+    "rarity": "Divine",
+    "id": "seraph_archer",
+    "name": "Seraph Archer",
+    "png": "divine__seraph_archer.png",
+    "orig": "divine/SeraphArcher.webp"
+  },
+  {
+    "rarity": "Divine",
+    "id": "sunblade_paladin",
+    "name": "Sunblade Paladin",
+    "png": "divine__sunblade_paladin.png",
+    "orig": "divine/SunbladePaladin.webp"
+  }
+]

@@ -502,7 +502,7 @@ function CoinCollectorController.SpawnItemPickupFx(
 			amtLbl.Position = UDim2.new(0.54, -4, 0.52, 0)
 			amtLbl.Size = UDim2.fromOffset(66, 32)
 			amtLbl.BackgroundTransparency = 1
-			amtLbl.Font = Enum.Font.FredokaOne
+			amtLbl.Font = Enum.Font.Cartoon
 			amtLbl.Text = "+" .. Constants.FormatNumber(chunkVal)
 			amtLbl.TextColor3 = Color3.fromRGB(255, 248, 224)
 			amtLbl.TextXAlignment = Enum.TextXAlignment.Left

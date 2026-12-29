@@ -614,8 +614,10 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 
 	local offersBySlot: { [number]: RolledOffer } = {}
 	local clientPayload = {}
+	local _, indexLuckPct = Units.GetIndexLuckBonusPercent(profile.DiscoveredUnits)
+	local effectiveLuck = (profile.LuckLevel or 1) * (1 + indexLuckPct / 100)
 	for _, slotIndex in ipairs(activeSlots) do
-		local unit, lvl = Units.RollHeroWithLevel(profile.LuckLevel or 1)
+		local unit, lvl = Units.RollHeroWithLevel(effectiveLuck)
 		local price = Units.GetBuyPrice(unit.Id, lvl)
 		offersBySlot[slotIndex] = {
 			SlotIndex = slotIndex,
