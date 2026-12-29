@@ -2044,9 +2044,7 @@ function UIBuilder.Create(callbacks: {
 	local allModals = { indexModal, rewardsModal, offlineModal, leaderShopModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
 	-- CRITICAL: Mark every opaque modal & scroll container Active=true so clicks inside NEVER pass through to modalBackdrop!
 	for _, m in ipairs(allModals) do
-		if m ~= rewardsModal then
-			m.Active = true
-		end
+		m.Active = true
 	end
 	troopRightPanel.Active = true
 	indexScroll.Active = true

@@ -137,7 +137,8 @@ local function formatDurationHuman(sec: number): string
 end
 
 -- ============================================================
--- 1. BUILD 4-TAB REWARDS MODAL + ENLARGING RIGHT SIDEBAR
+-- ============================================================
+-- 1. BUILD 4-TAB REWARDS MODAL (DEAD-CENTER + BOTTOM TAB BAR!)
 -- ============================================================
 function RewardsAndOfflineUI.BuildRewardsModal(params: {
 	Parent: ScreenGui,
@@ -145,47 +146,35 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 	OnClose: () -> (),
 	HudNotifDot: Frame?,
 })
-	-- Outer invisible assembly holding Left Main Panel + Right Sidebar so center-pop & hit-testing treat both as one modal!
+	-- Single dead-centered translucent panel (header + 4-tab content + enlarging bottom tab bar!)
 	local root = Instance.new("Frame")
 	root.Name = "RewardsModal"
 	root.AnchorPoint = Vector2.new(0.5, 0.5)
-	root.Size = UDim2.fromOffset(910, 500)
+	root.Size = UDim2.fromOffset(672, 506)
 	root.Position = UDim2.fromScale(0.5, 0.5)
-	root.BackgroundTransparency = 1
-	root.Active = false
+	root.BackgroundColor3 = MODAL_BG_COLOR
+	root.BackgroundTransparency = MODAL_BG_ALPHA
+	root.Active = true
+	root.ClipsDescendants = true
 	root.Visible = false
 	root.ZIndex = 6
 	root.Parent = params.Parent
+	corner(root, 10)
+	borderStroke(root, Color3.fromRGB(10, 12, 18), 4.5)
 
 	local popupScale = Instance.new("UIScale")
 	popupScale.Name = "PopupScale"
 	popupScale.Scale = 1
 	popupScale.Parent = root
 
-	-- ============================================================
-	-- LEFT MAIN PANEL (Translucent Dark Slate + Golden-Orange Stud Header!)
-	-- ============================================================
-	local mainPanel = Instance.new("Frame")
-	mainPanel.Name = "MainPanel"
-	mainPanel.Size = UDim2.fromOffset(672, 500)
-	mainPanel.Position = UDim2.fromOffset(0, 0)
-	mainPanel.BackgroundColor3 = MODAL_BG_COLOR
-	mainPanel.BackgroundTransparency = MODAL_BG_ALPHA
-	mainPanel.Active = true
-	mainPanel.ClipsDescendants = true
-	mainPanel.ZIndex = 6
-	mainPanel.Parent = root
-	corner(mainPanel, 10)
-	borderStroke(mainPanel, Color3.fromRGB(10, 12, 18), 4.5)
-
-	-- Golden-Orange Stud Header Bar (matches reference images 2 & 3!)
+	-- Golden-Orange Stud Header Bar
 	local header = Instance.new("Frame")
 	header.Name = "RewardsHeader"
 	header.Size = UDim2.new(1, 0, 0, 64)
 	header.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	header.ClipsDescendants = true
 	header.ZIndex = 8
-	header.Parent = mainPanel
+	header.Parent = root
 	corner(header, 8)
 	setGradient(header, Color3.fromRGB(255, 214, 38), Color3.fromRGB(246, 134, 18))
 	addStudOverlay(header, 20, 0.80, 8, Color3.fromRGB(0, 0, 0))
@@ -208,7 +197,7 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 	hdrIcon.Parent = header
 
 	local hdrTitle = Instance.new("TextLabel")
-	hdrTitle.Size = UDim2.new(1, -140, 0, 44)
+	hdrTitle.Size = UDim2.fromOffset(230, 44)
 	hdrTitle.Position = UDim2.new(0, 74, 0.5, -22)
 	hdrTitle.BackgroundTransparency = 1
 	hdrTitle.FontFace = Constants.GAME_FONT
@@ -219,6 +208,40 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 	hdrTitle.ZIndex = 9
 	hdrTitle.Parent = header
 	textOutline(hdrTitle, 3.8)
+
+	-- Compact Reset Countdown Pill right inside the Header (left of red X!)
+	local timerPill = Instance.new("Frame")
+	timerPill.Name = "ResetTimerPill"
+	timerPill.Size = UDim2.fromOffset(176, 40)
+	timerPill.Position = UDim2.new(1, -242, 0.5, -20)
+	timerPill.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
+	timerPill.BackgroundTransparency = 0.25
+	timerPill.ZIndex = 9
+	timerPill.Parent = header
+	corner(timerPill, 8)
+	borderStroke(timerPill, Color3.fromRGB(10, 12, 18), 2.8)
+
+	local timerIcon = Instance.new("ImageLabel")
+	timerIcon.Size = UDim2.fromOffset(26, 26)
+	timerIcon.Position = UDim2.new(0, 10, 0.5, -13)
+	timerIcon.BackgroundTransparency = 1
+	timerIcon.Image = ICON_GIFT
+	timerIcon.ScaleType = Enum.ScaleType.Fit
+	timerIcon.ZIndex = 10
+	timerIcon.Parent = timerPill
+
+	local timerValLbl = Instance.new("TextLabel")
+	timerValLbl.Size = UDim2.new(1, -46, 1, -6)
+	timerValLbl.Position = UDim2.new(0, 40, 0, 3)
+	timerValLbl.BackgroundTransparency = 1
+	timerValLbl.FontFace = Constants.GAME_FONT
+	timerValLbl.Text = "23:59:59"
+	timerValLbl.TextColor3 = Color3.fromRGB(255, 240, 140)
+	timerValLbl.TextXAlignment = Enum.TextXAlignment.Left
+	timerValLbl.TextScaled = true
+	timerValLbl.ZIndex = 10
+	timerValLbl.Parent = timerPill
+	textOutline(timerValLbl, 2.4)
 
 	local closeBtn = Instance.new("TextButton")
 	closeBtn.Name = "CloseRewards"
@@ -247,14 +270,14 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 	textOutline(closeX, 2.8)
 	closeBtn.MouseButton1Click:Connect(params.OnClose)
 
-	-- Content Body Viewport
+	-- Content Body Viewport (leaves clean bottom slot for the 4-Tab Bar!)
 	local contentArea = Instance.new("Frame")
 	contentArea.Name = "ContentArea"
-	contentArea.Size = UDim2.new(1, -24, 1, -78)
+	contentArea.Size = UDim2.new(1, -24, 0, 354)
 	contentArea.Position = UDim2.fromOffset(12, 72)
 	contentArea.BackgroundTransparency = 1
 	contentArea.ZIndex = 7
-	contentArea.Parent = mainPanel
+	contentArea.Parent = root
 
 	-- ============================================================
 	-- PAGE 1: LOGIN STREAK (Day 1..6 3x2 Grid + Tall Golden Day 7 Featured Unit!)
@@ -402,55 +425,18 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 			local ref = buildLoginCard(
 				dDef,
 				UDim2.fromOffset(cellW, cellH),
-				UDim2.fromOffset(col * (cellW + gapX), row * (cellH + gapY))
+				UDim2.fromOffset(4 + col * (cellW + gapX), 4 + row * (cellH + gapY))
 			)
 			table.insert(loginCards, ref)
 		else
 			local ref = buildLoginCard(
 				dDef,
 				UDim2.fromOffset(178, cellH * 2 + gapY),
-				UDim2.fromOffset(3 * (cellW + gapX) + 4, 0)
+				UDim2.fromOffset(4 + 3 * (cellW + gapX) + 4, 4)
 			)
 			table.insert(loginCards, ref)
 		end
 	end
-
-	local loginFooterLbl = Instance.new("TextLabel")
-	loginFooterLbl.Size = UDim2.new(0.68, 0, 0, 34)
-	loginFooterLbl.Position = UDim2.new(0, 6, 1, -44)
-	loginFooterLbl.BackgroundTransparency = 1
-	loginFooterLbl.FontFace = Constants.GAME_FONT
-	loginFooterLbl.Text = "Day 1 Ready to Claim!"
-	loginFooterLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	loginFooterLbl.TextXAlignment = Enum.TextXAlignment.Left
-	loginFooterLbl.TextScaled = true
-	loginFooterLbl.ZIndex = 10
-	loginFooterLbl.Parent = loginPage
-	textOutline(loginFooterLbl, 2.8)
-
-	local streakPill = Instance.new("Frame")
-	streakPill.Size = UDim2.fromOffset(180, 36)
-	streakPill.Position = UDim2.new(1, -184, 1, -45)
-	streakPill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	streakPill.ClipsDescendants = true
-	streakPill.ZIndex = 9
-	streakPill.Parent = loginPage
-	corner(streakPill, 6)
-	borderStroke(streakPill, Color3.fromRGB(10, 12, 18), 3.0)
-	setGradient(streakPill, Color3.fromRGB(98, 246, 86), Color3.fromRGB(42, 182, 46))
-	addStudOverlay(streakPill, 16, 0.80, 6, Color3.fromRGB(0, 0, 0))
-
-	local streakLbl = Instance.new("TextLabel")
-	streakLbl.Size = UDim2.new(1, -12, 1, -6)
-	streakLbl.Position = UDim2.fromOffset(6, 3)
-	streakLbl.BackgroundTransparency = 1
-	streakLbl.FontFace = Constants.GAME_FONT
-	streakLbl.Text = "Streak: 0 / 7"
-	streakLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	streakLbl.TextScaled = true
-	streakLbl.ZIndex = 10
-	streakLbl.Parent = streakPill
-	textOutline(streakLbl, 2.4)
 
 	-- ============================================================
 	-- PAGE 2: PLAYTIME MILESTONES (5x2 Grid, 5m -> 2h Grand Prize! Matches Image 3!)
@@ -482,7 +468,7 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 		local card = Instance.new("Frame")
 		card.Name = "PT_" .. mDef.Id
 		card.Size = UDim2.fromOffset(ptW, ptH)
-		card.Position = UDim2.fromOffset(col * (ptW + ptGapX), row * (ptH + ptGapY))
+		card.Position = UDim2.fromOffset(1 + col * (ptW + ptGapX), 4 + row * (ptH + ptGapY))
 		card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		card.ClipsDescendants = true
 		card.ZIndex = 8
@@ -600,19 +586,6 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 		})
 	end
 
-	local playtimeFooterLbl = Instance.new("TextLabel")
-	playtimeFooterLbl.Size = UDim2.new(1, -12, 0, 34)
-	playtimeFooterLbl.Position = UDim2.new(0, 6, 1, -44)
-	playtimeFooterLbl.BackgroundTransparency = 1
-	playtimeFooterLbl.FontFace = Constants.GAME_FONT
-	playtimeFooterLbl.Text = "Played 0:00  |  Resets in 24:00:00"
-	playtimeFooterLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	playtimeFooterLbl.TextXAlignment = Enum.TextXAlignment.Left
-	playtimeFooterLbl.TextScaled = true
-	playtimeFooterLbl.ZIndex = 10
-	playtimeFooterLbl.Parent = playtimePage
-	textOutline(playtimeFooterLbl, 2.8)
-
 	-- ============================================================
 	-- PAGES 3 & 4: DAILY QUESTS & WEEKLY QUESTS BUILDER
 	-- ============================================================
@@ -624,7 +597,7 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 		ClaimBtnLbl: TextLabel,
 	}
 
-	local function buildQuestPage(name: string, scope: "Daily" | "Weekly", defs: { RewardsConfig.QuestDef }, topCol: Color3, botCol: Color3): (Frame, { QuestCardRef }, TextLabel)
+	local function buildQuestPage(name: string, scope: "Daily" | "Weekly", defs: { RewardsConfig.QuestDef }, topCol: Color3, botCol: Color3): (Frame, { QuestCardRef })
 		local page = Instance.new("Frame")
 		page.Name = name
 		page.Size = UDim2.fromScale(1, 1)
@@ -634,7 +607,7 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 		page.Parent = contentArea
 
 		local scroll = Instance.new("ScrollingFrame")
-		scroll.Size = UDim2.new(1, 0, 1, -46)
+		scroll.Size = UDim2.fromScale(1, 1)
 		scroll.Position = UDim2.fromOffset(0, 0)
 		scroll.BackgroundTransparency = 1
 		scroll.BorderSizePixel = 0
@@ -794,27 +767,14 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 			})
 		end
 
-		local footerLbl = Instance.new("TextLabel")
-		footerLbl.Size = UDim2.new(1, -12, 0, 34)
-		footerLbl.Position = UDim2.new(0, 6, 1, -40)
-		footerLbl.BackgroundTransparency = 1
-		footerLbl.FontFace = Constants.GAME_FONT
-		footerLbl.Text = if scope == "Daily" then "Daily Quests reset in 24:00:00" else "Weekly Quests reset in 7d 00:00"
-		footerLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-		footerLbl.TextXAlignment = Enum.TextXAlignment.Left
-		footerLbl.TextScaled = true
-		footerLbl.ZIndex = 10
-		footerLbl.Parent = page
-		textOutline(footerLbl, 2.6)
-
-		return page, refs, footerLbl
+		return page, refs
 	end
 
-	local dailyPage, dailyRefs, dailyFooterLbl = buildQuestPage(
+	local dailyPage, dailyRefs = buildQuestPage(
 		"DailyQuestsPage", "Daily", RewardsConfig.DailyQuests,
 		Color3.fromRGB(72, 198, 92), Color3.fromRGB(36, 132, 54)
 	)
-	local weeklyPage, weeklyRefs, weeklyFooterLbl = buildQuestPage(
+	local weeklyPage, weeklyRefs = buildQuestPage(
 		"WeeklyQuestsPage", "Weekly", RewardsConfig.WeeklyQuests,
 		Color3.fromRGB(168, 92, 246), Color3.fromRGB(98, 42, 186)
 	)
@@ -827,31 +787,23 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 	}
 
 	-- ============================================================
-	-- RIGHT SIDEBAR (4 Enlarging Stud Tabs + "New rewards in" Countdown Box!)
-	-- Matches reference Images 2 & 3!
+	-- BOTTOM HORIZONTAL TAB BAR (Replaces old bottom footer; keeps panel 100% dead-center!)
 	-- ============================================================
-	local sidebar = Instance.new("Frame")
-	sidebar.Name = "RightSidebar"
-	sidebar.Size = UDim2.fromOffset(224, 434)
-	sidebar.Position = UDim2.fromOffset(686, 66)
-	sidebar.BackgroundTransparency = 1
-	sidebar.Active = false
-	sidebar.ZIndex = 7
-	sidebar.Parent = root
+	local bottomTabBar = Instance.new("Frame")
+	bottomTabBar.Name = "BottomTabBar"
+	bottomTabBar.Size = UDim2.new(1, -24, 0, 68)
+	bottomTabBar.Position = UDim2.new(0, 12, 1, -74)
+	bottomTabBar.BackgroundTransparency = 1
+	bottomTabBar.ZIndex = 8
+	bottomTabBar.Parent = root
 
-	local sideTabsWrap = Instance.new("Frame")
-	sideTabsWrap.Name = "TabButtons"
-	sideTabsWrap.Size = UDim2.new(1, 0, 0, 306)
-	sideTabsWrap.Position = UDim2.fromOffset(0, 0)
-	sideTabsWrap.BackgroundTransparency = 1
-	sideTabsWrap.ZIndex = 8
-	sideTabsWrap.Parent = sidebar
-
-	local sideTabsLayout = Instance.new("UIListLayout")
-	sideTabsLayout.SortOrder = Enum.SortOrder.LayoutOrder
-	sideTabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-	sideTabsLayout.Padding = UDim.new(0, 10)
-	sideTabsLayout.Parent = sideTabsWrap
+	local bottomTabsLayout = Instance.new("UIListLayout")
+	bottomTabsLayout.FillDirection = Enum.FillDirection.Horizontal
+	bottomTabsLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	bottomTabsLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	bottomTabsLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	bottomTabsLayout.Padding = UDim.new(0, 10)
+	bottomTabsLayout.Parent = bottomTabBar
 
 	type SideTabSpec = {
 		Key: TabKey,
@@ -878,55 +830,6 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 	local sideTabRefs: { [TabKey]: SideTabRef } = {}
 	local activeTab: TabKey = "Login"
 
-	-- Bottom Countdown Card ("New rewards in HH:MM:SS") matching Images 2 & 3!
-	local timerCard = Instance.new("Frame")
-	timerCard.Name = "ResetTimerBox"
-	timerCard.Size = UDim2.fromOffset(212, 108)
-	timerCard.Position = UDim2.new(0, 0, 1, -110)
-	timerCard.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	timerCard.Active = true
-	timerCard.ClipsDescendants = true
-	timerCard.ZIndex = 8
-	timerCard.Parent = sidebar
-	corner(timerCard, 6)
-	borderStroke(timerCard, Color3.fromRGB(10, 12, 18), 4.0)
-	setGradient(timerCard, Color3.fromRGB(255, 226, 56), Color3.fromRGB(246, 146, 20))
-	addStudOverlay(timerCard, 18, 0.80, 6, Color3.fromRGB(0, 0, 0))
-
-	local timerTitleLbl = Instance.new("TextLabel")
-	timerTitleLbl.Size = UDim2.new(1, -12, 0, 30)
-	timerTitleLbl.Position = UDim2.fromOffset(6, 6)
-	timerTitleLbl.BackgroundTransparency = 1
-	timerTitleLbl.FontFace = Constants.GAME_FONT
-	timerTitleLbl.Text = "New rewards in"
-	timerTitleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	timerTitleLbl.TextScaled = true
-	timerTitleLbl.ZIndex = 10
-	timerTitleLbl.Parent = timerCard
-	textOutline(timerTitleLbl, 2.8)
-
-	local timerIcon = Instance.new("ImageLabel")
-	timerIcon.Size = UDim2.fromOffset(48, 48)
-	timerIcon.Position = UDim2.new(0, 12, 0, 44)
-	timerIcon.BackgroundTransparency = 1
-	timerIcon.Image = ICON_GIFT
-	timerIcon.ScaleType = Enum.ScaleType.Fit
-	timerIcon.ZIndex = 10
-	timerIcon.Parent = timerCard
-
-	local timerValLbl = Instance.new("TextLabel")
-	timerValLbl.Size = UDim2.new(1, -74, 0, 44)
-	timerValLbl.Position = UDim2.new(0, 66, 0, 46)
-	timerValLbl.BackgroundTransparency = 1
-	timerValLbl.FontFace = Constants.GAME_FONT
-	timerValLbl.Text = "23:59:59"
-	timerValLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	timerValLbl.TextXAlignment = Enum.TextXAlignment.Left
-	timerValLbl.TextScaled = true
-	timerValLbl.ZIndex = 10
-	timerValLbl.Parent = timerCard
-	textOutline(timerValLbl, 3.0)
-
 	local updateLiveTimersRef: (() -> ())? = nil
 
 	local function selectTab(tabKey: TabKey, animate: boolean?)
@@ -937,7 +840,8 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 
 		for k, tref in pairs(sideTabRefs) do
 			local isSel = (k == tabKey)
-			local targetSize = if isSel then UDim2.fromOffset(224, 68) else UDim2.fromOffset(186, 56)
+			-- Enlarging active tab effect horizontally (182x58 selected vs 142x46 unselected -> total 638px inside 648px!)
+			local targetSize = if isSel then UDim2.fromOffset(182, 58) else UDim2.fromOffset(142, 46)
 			if animate ~= false then
 				TweenService:Create(tref.Btn, TweenInfo.new(0.20, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 					Size = targetSize,
@@ -946,22 +850,18 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 				tref.Btn.Size = targetSize
 			end
 			tref.InnerStroke.Color = if isSel then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(14, 16, 22)
-			tref.InnerStroke.Thickness = if isSel then 3.2 else 0
-			tref.OuterStroke.Thickness = if isSel then 4.2 else 3.4
+			tref.InnerStroke.Thickness = if isSel then 3.0 else 0
+			tref.OuterStroke.Thickness = if isSel then 4.0 else 3.2
 		end
 
 		if tabKey == "Playtime" then
 			timerIcon.Image = ICON_PLAYTIME
-			timerTitleLbl.Text = "New rewards in"
 		elseif tabKey == "Daily" then
 			timerIcon.Image = ICON_QUESTS
-			timerTitleLbl.Text = "Daily resets in"
 		elseif tabKey == "Weekly" then
 			timerIcon.Image = ICON_TROPHY
-			timerTitleLbl.Text = "Weekly resets in"
 		else
 			timerIcon.Image = ICON_GIFT
-			timerTitleLbl.Text = "New rewards in"
 		end
 
 		if updateLiveTimersRef then
@@ -973,14 +873,14 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 		local btn = Instance.new("TextButton")
 		btn.Name = "Tab_" .. spec.Key
 		btn.LayoutOrder = idx
-		btn.Size = UDim2.fromOffset(186, 56)
+		btn.Size = UDim2.fromOffset(142, 46)
 		btn.BackgroundColor3 = Color3.fromRGB(14, 16, 22)
 		btn.Text = ""
 		btn.AutoButtonColor = true
 		btn.ZIndex = 9
-		btn.Parent = sideTabsWrap
-		corner(btn, 6)
-		local outerStroke = borderStroke(btn, Color3.fromRGB(10, 12, 18), 3.6)
+		btn.Parent = bottomTabBar
+		corner(btn, 7)
+		local outerStroke = borderStroke(btn, Color3.fromRGB(10, 12, 18), 3.4)
 
 		local inner = Instance.new("Frame")
 		inner.Size = UDim2.new(1, -6, 1, -6)
@@ -989,14 +889,14 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 		inner.ClipsDescendants = true
 		inner.ZIndex = 9
 		inner.Parent = btn
-		corner(inner, 4)
+		corner(inner, 5)
 		local innerStroke = borderStroke(inner, Color3.fromRGB(255, 255, 255), 0)
 		setGradient(inner, spec.TopCol, spec.BotCol)
-		addStudOverlay(inner, 16, 0.78, 4, Color3.fromRGB(0, 0, 0))
+		addStudOverlay(inner, 16, 0.78, 5, Color3.fromRGB(0, 0, 0))
 
 		local ico = Instance.new("ImageLabel")
-		ico.Size = UDim2.fromOffset(42, 42)
-		ico.Position = UDim2.new(0, 10, 0.5, -21)
+		ico.Size = UDim2.fromOffset(32, 32)
+		ico.Position = UDim2.new(0, 9, 0.5, -16)
 		ico.BackgroundTransparency = 1
 		ico.Image = spec.Icon
 		ico.ScaleType = Enum.ScaleType.Fit
@@ -1004,8 +904,8 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 		ico.Parent = inner
 
 		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(1, -64, 1, -12)
-		lbl.Position = UDim2.new(0, 58, 0, 6)
+		lbl.Size = UDim2.new(1, -50, 1, -10)
+		lbl.Position = UDim2.new(0, 44, 0, 5)
 		lbl.BackgroundTransparency = 1
 		lbl.FontFace = Constants.GAME_FONT
 		lbl.Text = spec.Label
@@ -1013,9 +913,10 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 		lbl.TextScaled = true
 		lbl.ZIndex = 11
 		lbl.Parent = inner
-		textOutline(lbl, 2.8)
+		textOutline(lbl, 2.6)
 
 		local dot = makeNotifDot(btn)
+		dot.Position = UDim2.new(1, -16, 0, -6)
 
 		sideTabRefs[spec.Key] = {
 			Btn = btn,
@@ -1104,20 +1005,6 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 			end
 		end
 
-		streakLbl.Text = string.format("Streak: %d / %d", streakDay, #RewardsConfig.LoginDays)
-		if canClaimLogin then
-			local nextDef = RewardsConfig.LoginDays[nextClaimIndex]
-			loginFooterLbl.Text = string.format("Day %d Ready: %s!", nextClaimIndex, if nextDef then nextDef.Reward.Label else "")
-		else
-			local nextDef = RewardsConfig.LoginDays[nextClaimIndex]
-			loginFooterLbl.Text = string.format(
-				"Day %d in %s:  %s!",
-				nextClaimIndex,
-				RewardsConfig.FormatCountdown(secUntilDay),
-				if nextDef then nextDef.Reward.Label else ""
-			)
-		end
-
 		-- 2) Playtime Milestone Cards (5m -> 2h)
 		local claimedPT = lastProfile.ClaimedPlaytime or {}
 		local playtimeReady = false
@@ -1162,11 +1049,6 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 				pref.BtnLbl.Text = "Locked"
 			end
 		end
-		playtimeFooterLbl.Text = string.format(
-			"Played %s  |  Resets in %s",
-			RewardsConfig.FormatCountdown(livePlaytime),
-			RewardsConfig.FormatCountdown(secUntilDay)
-		)
 
 		-- 3) Daily & Weekly Quests
 		local function refreshQuestList(refs: { QuestCardRef }, progMap: { [string]: number }, claimMap: { [string]: boolean }): boolean
@@ -1203,10 +1085,7 @@ function RewardsAndOfflineUI.BuildRewardsModal(params: {
 		local dailyReady = refreshQuestList(dailyRefs, lastProfile.DailyProgress or {}, lastProfile.ClaimedDailyQuests or {})
 		local weeklyReady = refreshQuestList(weeklyRefs, lastProfile.WeeklyProgress or {}, lastProfile.ClaimedWeeklyQuests or {})
 
-		dailyFooterLbl.Text = "Daily Quests reset in " .. RewardsConfig.FormatCountdown(secUntilDay)
-		weeklyFooterLbl.Text = "Weekly Quests reset in " .. RewardsConfig.FormatCountdown(secUntilWeek)
-
-		-- Update Sidebar Bottom Timer Box
+		-- Update Header Reset Countdown Pill
 		if activeTab == "Weekly" then
 			timerValLbl.Text = RewardsConfig.FormatCountdown(secUntilWeek)
 		else
