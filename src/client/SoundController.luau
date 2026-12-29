@@ -12,10 +12,11 @@ local SOUNDS = {
 	Close       = "rbxassetid://88442833509532",  -- ui-simple-button-click
 	CoinCollect = "rbxassetid://607665037",       -- coins_get
 	CoinDrop    = "rbxassetid://107132538017055", -- coins-sound-effect-1-full-pack
+	Buy         = "rbxassetid://130452529897520", -- Buy SFX
+	Error       = "rbxassetid://137327891291996", -- duolingo wrong
 	ModalPop    = "rbxassetid://139719503904449", -- soft UI click on modal open
 	Chime       = "rbxasset://sounds/victory.wav",
 	Shoot       = "rbxasset://sounds/switch.wav",
-	Upgrade     = "rbxasset://sounds/electronicpingshort.wav",
 }
 
 local SFX_NAME_MAP: { [string]: string } = {
@@ -23,6 +24,8 @@ local SFX_NAME_MAP: { [string]: string } = {
 	Close       = "ui-simple-button-click",
 	CoinCollect = "coins_get",
 	CoinDrop    = "coins-sound-effect-1-full-pack",
+	Buy         = "Buy SFX",
+	Error       = "duolingo wrong",
 }
 
 local function resolveSoundId(key: string): string
@@ -289,18 +292,16 @@ function SoundController.PlaySummon()
 	playOneShot(SOUNDS.ModalPop, 0.26, 1.2)
 end
 
+function SoundController.PlayBuy()
+	playOneShot(resolveSoundId("Buy"), 0.22, 1.0)
+end
+
 function SoundController.PlayUpgrade()
-	playOneShot(SOUNDS.Upgrade, 0.28, 1.55)
-	task.delay(0.07, function()
-		playOneShot(SOUNDS.Upgrade, 0.30, 1.98)
-	end)
+	SoundController.PlayBuy()
 end
 
 function SoundController.PlayError()
-	playOneShot(SOUNDS.Click, 0.26, 0.56)
-	task.delay(0.06, function()
-		playOneShot(SOUNDS.Click, 0.22, 0.44)
-	end)
+	playOneShot(resolveSoundId("Error"), 0.20, 1.0)
 end
 
 function SoundController.PlayShoot()

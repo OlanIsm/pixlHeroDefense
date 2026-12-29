@@ -224,6 +224,23 @@ local function addStudOverlay(parent: GuiObject, tileScaleX: number, tileScaleY:
 	end
 end
 
+local function addStudOverlayPx(parent: GuiObject, tilePx: number, transp: number, cornerR: number)
+	local ov = Instance.new("ImageLabel")
+	ov.Name = "StudOverlay"
+	ov.Size = UDim2.fromScale(1, 1)
+	ov.BackgroundTransparency = 1
+	ov.Image = STUD_UI_TEX
+	ov.ScaleType = Enum.ScaleType.Tile
+	ov.TileSize = UDim2.fromOffset(tilePx, tilePx)
+	ov.ImageColor3 = Color3.fromRGB(0, 0, 0)
+	ov.ImageTransparency = transp
+	ov.ZIndex = 6
+	ov.Parent = parent
+	if cornerR > 0 then
+		corner(ov, cornerR)
+	end
+end
+
 local function addOutlinedIcon(parent: Instance, img: string, size: UDim2, pos: UDim2, zBase: number)
 	local wrap = Instance.new("Frame")
 	wrap.Size = size
@@ -421,15 +438,15 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 	bg.Color = ColorSequence.new(props.BtnTop, props.BtnBot)
 	bg.Rotation = 90
 	bg.Parent = btn
-	addStudOverlay(btn, 0.085, 0.24, 0.78, 0.22)
+	addStudOverlayPx(btn, 18, 0.72, 0.22) -- Crisp 1:1 classic stud pattern matching HUD buttons!
 
 	local shine = Instance.new("Frame")
 	shine.Size = UDim2.fromScale(0.92, 0.20)
 	shine.Position = UDim2.fromScale(0.04, 0.05)
 	shine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	shine.BackgroundTransparency = 0.76
+	shine.BackgroundTransparency = 0.78
 	shine.BorderSizePixel = 0
-	shine.ZIndex = 6
+	shine.ZIndex = 7
 	shine.Parent = btn
 	corner(shine, 0.5)
 
@@ -437,7 +454,7 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 	content.Size = UDim2.fromScale(0.90, 0.80)
 	content.Position = UDim2.fromScale(0.05, 0.10)
 	content.BackgroundTransparency = 1
-	content.ZIndex = 7
+	content.ZIndex = 8
 	content.Parent = btn
 
 	local costLbl = Instance.new("TextLabel")
@@ -450,21 +467,21 @@ local function buildRow(parent: Instance, props: RowSpec): RowRef
 	costLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	costLbl.TextXAlignment = Enum.TextXAlignment.Right
 	costLbl.TextScaled = true
-	costLbl.ZIndex = 7
+	costLbl.ZIndex = 8
 	costLbl.Parent = content
 	stroke(costLbl, Color3.fromRGB(14, 16, 22), 3.8, Enum.ApplyStrokeMode.Contextual)
 
 	local currencyWrap: Instance? = nil
 	if props.Currency == "BossHearts" then
-		currencyWrap = addOutlinedIcon(content, BOSS_HEART_ICON, UDim2.fromScale(0.30, 0.88), UDim2.fromScale(0.68, 0.06), 7)
+		currencyWrap = addOutlinedIcon(content, BOSS_HEART_ICON, UDim2.fromScale(0.30, 0.88), UDim2.fromScale(0.68, 0.06), 8)
 	elseif props.Currency == "Gems" then
-		currencyWrap = addOutlinedIcon(content, PURPLE_GEM_ICON, UDim2.fromScale(0.30, 0.88), UDim2.fromScale(0.68, 0.06), 7)
+		currencyWrap = addOutlinedIcon(content, PURPLE_GEM_ICON, UDim2.fromScale(0.30, 0.88), UDim2.fromScale(0.68, 0.06), 8)
 	else
-		currencyWrap = addSingleCoinBadge(content, UDim2.fromScale(0.28, 0.84), UDim2.fromScale(0.70, 0.08), 7)
+		currencyWrap = addSingleCoinBadge(content, UDim2.fromScale(0.28, 0.84), UDim2.fromScale(0.70, 0.08), 8)
 	end
 
 	btn.MouseButton1Down:Connect(function()
-		SoundController.PlayClick()
+		-- Server result plays Buy SFX (success) or duolingo wrong (fail) cleanly without double click!
 		TweenService:Create(btn, TweenInfo.new(0.07, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Position = UDim2.fromScale(0, 0.06),
 		}):Play()
@@ -741,10 +758,18 @@ local function updateRowUI(kind: string, curLvl: number, balance: number, format
 		if ref.CurrencyWrap and ref.CurrencyWrap:IsA("GuiObject") then
 			ref.CurrencyWrap.Visible = true
 		end
-		ref.BtnGrad.Color = ColorSequence.new(ref.OrigBtnTop, ref.OrigBtnBot)
-		ref.BtnShadow.BackgroundColor3 = ref.OrigShadow
-		ref.BtnStroke.Color = ref.OrigBorder
-		ref.Btn.BackgroundTransparency = if balance >= cost then 0 else 0.25
+		if balance >= cost then
+			-- Affordable -> Vibrant colored classic-stud button!
+			ref.BtnGrad.Color = ColorSequence.new(ref.OrigBtnTop, ref.OrigBtnBot)
+			ref.BtnShadow.BackgroundColor3 = ref.OrigShadow
+			ref.BtnStroke.Color = ref.OrigBorder
+		else
+			-- Not enough currency -> Crisp grey classic-stud button!
+			ref.BtnGrad.Color = ColorSequence.new(Color3.fromRGB(156, 164, 180), Color3.fromRGB(100, 108, 124))
+			ref.BtnShadow.BackgroundColor3 = Color3.fromRGB(56, 62, 74)
+			ref.BtnStroke.Color = Color3.fromRGB(32, 36, 46)
+		end
+		ref.Btn.BackgroundTransparency = 0
 	end
 end
 
