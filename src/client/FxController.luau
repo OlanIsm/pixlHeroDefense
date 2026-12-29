@@ -16,12 +16,14 @@ type ArmPartCache = { Part: BasePart, BaseOffset: CFrame }
 type HeroAnimCache = {
 	RightParts: { ArmPartCache },
 	LeftParts: { ArmPartCache },
+	RightShoulder: Vector3,
+	LeftShoulder: Vector3,
 	AnimToken: number,
 }
 local heroCaches: { [Model]: HeroAnimCache } = setmetatable({}, { __mode = "k" }) :: any
 
-local RIGHT_SHOULDER_LOCAL = Vector3.new(1.44, 3.30, 0)
-local LEFT_SHOULDER_LOCAL  = Vector3.new(-1.44, 3.30, 0)
+local DEFAULT_RIGHT_SHOULDER = Vector3.new(1.48, 3.44, 0)
+local DEFAULT_LEFT_SHOULDER  = Vector3.new(-1.48, 3.44, 0)
 
 local function getOrCacheHeroArms(heroModel: Model): HeroAnimCache?
 	local root = heroModel.PrimaryPart
@@ -58,9 +60,13 @@ local function getOrCacheHeroArms(heroModel: Model): HeroAnimCache?
 		return nil
 	end
 
+	local rSh = heroModel:GetAttribute("RightShoulderLocal")
+	local lSh = heroModel:GetAttribute("LeftShoulderLocal")
 	local entry: HeroAnimCache = {
 		RightParts = rParts,
 		LeftParts = lParts,
+		RightShoulder = if typeof(rSh) == "Vector3" then rSh else DEFAULT_RIGHT_SHOULDER,
+		LeftShoulder = if typeof(lSh) == "Vector3" then lSh else DEFAULT_LEFT_SHOULDER,
 		AnimToken = 0,
 	}
 	heroCaches[heroModel] = entry
@@ -72,9 +78,9 @@ local function applyArmPose(root: BasePart, cache: HeroAnimCache, rPitchDeg: num
 	local parts: { BasePart } = {}
 	local cfs: { CFrame } = {}
 
-	local rPivot = rootCF * CFrame.new(RIGHT_SHOULDER_LOCAL)
+	local rPivot = rootCF * CFrame.new(cache.RightShoulder)
 	local rRot = CFrame.Angles(math.rad(rPitchDeg), math.rad(rYawDeg), 0)
-	local rInvLocal = CFrame.new(-RIGHT_SHOULDER_LOCAL)
+	local rInvLocal = CFrame.new(-cache.RightShoulder)
 	for _, item in ipairs(cache.RightParts) do
 		if item.Part.Parent then
 			table.insert(parts, item.Part)
@@ -82,9 +88,9 @@ local function applyArmPose(root: BasePart, cache: HeroAnimCache, rPitchDeg: num
 		end
 	end
 
-	local lPivot = rootCF * CFrame.new(LEFT_SHOULDER_LOCAL)
+	local lPivot = rootCF * CFrame.new(cache.LeftShoulder)
 	local lRot = CFrame.Angles(math.rad(lPitchDeg), math.rad(lYawDeg), 0)
-	local lInvLocal = CFrame.new(-LEFT_SHOULDER_LOCAL)
+	local lInvLocal = CFrame.new(-cache.LeftShoulder)
 	for _, item in ipairs(cache.LeftParts) do
 		if item.Part.Parent then
 			table.insert(parts, item.Part)
