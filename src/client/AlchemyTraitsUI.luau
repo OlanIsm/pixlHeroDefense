@@ -1,9 +1,12 @@
 --!strict
 
--- Simple Translucent Classic-Stud Alchemy Traits Menu!
--- Left: Select Hero (Battle + Backpack) | Center: Hero Altar, Trait Badge, Live Stats & Reroll | Right: Trait Chances List
+-- Clean Translucent Classic-Stud Alchemy Traits Menu!
+--  * Left: Backpack Heroes ONLY (Battle troops must be picked up first!)
+--  * Center: Character (+ Placeholder before selection) -> Trait Name -> Buff Received -> Big Crystal REROLL Button!
+--  * Right: Clustered Trait Chances with exact Tier Outlines (Grey / Green / Blue / Yellow / Animated Black-White Shing!)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -23,7 +26,7 @@ local function corner(parent: Instance, radius: number)
 	c.Parent = parent
 end
 
-local function stroke(parent: Instance, color: Color3, thickness: number)
+local function stroke(parent: Instance, color: Color3, thickness: number): UIStroke
 	local s = Instance.new("UIStroke")
 	s.Color = color
 	s.Thickness = thickness
@@ -69,12 +72,37 @@ local function addStudOverlay(parent: GuiObject, tilePx: number?, transparency: 
 	return ov
 end
 
+-- Glossy Black & White Animated "Slash Shing" UIGradient sequence (for Secret "All for One" outline & sheen!)
+local SHING_COLOR_SEQ = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.00, Color3.fromRGB(16, 16, 20)),
+	ColorSequenceKeypoint.new(0.32, Color3.fromRGB(28, 30, 36)),
+	ColorSequenceKeypoint.new(0.47, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(0.53, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(0.68, Color3.fromRGB(28, 30, 36)),
+	ColorSequenceKeypoint.new(1.00, Color3.fromRGB(16, 16, 20)),
+})
+
+local SHING_GLOSS_SEQ = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.00, Color3.fromRGB(0, 0, 0)),
+	ColorSequenceKeypoint.new(0.42, Color3.fromRGB(20, 20, 24)),
+	ColorSequenceKeypoint.new(0.50, Color3.fromRGB(255, 255, 255)),
+	ColorSequenceKeypoint.new(0.58, Color3.fromRGB(20, 20, 24)),
+	ColorSequenceKeypoint.new(1.00, Color3.fromRGB(0, 0, 0)),
+})
+
+local SHING_GLOSS_TRANSP = NumberSequence.new({
+	NumberSequenceKeypoint.new(0.00, 1),
+	NumberSequenceKeypoint.new(0.40, 1),
+	NumberSequenceKeypoint.new(0.50, 0.25),
+	NumberSequenceKeypoint.new(0.60, 1),
+	NumberSequenceKeypoint.new(1.00, 1),
+})
+
 type CandidateHero = {
 	Id: string,
 	UnitId: string,
 	Level: number,
 	TraitId: string?,
-	InBattle: boolean,
 }
 
 function AlchemyTraitsUI.Build(opts: {
@@ -82,11 +110,42 @@ function AlchemyTraitsUI.Build(opts: {
 	OnAction: (action: string, arg1: any?, arg2: any?) -> (),
 	OnClose: () -> (),
 })
-	-- Main Translucent Modal (matches Index, Troops, LeaderShop & Rewards!)
+	-- Track all Secret "Slash Shing" animated gradients so one lightweight loop drives them cleanly when modal is visible!
+	local shingGradients: { UIGradient } = {}
+
+	local function attachShingOutline(targetStroke: UIStroke): UIGradient
+		targetStroke.Color = Color3.fromRGB(255, 255, 255)
+		local g = Instance.new("UIGradient")
+		g.Name = "SecretShingGrad"
+		g.Color = SHING_COLOR_SEQ
+		g.Rotation = 35
+		g.Parent = targetStroke
+		table.insert(shingGradients, g)
+		return g
+	end
+
+	local function attachGlossSlashOverlay(parent: Frame, zIndex: number): (Frame, UIGradient)
+		local ov = Instance.new("Frame")
+		ov.Name = "SecretGlossSlash"
+		ov.Size = UDim2.fromScale(1, 1)
+		ov.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		ov.BorderSizePixel = 0
+		ov.ZIndex = zIndex
+		ov.Parent = parent
+		local g = Instance.new("UIGradient")
+		g.Color = SHING_GLOSS_SEQ
+		g.Transparency = SHING_GLOSS_TRANSP
+		g.Rotation = 32
+		g.Parent = ov
+		table.insert(shingGradients, g)
+		return ov, g
+	end
+
+	-- Main Translucent Modal
 	local modal = Instance.new("Frame")
 	modal.Name = "AlchemyTraitsModal"
 	modal.AnchorPoint = Vector2.new(0.5, 0.5)
-	modal.Size = UDim2.fromOffset(846, 512)
+	modal.Size = UDim2.fromOffset(856, 514)
 	modal.Position = UDim2.fromScale(0.5, 0.5)
 	modal.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
 	modal.BackgroundTransparency = 0.34
@@ -101,11 +160,27 @@ function AlchemyTraitsUI.Build(opts: {
 	modalScale.Scale = 1
 	modalScale.Parent = modal
 
+	-- Lightweight shing animator (ONLY ticks while Alchemy modal is open!)
+	RunService.RenderStepped:Connect(function()
+		if not modal.Visible then return end
+		local cycle = (os.clock() * 0.72) % 1.0
+		-- Smooth slash sweep (-1.2 -> +1.2) with crisp glint rhythm
+		local offsetX = -1.2 + cycle * 2.4
+		for i = #shingGradients, 1, -1 do
+			local g = shingGradients[i]
+			if not g or not g.Parent then
+				table.remove(shingGradients, i)
+			elseif g.Enabled then
+				g.Offset = Vector2.new(offsetX, 0)
+			end
+		end
+	end)
+
 	-- ============================================================
-	-- HEADER BAR (Magical Arcane Purple-Magenta Stud Texture!)
+	-- HEADER BAR (Magical Arcane Purple Stud Texture + Bigger Crystal Icon!)
 	-- ============================================================
 	local header = Instance.new("Frame")
-	header.Size = UDim2.new(1, 0, 0, 56)
+	header.Size = UDim2.new(1, 0, 0, 60)
 	header.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	header.BorderSizePixel = 0
 	header.ClipsDescendants = true
@@ -124,8 +199,8 @@ function AlchemyTraitsUI.Build(opts: {
 	hDiv.Parent = header
 
 	local hIcon = Instance.new("ImageLabel")
-	hIcon.Size = UDim2.fromOffset(40, 40)
-	hIcon.Position = UDim2.new(0, 12, 0.5, -20)
+	hIcon.Size = UDim2.fromOffset(50, 50)
+	hIcon.Position = UDim2.new(0, 10, 0.5, -25)
 	hIcon.BackgroundTransparency = 1
 	hIcon.Image = Traits.CRYSTAL_ICON
 	hIcon.ScaleType = Enum.ScaleType.Fit
@@ -133,8 +208,8 @@ function AlchemyTraitsUI.Build(opts: {
 	hIcon.Parent = header
 
 	local hTitle = Instance.new("TextLabel")
-	hTitle.Size = UDim2.fromOffset(290, 40)
-	hTitle.Position = UDim2.new(0, 58, 0.5, -20)
+	hTitle.Size = UDim2.fromOffset(300, 40)
+	hTitle.Position = UDim2.new(0, 64, 0.5, -20)
 	hTitle.BackgroundTransparency = 1
 	hTitle.FontFace = Constants.GAME_FONT
 	hTitle.Text = "Alchemy Traits"
@@ -145,11 +220,11 @@ function AlchemyTraitsUI.Build(opts: {
 	hTitle.Parent = header
 	textOutline(hTitle, 3.0)
 
-	-- Crystal Balance Pill in Header (left of X button!)
+	-- Crystal Balance Pill (Bigger Crystal Icon!)
 	local crystalPill = Instance.new("Frame")
 	crystalPill.AnchorPoint = Vector2.new(1, 0.5)
-	crystalPill.Size = UDim2.fromOffset(146, 38)
-	crystalPill.Position = UDim2.new(1, -62, 0.5, -1)
+	crystalPill.Size = UDim2.fromOffset(158, 42)
+	crystalPill.Position = UDim2.new(1, -64, 0.5, -1)
 	crystalPill.BackgroundColor3 = Color3.fromRGB(22, 16, 38)
 	crystalPill.BackgroundTransparency = 0.22
 	crystalPill.ZIndex = 9
@@ -158,8 +233,8 @@ function AlchemyTraitsUI.Build(opts: {
 	stroke(crystalPill, Color3.fromRGB(234, 152, 255), 2.5)
 
 	local cpIcon = Instance.new("ImageLabel")
-	cpIcon.Size = UDim2.fromOffset(30, 30)
-	cpIcon.Position = UDim2.new(0, 8, 0.5, -15)
+	cpIcon.Size = UDim2.fromOffset(38, 38)
+	cpIcon.Position = UDim2.new(0, 6, 0.5, -19)
 	cpIcon.BackgroundTransparency = 1
 	cpIcon.Image = Traits.CRYSTAL_ICON
 	cpIcon.ScaleType = Enum.ScaleType.Fit
@@ -167,8 +242,8 @@ function AlchemyTraitsUI.Build(opts: {
 	cpIcon.Parent = crystalPill
 
 	local crystalCountLbl = Instance.new("TextLabel")
-	crystalCountLbl.Size = UDim2.new(1, -44, 1, -4)
-	crystalCountLbl.Position = UDim2.new(0, 40, 0, 2)
+	crystalCountLbl.Size = UDim2.new(1, -50, 1, -4)
+	crystalCountLbl.Position = UDim2.new(0, 46, 0, 2)
 	crystalCountLbl.BackgroundTransparency = 1
 	crystalCountLbl.FontFace = Constants.GAME_FONT
 	crystalCountLbl.Text = "0"
@@ -183,7 +258,7 @@ function AlchemyTraitsUI.Build(opts: {
 	local closeBtn = Instance.new("TextButton")
 	closeBtn.Name = "CloseAlchemyBtn"
 	closeBtn.AnchorPoint = Vector2.new(1, 0.5)
-	closeBtn.Size = UDim2.fromOffset(40, 40)
+	closeBtn.Size = UDim2.fromOffset(42, 42)
 	closeBtn.Position = UDim2.new(1, -10, 0.5, -1)
 	closeBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	closeBtn.FontFace = Constants.GAME_FONT
@@ -203,11 +278,11 @@ function AlchemyTraitsUI.Build(opts: {
 	end)
 
 	-- ============================================================
-	-- LEFT COLUMN: HERO PICKER (Battle + Backpack Heroes)
+	-- LEFT COLUMN: BACKPACK HERO PICKER (Battle troops must be picked up first!)
 	-- ============================================================
 	local leftPane = Instance.new("Frame")
-	leftPane.Size = UDim2.new(0, 248, 1, -72)
-	leftPane.Position = UDim2.new(0, 12, 0, 64)
+	leftPane.Size = UDim2.new(0, 248, 1, -76)
+	leftPane.Position = UDim2.new(0, 12, 0, 68)
 	leftPane.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
 	leftPane.BackgroundTransparency = 0.36
 	leftPane.ZIndex = 7
@@ -220,7 +295,7 @@ function AlchemyTraitsUI.Build(opts: {
 	leftHeader.Position = UDim2.new(0, 8, 0, 6)
 	leftHeader.BackgroundTransparency = 1
 	leftHeader.FontFace = Constants.GAME_FONT
-	leftHeader.Text = "Select Hero"
+	leftHeader.Text = "Backpack Heroes"
 	leftHeader.TextColor3 = Color3.fromRGB(224, 214, 255)
 	leftHeader.TextScaled = true
 	leftHeader.ZIndex = 8
@@ -228,7 +303,7 @@ function AlchemyTraitsUI.Build(opts: {
 	textOutline(leftHeader, 2.0)
 
 	local heroScroll = Instance.new("ScrollingFrame")
-	heroScroll.Size = UDim2.new(1, -12, 1, -38)
+	heroScroll.Size = UDim2.new(1, -12, 1, -56)
 	heroScroll.Position = UDim2.new(0, 6, 0, 32)
 	heroScroll.BackgroundTransparency = 1
 	heroScroll.BorderSizePixel = 0
@@ -252,12 +327,24 @@ function AlchemyTraitsUI.Build(opts: {
 	heroPad.PaddingBottom = UDim.new(0, 8)
 	heroPad.Parent = heroScroll
 
+	local pickupHintLbl = Instance.new("TextLabel")
+	pickupHintLbl.Size = UDim2.new(1, -12, 0, 18)
+	pickupHintLbl.Position = UDim2.new(0, 6, 1, -22)
+	pickupHintLbl.BackgroundTransparency = 1
+	pickupHintLbl.FontFace = Constants.GAME_FONT
+	pickupHintLbl.Text = "Pick up Battle troops to enchant!"
+	pickupHintLbl.TextColor3 = Color3.fromRGB(178, 192, 224)
+	pickupHintLbl.TextScaled = true
+	pickupHintLbl.ZIndex = 8
+	pickupHintLbl.Parent = leftPane
+	textOutline(pickupHintLbl, 1.6)
+
 	-- ============================================================
-	-- CENTER COLUMN: ENCHANTING ALTAR & REROLL BUTTON
+	-- CENTER COLUMN: CLEAN ALTAR (Character/+ Placeholder + Trait + Buff + Big Reroll!)
 	-- ============================================================
 	local centerPane = Instance.new("Frame")
-	centerPane.Size = UDim2.new(0, 314, 1, -72)
-	centerPane.Position = UDim2.new(0, 268, 0, 64)
+	centerPane.Size = UDim2.new(0, 314, 1, -76)
+	centerPane.Position = UDim2.new(0, 268, 0, 68)
 	centerPane.BackgroundColor3 = Color3.fromRGB(18, 16, 32)
 	centerPane.BackgroundTransparency = 0.34
 	centerPane.ZIndex = 7
@@ -266,11 +353,11 @@ function AlchemyTraitsUI.Build(opts: {
 	stroke(centerPane, Color3.fromRGB(134, 78, 224), 2.8)
 
 	local selNameLbl = Instance.new("TextLabel")
-	selNameLbl.Size = UDim2.new(1, -16, 0, 28)
-	selNameLbl.Position = UDim2.new(0, 8, 0, 8)
+	selNameLbl.Size = UDim2.new(1, -16, 0, 30)
+	selNameLbl.Position = UDim2.new(0, 8, 0, 10)
 	selNameLbl.BackgroundTransparency = 1
 	selNameLbl.FontFace = Constants.GAME_FONT
-	selNameLbl.Text = "Select a Hero"
+	selNameLbl.Text = "Select Hero"
 	selNameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	selNameLbl.TextScaled = true
 	selNameLbl.ZIndex = 8
@@ -279,124 +366,120 @@ function AlchemyTraitsUI.Build(opts: {
 
 	local selSubLbl = Instance.new("TextLabel")
 	selSubLbl.Size = UDim2.new(1, -16, 0, 18)
-	selSubLbl.Position = UDim2.new(0, 8, 0, 36)
+	selSubLbl.Position = UDim2.new(0, 8, 0, 40)
 	selSubLbl.BackgroundTransparency = 1
 	selSubLbl.FontFace = Constants.GAME_FONT
-	selSubLbl.Text = "Roll or deploy a hero to enchant!"
+	selSubLbl.Text = "Pick a hero from your Backpack!"
 	selSubLbl.TextColor3 = Color3.fromRGB(186, 198, 224)
 	selSubLbl.TextScaled = true
 	selSubLbl.ZIndex = 8
 	selSubLbl.Parent = centerPane
 	textOutline(selSubLbl, 1.8)
 
-	-- Hero Portrait Box
+	-- Big Centered Hero Portrait Card (OR crisp "+" Placeholder when no hero is selected!)
 	local portCard = Instance.new("Frame")
 	portCard.AnchorPoint = Vector2.new(0.5, 0)
-	portCard.Size = UDim2.fromOffset(132, 132)
-	portCard.Position = UDim2.new(0.5, 0, 0, 60)
+	portCard.Size = UDim2.fromOffset(162, 162)
+	portCard.Position = UDim2.new(0.5, 0, 0, 68)
 	portCard.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	portCard.ClipsDescendants = true
 	portCard.ZIndex = 8
 	portCard.Parent = centerPane
-	corner(portCard, 14)
-	local portStroke = stroke(portCard, Color3.fromRGB(168, 174, 188), 3.4)
-	setGradient(portCard, Color3.fromRGB(70, 74, 92), Color3.fromRGB(36, 40, 54))
-	addStudOverlay(portCard, 16, 0.80, 14)
+	corner(portCard, 16)
+	local portStroke = stroke(portCard, Color3.fromRGB(122, 134, 164), 3.6)
+	setGradient(portCard, Color3.fromRGB(46, 52, 72), Color3.fromRGB(24, 28, 42))
+	addStudOverlay(portCard, 16, 0.80, 16)
 
 	local portScale = Instance.new("UIScale")
 	portScale.Scale = 1
 	portScale.Parent = portCard
 
 	local portImg = Instance.new("ImageLabel")
-	portImg.Size = UDim2.new(1, -10, 1, -10)
-	portImg.Position = UDim2.new(0, 5, 0, 5)
+	portImg.Size = UDim2.new(1, -12, 1, -12)
+	portImg.Position = UDim2.new(0, 6, 0, 6)
 	portImg.BackgroundTransparency = 1
 	portImg.Image = ""
 	portImg.ScaleType = Enum.ScaleType.Fit
 	portImg.ZIndex = 9
 	portImg.Parent = portCard
 
-	-- Current Trait Badge (stud pill!)
+	-- Big crisp "+" Placeholder shown when NO hero is selected!
+	local plusPlaceholder = Instance.new("TextLabel")
+	plusPlaceholder.Name = "PlusPlaceholder"
+	plusPlaceholder.Size = UDim2.fromScale(1, 1)
+	plusPlaceholder.BackgroundTransparency = 1
+	plusPlaceholder.FontFace = Constants.GAME_FONT
+	plusPlaceholder.Text = "+"
+	plusPlaceholder.TextColor3 = Color3.fromRGB(178, 192, 224)
+	plusPlaceholder.TextTransparency = 0.15
+	plusPlaceholder.TextScaled = true
+	plusPlaceholder.ZIndex = 10
+	plusPlaceholder.Parent = portCard
+	textOutline(plusPlaceholder, 3.2)
+
+	-- Current Trait & Buff Badge (ONLY Trait Name + Buff Received — NO Hero Stats box!)
 	local traitBadge = Instance.new("Frame")
 	traitBadge.AnchorPoint = Vector2.new(0.5, 0)
-	traitBadge.Size = UDim2.new(1, -24, 0, 62)
-	traitBadge.Position = UDim2.new(0.5, 0, 0, 202)
+	traitBadge.Size = UDim2.new(1, -24, 0, 92)
+	traitBadge.Position = UDim2.new(0.5, 0, 0, 246)
 	traitBadge.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	traitBadge.ClipsDescendants = true
 	traitBadge.ZIndex = 8
 	traitBadge.Parent = centerPane
-	corner(traitBadge, 11)
-	local traitBadgeStroke = stroke(traitBadge, Color3.fromRGB(58, 66, 88), 2.8)
+	corner(traitBadge, 12)
+	local traitBadgeStroke = stroke(traitBadge, Color3.fromRGB(68, 76, 98), 3.4)
+	local traitStrokeShing = attachShingOutline(traitBadgeStroke)
+	traitStrokeShing.Enabled = false
 	setGradient(traitBadge, Color3.fromRGB(36, 42, 58), Color3.fromRGB(22, 26, 38))
-	addStudOverlay(traitBadge, 16, 0.82, 11)
+	addStudOverlay(traitBadge, 16, 0.82, 12)
+
+	local badgeGlossFrame, badgeGlossGrad = attachGlossSlashOverlay(traitBadge, 8)
+	badgeGlossFrame.Visible = false
+	badgeGlossGrad.Enabled = false
 
 	local traitScale = Instance.new("UIScale")
 	traitScale.Scale = 1
 	traitScale.Parent = traitBadge
 
 	local traitNameLbl = Instance.new("TextLabel")
-	traitNameLbl.Size = UDim2.new(1, -14, 0, 30)
-	traitNameLbl.Position = UDim2.new(0, 7, 0, 4)
+	traitNameLbl.Size = UDim2.new(1, -16, 0, 38)
+	traitNameLbl.Position = UDim2.new(0, 8, 0, 8)
 	traitNameLbl.BackgroundTransparency = 1
 	traitNameLbl.FontFace = Constants.GAME_FONT
 	traitNameLbl.Text = "NO TRAIT"
 	traitNameLbl.TextColor3 = Color3.fromRGB(190, 198, 218)
 	traitNameLbl.TextScaled = true
-	traitNameLbl.ZIndex = 9
+	traitNameLbl.ZIndex = 10
 	traitNameLbl.Parent = traitBadge
-	textOutline(traitNameLbl, 2.4)
+	textOutline(traitNameLbl, 2.6)
 
 	local traitDescLbl = Instance.new("TextLabel")
-	traitDescLbl.Size = UDim2.new(1, -14, 0, 22)
-	traitDescLbl.Position = UDim2.new(0, 7, 0, 34)
+	traitDescLbl.Size = UDim2.new(1, -16, 0, 34)
+	traitDescLbl.Position = UDim2.new(0, 8, 0, 48)
 	traitDescLbl.BackgroundTransparency = 1
 	traitDescLbl.FontFace = Constants.GAME_FONT
-	traitDescLbl.Text = "Use a Trait Crystal to enchant!"
-	traitDescLbl.TextColor3 = Color3.fromRGB(224, 232, 248)
+	traitDescLbl.Text = "Select a hero & reroll to get a Trait!"
+	traitDescLbl.TextColor3 = Color3.fromRGB(235, 242, 255)
 	traitDescLbl.TextScaled = true
-	traitDescLbl.ZIndex = 9
+	traitDescLbl.ZIndex = 10
 	traitDescLbl.Parent = traitBadge
-	textOutline(traitDescLbl, 1.8)
+	textOutline(traitDescLbl, 2.0)
 
-	-- Live Hero Stats Summary (reflects Trait multipliers!)
-	local statsBox = Instance.new("Frame")
-	statsBox.Size = UDim2.new(1, -24, 0, 62)
-	statsBox.Position = UDim2.new(0, 12, 0, 274)
-	statsBox.BackgroundColor3 = Color3.fromRGB(12, 16, 26)
-	statsBox.BackgroundTransparency = 0.34
-	statsBox.ZIndex = 8
-	statsBox.Parent = centerPane
-	corner(statsBox, 10)
-	stroke(statsBox, Color3.fromRGB(48, 56, 76), 2.2)
-
-	local statsLbl = Instance.new("TextLabel")
-	statsLbl.Size = UDim2.new(1, -16, 1, -8)
-	statsLbl.Position = UDim2.new(0, 8, 0, 4)
-	statsLbl.BackgroundTransparency = 1
-	statsLbl.FontFace = Constants.GAME_FONT
-	statsLbl.RichText = true
-	statsLbl.Text = "DMG: -   |   SPD: -   |   RNG: -"
-	statsLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	statsLbl.TextScaled = true
-	statsLbl.ZIndex = 9
-	statsLbl.Parent = statsBox
-	textOutline(statsLbl, 2.0)
-
-	-- Big Golden-Purple Stud REROLL Button with Trait Crystal Icon!
+	-- Big Purple Stud REROLL Button with MUCH BIGGER Trait Crystal Icon (52x52)!
 	local rerollBtn = Instance.new("TextButton")
 	rerollBtn.Name = "RerollTraitBtn"
-	rerollBtn.Size = UDim2.new(1, -24, 0, 56)
-	rerollBtn.Position = UDim2.new(0, 12, 1, -68)
+	rerollBtn.Size = UDim2.new(1, -24, 0, 66)
+	rerollBtn.Position = UDim2.new(0, 12, 1, -78)
 	rerollBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	rerollBtn.Text = ""
 	rerollBtn.AutoButtonColor = true
 	rerollBtn.ClipsDescendants = true
 	rerollBtn.ZIndex = 9
 	rerollBtn.Parent = centerPane
-	corner(rerollBtn, 12)
-	stroke(rerollBtn, Color3.fromRGB(24, 14, 42), 3.6)
+	corner(rerollBtn, 14)
+	stroke(rerollBtn, Color3.fromRGB(24, 14, 42), 3.8)
 	setGradient(rerollBtn, Color3.fromRGB(204, 104, 255), Color3.fromRGB(118, 42, 224))
-	addStudOverlay(rerollBtn, 18, 0.76, 12)
+	addStudOverlay(rerollBtn, 18, 0.76, 14)
 
 	local rrScale = Instance.new("UIScale")
 	rrScale.Scale = 1
@@ -412,11 +495,11 @@ function AlchemyTraitsUI.Build(opts: {
 	rrLayout.FillDirection = Enum.FillDirection.Horizontal
 	rrLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	rrLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	rrLayout.Padding = UDim.new(0, 8)
+	rrLayout.Padding = UDim.new(0, 10)
 	rrLayout.Parent = rrContent
 
 	local rrIcon = Instance.new("ImageLabel")
-	rrIcon.Size = UDim2.fromOffset(36, 36)
+	rrIcon.Size = UDim2.fromOffset(54, 54)
 	rrIcon.BackgroundTransparency = 1
 	rrIcon.Image = Traits.CRYSTAL_ICON
 	rrIcon.ScaleType = Enum.ScaleType.Fit
@@ -425,7 +508,7 @@ function AlchemyTraitsUI.Build(opts: {
 	rrIcon.Parent = rrContent
 
 	local rrText = Instance.new("TextLabel")
-	rrText.Size = UDim2.fromOffset(175, 36)
+	rrText.Size = UDim2.fromOffset(180, 42)
 	rrText.BackgroundTransparency = 1
 	rrText.FontFace = Constants.GAME_FONT
 	rrText.Text = "REROLL  (1)"
@@ -434,14 +517,14 @@ function AlchemyTraitsUI.Build(opts: {
 	rrText.LayoutOrder = 2
 	rrText.ZIndex = 11
 	rrText.Parent = rrContent
-	textOutline(rrText, 2.8)
+	textOutline(rrText, 3.0)
 
 	-- ============================================================
-	-- RIGHT COLUMN: TRAIT CHANCES TABLE (Strength I .. All for One 0.5%!)
+	-- RIGHT COLUMN: CLUSTERED TRAIT CHANCES (Exact Tier Outlines + Secret Black-White Shing!)
 	-- ============================================================
 	local rightPane = Instance.new("Frame")
-	rightPane.Size = UDim2.new(0, 244, 1, -72)
-	rightPane.Position = UDim2.new(1, -256, 0, 64)
+	rightPane.Size = UDim2.new(0, 254, 1, -76)
+	rightPane.Position = UDim2.new(1, -266, 0, 68)
 	rightPane.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
 	rightPane.BackgroundTransparency = 0.36
 	rightPane.ZIndex = 7
@@ -486,22 +569,24 @@ function AlchemyTraitsUI.Build(opts: {
 	oddsPad.PaddingBottom = UDim.new(0, 8)
 	oddsPad.Parent = oddsScroll
 
-	-- Populate Static Trait Odds Rows (12 Traits: Strength I -> All for One 0.5%!)
 	for idx, tDef in ipairs(Traits.List) do
-		local isChase = tDef.UniquePerUnitType
+		local isSecret = tDef.IsSecretShing
 		local row = Instance.new("Frame")
 		row.LayoutOrder = idx
-		row.Size = UDim2.new(1, 0, 0, if isChase then 56 else 44)
-		row.BackgroundColor3 = if isChase then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(22, 26, 40)
-		row.BackgroundTransparency = if isChase then 0.08 else 0.25
+		row.Size = UDim2.new(1, 0, 0, if isSecret then 58 else 46)
+		row.BackgroundColor3 = if isSecret then Color3.fromRGB(16, 16, 22) else Color3.fromRGB(20, 24, 36)
+		row.BackgroundTransparency = if isSecret then 0.04 else 0.22
 		row.ClipsDescendants = true
 		row.ZIndex = 9
 		row.Parent = oddsScroll
 		corner(row, 9)
-		stroke(row, if isChase then Color3.fromRGB(255, 214, 78) else tDef.Color, if isChase then 2.8 else 1.8)
-		if isChase then
+
+		local rowStroke = stroke(row, tDef.Color, if isSecret then 3.2 else 2.2)
+		if isSecret then
 			setGradient(row, tDef.TopColor, tDef.BottomColor)
-			addStudOverlay(row, 14, 0.80, 9)
+			addStudOverlay(row, 14, 0.78, 9)
+			attachShingOutline(rowStroke)
+			attachGlossSlashOverlay(row, 9)
 		end
 
 		local nm = Instance.new("TextLabel")
@@ -510,62 +595,51 @@ function AlchemyTraitsUI.Build(opts: {
 		nm.BackgroundTransparency = 1
 		nm.FontFace = Constants.GAME_FONT
 		nm.Text = tDef.Name
-		nm.TextColor3 = if isChase then Color3.fromRGB(255, 244, 152) else tDef.Color
+		nm.TextColor3 = if isSecret then Color3.fromRGB(255, 255, 255) else tDef.Color
 		nm.TextXAlignment = Enum.TextXAlignment.Left
 		nm.TextScaled = true
-		nm.ZIndex = 10
+		nm.ZIndex = 11
 		nm.Parent = row
 		textOutline(nm, 2.0)
 
 		local desc = Instance.new("TextLabel")
-		desc.Size = UDim2.new(0.72, -6, 0, if isChase then 26 else 16)
-		desc.Position = UDim2.new(0, 8, 0, 24)
+		desc.Size = UDim2.new(0.70, -6, 0, if isSecret then 26 else 16)
+		desc.Position = UDim2.new(0, 8, 0, 25)
 		desc.BackgroundTransparency = 1
 		desc.FontFace = Constants.GAME_FONT
 		desc.Text = tDef.ShortDesc
-		desc.TextColor3 = Color3.fromRGB(235, 240, 252)
+		desc.TextColor3 = Color3.fromRGB(230, 236, 248)
 		desc.TextXAlignment = Enum.TextXAlignment.Left
 		desc.TextScaled = true
-		desc.ZIndex = 10
+		desc.ZIndex = 11
 		desc.Parent = row
 		textOutline(desc, 1.6)
 
 		local ch = Instance.new("TextLabel")
 		ch.AnchorPoint = Vector2.new(1, 0.5)
-		ch.Size = UDim2.new(0.30, -6, 0, 24)
+		ch.Size = UDim2.new(0.32, -6, 0, 24)
 		ch.Position = UDim2.new(1, -8, 0.5, 0)
 		ch.BackgroundTransparency = 1
 		ch.FontFace = Constants.GAME_FONT
 		ch.Text = Traits.FormatChance(tDef.Chance)
-		ch.TextColor3 = if isChase then Color3.fromRGB(255, 232, 92) else Color3.fromRGB(255, 255, 255)
+		ch.TextColor3 = if isSecret then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(245, 248, 255)
 		ch.TextXAlignment = Enum.TextXAlignment.Right
 		ch.TextScaled = true
-		ch.ZIndex = 10
+		ch.ZIndex = 11
 		ch.Parent = row
 		textOutline(ch, 2.0)
 	end
 
 	-- ============================================================
-	-- LIVE STATE & RENDER LOGIC
+	-- LIVE STATE & RENDER LOGIC (Backpack Heroes Only + "+" Placeholder!)
 	-- ============================================================
 	local lastProfile: any = nil
 	local selectedHeroId: string? = nil
 	local lastListKey = "__INIT__"
 	local rerollingBusy = false
 
-	local function collectAllHeroes(profile: any): { CandidateHero }
+	local function collectBackpackHeroes(profile: any): { CandidateHero }
 		local list: { CandidateHero } = {}
-		for _, pe in ipairs(profile.PlacedUnits or {}) do
-			if Units.ById[pe.UnitId] then
-				table.insert(list, {
-					Id = pe.Id,
-					UnitId = pe.UnitId,
-					Level = pe.Level or 1,
-					TraitId = pe.TraitId,
-					InBattle = true,
-				})
-			end
-		end
 		for _, inst in ipairs(profile.InventoryUnits or {}) do
 			if Units.ById[inst.UnitId] then
 				table.insert(list, {
@@ -573,7 +647,6 @@ function AlchemyTraitsUI.Build(opts: {
 					UnitId = inst.UnitId,
 					Level = inst.Level or 1,
 					TraitId = inst.TraitId,
-					InBattle = false,
 				})
 			end
 		end
@@ -586,19 +659,31 @@ function AlchemyTraitsUI.Build(opts: {
 
 		if not hero then
 			selectedHeroId = nil
-			selNameLbl.Text = "No Heroes Yet"
-			selSubLbl.Text = "Roll & buy a hero first!"
+			local hasBattleHeroes = lastProfile and #(lastProfile.PlacedUnits or {}) > 0
+			local hasBackpackHeroes = lastProfile and #(lastProfile.InventoryUnits or {}) > 0
+			selNameLbl.Text = "Select Hero"
+			selSubLbl.Text = if hasBackpackHeroes
+				then "Click a hero on the left to enchant!"
+				elseif hasBattleHeroes then "Pick up a Battle hero first to enchant!"
+				else "Roll & buy a hero first!"
 			selSubLbl.TextColor3 = Color3.fromRGB(186, 198, 224)
+
 			portImg.Image = ""
-			setGradient(portCard, Color3.fromRGB(58, 62, 78), Color3.fromRGB(32, 36, 48))
-			portStroke.Color = Color3.fromRGB(120, 128, 148)
-			traitNameLbl.Text = "NO TRAIT"
-			traitNameLbl.TextColor3 = Color3.fromRGB(190, 198, 218)
-			traitDescLbl.Text = "Select a hero to enchant"
+			plusPlaceholder.Visible = true
+			setGradient(portCard, Color3.fromRGB(44, 50, 70), Color3.fromRGB(22, 26, 40))
+			portStroke.Color = Color3.fromRGB(118, 130, 160)
+
+			traitNameLbl.Text = "NO HERO SELECTED"
+			traitNameLbl.TextColor3 = Color3.fromRGB(178, 188, 212)
+			traitDescLbl.Text = "Select a Backpack hero (+)"
+			traitBadgeStroke.Color = Color3.fromRGB(68, 76, 98)
+			traitStrokeShing.Enabled = false
+			badgeGlossFrame.Visible = false
+			badgeGlossGrad.Enabled = false
 			setGradient(traitBadge, Color3.fromRGB(36, 42, 58), Color3.fromRGB(22, 26, 38))
-			traitBadgeStroke.Color = Color3.fromRGB(58, 66, 88)
-			statsLbl.Text = "DMG: -   |   SPD: -   |   RNG: -"
-			rerollBtn.Visible = false
+
+			setGradient(rerollBtn, Color3.fromRGB(132, 138, 156), Color3.fromRGB(84, 90, 108))
+			rrText.Text = "SELECT HERO"
 			return
 		end
 
@@ -608,41 +693,41 @@ function AlchemyTraitsUI.Build(opts: {
 		local tDef = Traits.Get(hero.TraitId)
 
 		selNameLbl.Text = string.format("%s  Lv.%d", u.Name, hero.Level)
-		selSubLbl.Text = string.format("%s  -  %s", string.upper(u.Rarity), if hero.InBattle then "IN BATTLE" else "BACKPACK")
+		selSubLbl.Text = string.upper(u.Rarity)
 		selSubLbl.TextColor3 = Units.RarityColors[u.Rarity] or Color3.fromRGB(255, 255, 255)
 
 		portImg.Image = u.Icon
+		plusPlaceholder.Visible = false
 		setGradient(portCard, pal.Top, pal.Bottom)
 		portStroke.Color = Units.RarityColors[u.Rarity] or Color3.fromRGB(255, 255, 255)
 
-		local baseSt = Units.GetStatsAtLevel(hero.UnitId, hero.Level)
-		local finalSt = Traits.ApplyToStats(baseSt, hero.TraitId)
-
 		if tDef then
 			traitNameLbl.Text = string.upper(tDef.Name)
-			traitNameLbl.TextColor3 = if tDef.UniquePerUnitType then Color3.fromRGB(255, 244, 152) else Color3.fromRGB(255, 255, 255)
+			traitNameLbl.TextColor3 = if tDef.IsSecretShing then Color3.fromRGB(255, 255, 255) else tDef.Color
 			traitDescLbl.Text = tDef.ShortDesc
 			setGradient(traitBadge, tDef.TopColor, tDef.BottomColor)
-			traitBadgeStroke.Color = if tDef.UniquePerUnitType then Color3.fromRGB(255, 218, 86) else tDef.Color
+			if tDef.IsSecretShing then
+				traitBadgeStroke.Color = Color3.fromRGB(255, 255, 255)
+				traitStrokeShing.Enabled = true
+				badgeGlossFrame.Visible = true
+				badgeGlossGrad.Enabled = true
+			else
+				traitBadgeStroke.Color = tDef.Color
+				traitStrokeShing.Enabled = false
+				badgeGlossFrame.Visible = false
+				badgeGlossGrad.Enabled = false
+			end
 		else
 			traitNameLbl.Text = "NO TRAIT"
 			traitNameLbl.TextColor3 = Color3.fromRGB(190, 198, 218)
-			traitDescLbl.Text = "Roll a Trait Crystal to enchant!"
+			traitDescLbl.Text = "Press REROLL to enchant!"
+			traitBadgeStroke.Color = Color3.fromRGB(68, 76, 98)
+			traitStrokeShing.Enabled = false
+			badgeGlossFrame.Visible = false
+			badgeGlossGrad.Enabled = false
 			setGradient(traitBadge, Color3.fromRGB(36, 42, 58), Color3.fromRGB(22, 26, 38))
-			traitBadgeStroke.Color = Color3.fromRGB(58, 66, 88)
 		end
 
-		local dmgCol = if tDef and tDef.DamageMult > 1.001 then "#74FF7E" else "#FFFFFF"
-		local spdCol = if tDef and tDef.SpeedMult > 1.001 then "#74FF7E" else "#FFFFFF"
-		local rngCol = if tDef and tDef.RangeMult > 1.001 then "#74FF7E" else "#FFFFFF"
-		statsLbl.Text = string.format(
-			'DMG: <font color="%s">%s</font>   |   SPD: <font color="%s">%.2fs</font>\nRANGE: <font color="%s">%d</font>',
-			dmgCol, Constants.FormatNumber(finalSt.Damage),
-			spdCol, finalSt.Cooldown,
-			rngCol, math.floor(finalSt.Range)
-		)
-
-		rerollBtn.Visible = true
 		if crystals >= Traits.REROLL_COST then
 			setGradient(rerollBtn, Color3.fromRGB(204, 104, 255), Color3.fromRGB(118, 42, 224))
 			rrText.Text = string.format("REROLL  (%d)", Traits.REROLL_COST)
@@ -653,7 +738,11 @@ function AlchemyTraitsUI.Build(opts: {
 	end
 
 	rerollBtn.MouseButton1Click:Connect(function()
-		if rerollingBusy or not selectedHeroId then return end
+		if rerollingBusy then return end
+		if not selectedHeroId then
+			SoundController.PlayError()
+			return
+		end
 		local crystals = if lastProfile then (lastProfile.TraitCrystals or 0) else 0
 		if crystals < Traits.REROLL_COST then
 			SoundController.PlayError()
@@ -667,7 +756,6 @@ function AlchemyTraitsUI.Build(opts: {
 			TweenService:Create(rrScale, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
 		end)
 		opts.OnAction("RerollUnitTrait", selectedHeroId)
-		-- Safety unlock in case of lag
 		task.delay(0.65, function()
 			rerollingBusy = false
 		end)
@@ -678,10 +766,10 @@ function AlchemyTraitsUI.Build(opts: {
 		lastProfile = profile
 		crystalCountLbl.Text = Constants.FormatNumber(profile.TraitCrystals or 0)
 
-		local allHeroes = collectAllHeroes(profile)
-		local keyParts = { tostring(profile.TraitCrystals or 0) }
-		for _, h in ipairs(allHeroes) do
-			table.insert(keyParts, string.format("%s:%s:%d:%s:%s", h.Id, h.UnitId, h.Level, tostring(h.TraitId or ""), tostring(h.InBattle)))
+		local backpackHeroes = collectBackpackHeroes(profile)
+		local keyParts = { tostring(profile.TraitCrystals or 0), tostring(selectedHeroId or ""), tostring(#(profile.PlacedUnits or {})) }
+		for _, h in ipairs(backpackHeroes) do
+			table.insert(keyParts, string.format("%s:%s:%d:%s", h.Id, h.UnitId, h.Level, tostring(h.TraitId or "")))
 		end
 		local newKey = table.concat(keyParts, "|")
 		if newKey == lastListKey then return end
@@ -692,7 +780,7 @@ function AlchemyTraitsUI.Build(opts: {
 		end
 
 		local selectedCandidate: CandidateHero? = nil
-		for idx, h in ipairs(allHeroes) do
+		for idx, h in ipairs(backpackHeroes) do
 			if h.Id == selectedHeroId then
 				selectedCandidate = h
 			end
@@ -711,7 +799,10 @@ function AlchemyTraitsUI.Build(opts: {
 			setGradient(card, pal.Top, pal.Bottom)
 			addStudOverlay(card, 14, 0.82, 10)
 			local isSel = (h.Id == selectedHeroId)
-			stroke(card, if isSel then Color3.fromRGB(255, 255, 255) else Units.RarityColors[u.Rarity], if isSel then 3.5 else 2.2)
+			local cardStroke = stroke(card, if isSel then Color3.fromRGB(255, 255, 255) elseif tDef then tDef.Color else Units.RarityColors[u.Rarity], if isSel then 3.6 else 2.4)
+			if not isSel and tDef and tDef.IsSecretShing then
+				attachShingOutline(cardStroke)
+			end
 
 			local img = Instance.new("ImageLabel")
 			img.Size = UDim2.new(1, -12, 0, 68)
@@ -727,8 +818,8 @@ function AlchemyTraitsUI.Build(opts: {
 			topTag.Position = UDim2.new(0, 4, 0, 2)
 			topTag.BackgroundTransparency = 1
 			topTag.FontFace = Constants.GAME_FONT
-			topTag.Text = if h.InBattle then ("BATTLE Lv." .. tostring(h.Level)) else ("Lv." .. tostring(h.Level))
-			topTag.TextColor3 = if h.InBattle then Color3.fromRGB(255, 234, 96) else Color3.fromRGB(235, 240, 255)
+			topTag.Text = "Lv." .. tostring(h.Level)
+			topTag.TextColor3 = Color3.fromRGB(255, 234, 112)
 			topTag.TextScaled = true
 			topTag.ZIndex = 11
 			topTag.Parent = card
@@ -754,14 +845,8 @@ function AlchemyTraitsUI.Build(opts: {
 			end)
 		end
 
-		if selectedCandidate then
-			refreshAltar(selectedCandidate)
-		elseif #allHeroes > 0 then
-			selectedHeroId = allHeroes[1].Id
-			refreshAltar(allHeroes[1])
-		else
-			refreshAltar(nil)
-		end
+		-- Keep "+" placeholder if user hasn't picked a hero yet (or their previously selected hero was deployed/removed!)
+		refreshAltar(selectedCandidate)
 	end
 
 	local function playRerollReveal(targetId: string, traitId: string)
@@ -769,16 +854,15 @@ function AlchemyTraitsUI.Build(opts: {
 		selectedHeroId = targetId
 		local tDef = Traits.Get(traitId)
 		if tDef then
-			if tDef.Tier == "Mythic" or tDef.Tier == "Legendary" then
+			if tDef.Tier == "Secret" or tDef.Tier == "Mythic" or tDef.Tier == "Legendary" then
 				SoundController.PlayGachaReveal("Legendary")
-			elseif tDef.Tier == "Epic" or tDef.Tier == "Rare" then
+			elseif tDef.Tier == "Rare" then
 				SoundController.PlayGachaReveal("Epic")
 			else
 				SoundController.PlayUpgrade()
 			end
 		end
 
-		-- Juicy Enchant Pop on Portrait & Trait Badge!
 		portScale.Scale = 1.14
 		traitScale.Scale = 1.24
 		TweenService:Create(portScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()

@@ -1614,11 +1614,20 @@ end
 
 -- ============================================================
 -- ALCHEMY TRAITS REROLL HANDLER (Enchanting Table beside Pond!)
+-- Only Backpack/Hotbar heroes can be enchanted (Battle troops must be picked up first!)
 -- ============================================================
 local function handleRerollUnitTrait(player: Player, targetId: any)
 	if type(targetId) ~= "string" then return end
 	local profile = DataManager.Get(player)
 	local pid = playerPlots[player.UserId] or 1
+
+	-- Block enchanting deployed Battle troops (must pick up first!)
+	for _, pe in ipairs(profile.PlacedUnits) do
+		if pe.Id == targetId then
+			PlotUpgradeFx:FireClient(player, pid, "__TraitInBattle", false, nil, "Pick up this hero from battle first!", player.UserId)
+			return
+		end
+	end
 
 	local crystals = profile.TraitCrystals or 0
 	if crystals < Traits.REROLL_COST then
@@ -1626,52 +1635,26 @@ local function handleRerollUnitTrait(player: Player, targetId: any)
 		return
 	end
 
-	-- Find target hero in EITHER Deployed Troops (PlacedUnits) OR Backpack/Hotbar (InventoryUnits)!
-	local targetPlaced: DataManager.PlacedUnitEntry? = nil
 	local targetInv: DataManager.UnitInstance? = nil
-	for _, pe in ipairs(profile.PlacedUnits) do
-		if pe.Id == targetId then
-			targetPlaced = pe
+	for _, inst in ipairs(profile.InventoryUnits) do
+		if inst.InstanceId == targetId then
+			targetInv = inst
 			break
 		end
 	end
-	if not targetPlaced then
-		for _, inst in ipairs(profile.InventoryUnits) do
-			if inst.InstanceId == targetId then
-				targetInv = inst
-				break
-			end
-		end
-	end
-	if not targetPlaced and not targetInv then return end
+	if not targetInv then return end
 
 	profile.TraitCrystals = crystals - Traits.REROLL_COST
 	local rolled = Traits.Roll()
-	local unitId = if targetPlaced then targetPlaced.UnitId else (targetInv :: DataManager.UnitInstance).UnitId
-	local def = Units.ById[unitId]
-	local pickedUpDupes = 0
-
-	if targetPlaced then
-		targetPlaced.TraitId = rolled.Id
-		if rolled.UniquePerUnitType then
-			pickedUpDupes = enforceAllForOneOnBattle(pid, profile, targetPlaced.Id, targetPlaced.UnitId)
-			if pickedUpDupes > 0 then
-				updatePlotWaveInfoBoard(pid, profile)
-				PlotBattleManager.RefreshTroopState(pid)
-			end
-		end
-	elseif targetInv then
-		targetInv.TraitId = rolled.Id
-	end
+	targetInv.TraitId = rolled.Id
+	local def = Units.ById[targetInv.UnitId]
 
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
-	TraitRerollResult:FireClient(player, targetId, rolled.Id, pickedUpDupes)
+	TraitRerollResult:FireClient(player, targetId, rolled.Id, 0)
 
-	if pickedUpDupes > 0 then
-		ToastMessage:FireClient(player, string.format("ALL FOR ONE! Picked up %d duplicate %s from battle!", pickedUpDupes, if def then def.Name else unitId))
-	elseif rolled.Tier == "Mythic" or rolled.Tier == "Legendary" or rolled.Tier == "Epic" then
-		ToastMessage:FireClient(player, string.format("%s obtained %s (%s)!", if def then def.Name else unitId, rolled.Name, rolled.ShortDesc))
+	if rolled.Tier == "Secret" or rolled.Tier == "Mythic" or rolled.Tier == "Legendary" then
+		ToastMessage:FireClient(player, string.format("%s obtained %s (%s)!", if def then def.Name else targetInv.UnitId, rolled.Name, rolled.ShortDesc))
 	end
 end
 
