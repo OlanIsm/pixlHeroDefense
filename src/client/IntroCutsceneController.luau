@@ -44,6 +44,12 @@ local function easeInQuad(t: number): number
 	return t * t
 end
 
+-- C2-continuous quintic smootherstep (zero velocity AND zero acceleration jumps between camera keyframes!)
+local function smootherstep(t: number): number
+	local x = math.clamp(t, 0, 1)
+	return x * x * x * (x * (x * 6 - 15) + 10)
+end
+
 local function lerpNum(a: number, b: number, t: number): number
 	return a + (b - a) * t
 end
@@ -776,13 +782,27 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 		end)
 
 		-- ============================================================
-		-- ACT 4B: FIRST-PERSON POV -> LEFT -> RIGHT ("MUST'VE BEEN THE WIND" GAG!) -> CENTER -> WHIP-PAN DOUBLE-TAKE -> GONE!
+		-- ACT 4B: ULTRA-SMOOTH CONTINUOUS C2 FIRST-PERSON POV
+		--  Left -> Far Right (path end by Blue Upgrade Board: "Must've Been The Wind"!) -> Center -> Whip-Pan Double-Take -> Gone!
 		-- ============================================================
-		local povLeftCF = povCenterCF * CFrame.Angles(math.rad(-4), math.rad(56), math.rad(2.5))
-		local povRightCF = povCenterCF * CFrame.Angles(math.rad(-4), math.rad(-58), math.rad(-2.0))
 		local povFinalCF = povCenterCF * CFrame.Angles(math.rad(-6), 0, 0)
 
-		-- Spawn the "Must've Been The Wind" apparition cleanly in the right-side field of view (3D Billboard!)
+		-- Place "Must've Been The Wind" right at the far-right path end where the Upgrade Board sits!
+		local blueStation = plot:FindFirstChild("UpgradeStation_Blue")
+		local windPos: Vector3
+		if blueStation and blueStation:IsA("Model") then
+			local bPos = blueStation:GetPivot().Position
+			local toEye = Vector3.new(eyePos.X - bPos.X, 0, eyePos.Z - bPos.Z)
+			local stepIn = if toEye.Magnitude > 0.01 then toEye.Unit * 5.5 else Vector3.zero
+			windPos = Vector3.new(bPos.X + stepIn.X, floorY + 5.6, bPos.Z + stepIn.Z)
+		else
+			windPos = Vector3.new(eyePos.X, floorY + 5.6, eyePos.Z) + rightVec * 54.0 + inward * 10.0
+		end
+
+		-- Compute exact right-look yaw angle straight toward the far-right board path end!
+		local dWind = Vector3.new(windPos.X - eyePos.X, 0, windPos.Z - eyePos.Z)
+		local rightLookYaw = math.deg(math.atan2(-dWind:Dot(rightVec), dWind:Dot(inward)))
+
 		local windAnchor = Instance.new("Part")
 		windAnchor.Name = "MustveBeenTheWindAnchor"
 		windAnchor.Anchored = true
@@ -792,18 +812,16 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 		windAnchor.CastShadow = false
 		windAnchor.Transparency = 1
 		windAnchor.Size = Vector3.new(1, 1, 1)
-		local rightLookDir = Vector3.new(povRightCF.LookVector.X, 0, povRightCF.LookVector.Z)
-		if rightLookDir.Magnitude < 0.01 then rightLookDir = rightVec else rightLookDir = rightLookDir.Unit end
-		windAnchor.Position = Vector3.new(eyePos.X, floorY + 4.4, eyePos.Z) + rightLookDir * 22.0
+		windAnchor.Position = windPos
 		windAnchor.Parent = fxFolder
 
 		local windBB = Instance.new("BillboardGui")
 		windBB.Name = "MustveBeenTheWindBB"
 		windBB.Adornee = windAnchor
-		windBB.Size = UDim2.fromScale(7.2, 9.6)
+		windBB.Size = UDim2.fromScale(12.2, 16.4)
 		windBB.AlwaysOnTop = false
 		windBB.LightInfluence = 0
-		windBB.MaxDistance = 120
+		windBB.MaxDistance = 160
 		windBB.Parent = windAnchor
 
 		local windImg = Instance.new("ImageLabel")
@@ -820,69 +838,56 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 			end)
 		end)
 
-		-- 1. Look slowly Left (empty plot)
-		runSegment(1.00, function(a)
-			local e = easeInOutCubic(a)
-			local breath = math.sin(a * math.pi) * 0.08
-			activeCamCF = povCenterCF:Lerp(povLeftCF, e) * CFrame.new(0, breath, 0)
-			activeCamFov = 70
-		end)
-
-		runSegment(0.24, function(a)
-			activeCamCF = povLeftCF * CFrame.Angles(0, math.rad(2 * math.sin(a * math.pi)), 0)
-		end)
-
-		-- 2. Sweep smoothly Right -> spots "Must've Been The Wind" just standing there!
-		runSegment(1.15, function(a)
-			local e = easeInOutCubic(a)
-			local breath = math.sin(a * math.pi) * 0.10
-			activeCamCF = povLeftCF:Lerp(povRightCF, e) * CFrame.new(0, breath, 0)
-		end)
-
-		-- Casual glance beat (just long enough for brain to register "WAIT WHAT WAS THAT?!")
-		runSegment(0.42, function(a)
-			activeCamCF = povRightCF * CFrame.Angles(0, math.rad(-1.5 * math.sin(a * math.pi)), 0)
-		end)
-
-		-- 3. Casually turns back toward Center... and the apparition VANISHES the moment it leaves view!
+		-- Single continuous keyframe timeline (Zero segment cuts, zero angle snaps, butter-smooth C2 head movement!)
+		local povKeys = {
+			{ T = 0.00, Yaw = 0.0,               Pitch =  0.0, Roll =  0.0, Fov = 70.0 }, -- Entered POV facing center
+			{ T = 1.15, Yaw = 62.0,              Pitch = -3.0, Roll =  1.8, Fov = 70.0 }, -- Silky turn left
+			{ T = 1.48, Yaw = 64.0,              Pitch = -3.0, Roll =  2.0, Fov = 70.0 }, -- Soft natural settle on left
+			{ T = 2.85, Yaw = rightLookYaw,      Pitch = -2.5, Roll = -1.6, Fov = 70.0 }, -- Continuous sweep far right -> spots face!
+			{ T = 3.32, Yaw = rightLookYaw - 1,  Pitch = -2.5, Roll = -1.9, Fov = 68.5 }, -- Casual glance beat
+			{ T = 4.02, Yaw = -4.0,              Pitch = -5.0, Roll =  0.0, Fov = 70.0 }, -- Turns calmly back to center (face vanishes!)
+			{ T = 4.18, Yaw = -4.0,              Pitch = -5.0, Roll =  0.0, Fov = 70.0 }, -- Micro realization beat ("wait a sec...")
+			{ T = 4.38, Yaw = rightLookYaw,      Pitch = -2.0, Roll = -3.0, Fov = 56.0 }, -- Crisp smooth WHIP-PAN back far right + zoom!
+			{ T = 4.98, Yaw = rightLookYaw + 2,  Pitch = -2.0, Roll =  2.4, Fov = 58.0 }, -- Confused head tilt staring at empty path!
+			{ T = 5.42, Yaw = rightLookYaw - 1,  Pitch = -3.0, Roll = -1.0, Fov = 63.0 }, -- "...must've been the wind..."
+			{ T = 6.18, Yaw = 0.0,               Pitch = -6.0, Roll =  0.0, Fov = 70.0 }, -- Smooth calm return to center
+		}
+		local totalPovDur = povKeys[#povKeys].T
 		local windVanished = false
-		runSegment(0.52, function(a)
-			local e = easeInOutCubic(a)
-			activeCamCF = povRightCF:Lerp(povFinalCF, e)
-			if a >= 0.55 and not windVanished then
+
+		runSegment(totalPovDur, function(_a, el)
+			-- Vanish the face cleanly as soon as camera turns back past center-right (out of frame!)
+			if el >= 3.68 and not windVanished then
 				windVanished = true
 				if windAnchor.Parent then
 					windAnchor:Destroy()
 				end
 			end
-		end)
 
-		-- Brief realization pause at center... ("...wait a minute?!")
-		runSegment(0.16, function()
-			activeCamCF = povFinalCF
-		end)
+			-- Find active keyframe span & interpolate with C2-continuous smootherstep!
+			local k0 = povKeys[1]
+			local k1 = povKeys[#povKeys]
+			for i = 1, #povKeys - 1 do
+				if el >= povKeys[i].T and el <= povKeys[i + 1].T then
+					k0 = povKeys[i]
+					k1 = povKeys[i + 1]
+					break
+				end
+			end
+			local span = math.max(0.0001, k1.T - k0.T)
+			local s = smootherstep((el - k0.T) / span)
 
-		-- 4. LIGHTNING-FAST COMEDIC DOUBLE-TAKE WHIP-PAN BACK TO THE RIGHT!! (Already GONE!!)
-		local povDoubleTakeCF = povRightCF * CFrame.Angles(math.rad(1), 0, math.rad(-3.5))
-		runSegment(0.15, function(a)
-			local e = easeOutCubic(a)
-			activeCamCF = povFinalCF:Lerp(povDoubleTakeCF, e)
-			activeCamFov = 70 - 8 * e -- Sharp double-take zoom-in punch!
-		end)
+			local yaw = lerpNum(k0.Yaw, k1.Yaw, s)
+			local pitch = lerpNum(k0.Pitch, k1.Pitch, s)
+			local roll = lerpNum(k0.Roll, k1.Roll, s)
+			local fov = lerpNum(k0.Fov, k1.Fov, s)
+			local breathY = math.sin(el * 1.9) * 0.045
 
-		-- Confused stare at the completely empty spot with slight puzzled head tilt... ("...must've been the wind")
-		runSegment(0.88, function(a)
-			local tilt = math.sin(a * math.pi * 1.4) * 3.8
-			local sway = math.sin(a * math.pi * 2.0) * 2.2
-			activeCamCF = povRightCF * CFrame.Angles(0, math.rad(sway), math.rad(tilt))
-			activeCamFov = 62 + 6 * easeInOutCubic(a)
-		end)
-
-		-- 5. Slowly shrug & return eyes calmly back to Center!
-		runSegment(0.58, function(a)
-			local e = easeInOutCubic(a)
-			activeCamCF = povRightCF:Lerp(povFinalCF, e)
-			activeCamFov = 68 + 2 * e
+			activeCamCF = povCenterCF
+				* CFrame.new(0, breathY, 0)
+				* CFrame.Angles(0, math.rad(yaw), 0)
+				* CFrame.Angles(math.rad(pitch), 0, math.rad(roll))
+			activeCamFov = fov
 		end)
 
 		-- ============================================================
