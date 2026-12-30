@@ -10,6 +10,7 @@ local Biomes = require(Shared:WaitForChild("Biomes"))
 local Constants = require(Shared:WaitForChild("Constants"))
 local Leaders = require(Shared:WaitForChild("Leaders"))
 local RewardsConfig = require(Shared:WaitForChild("RewardsConfig"))
+local Traits = require(Shared:WaitForChild("Traits"))
 local Units = require(Shared:WaitForChild("Units"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
@@ -26,6 +27,8 @@ local PlotCoinUpdate = Remotes.Get("PlotCoinUpdate")
 local PlotUpgradeFx = Remotes.Get("PlotUpgradeFx")
 local OpenLeaderShop = Remotes.Get("OpenLeaderShop")
 local LeaderRollResult = Remotes.Get("LeaderRollResult")
+local OpenAlchemy = Remotes.Get("OpenAlchemy")
+local TraitRerollResult = Remotes.Get("TraitRerollResult")
 local ToastMessage = Remotes.Get("ToastMessage")
 
 local World = Workspace:WaitForChild("World")
@@ -501,6 +504,7 @@ handleRemovePlotUnit = function(player: Player, placedId: string)
 		InstanceId = removedEntry.Id,
 		UnitId = removedEntry.UnitId,
 		Level = removedEntry.Level,
+		TraitId = removedEntry.TraitId,
 	})
 	if #profile.HotbarIds < Constants.MAX_EQUIPPED_UNITS and not table.find(profile.HotbarIds, removedEntry.Id) then
 		table.insert(profile.HotbarIds, removedEntry.Id)
@@ -532,6 +536,7 @@ local function handlePickUpAllUnits(player: Player)
 			InstanceId = entry.Id,
 			UnitId = entry.UnitId,
 			Level = entry.Level,
+			TraitId = entry.TraitId,
 		})
 		if #profile.HotbarIds < Constants.MAX_EQUIPPED_UNITS and not table.find(profile.HotbarIds, entry.Id) then
 			table.insert(profile.HotbarIds, entry.Id)
@@ -550,6 +555,35 @@ local function handlePickUpAllUnits(player: Player)
 	ToastMessage:FireClient(player, string.format("Picked up %d Troops", count))
 end
 
+-- Enforce "All for One" uniqueness: picks up any OTHER deployed copies of the same UnitId back to Backpack!
+local function enforceAllForOneOnBattle(pid: number, profile: DataManager.PlayerProfile, keepPlacedId: string, unitId: string): number
+	local pf = getPlotFolder(pid)
+	local placedFolder = if pf then pf:FindFirstChild("PlacedUnits") else nil
+	local pickedUp = 0
+
+	for i = #profile.PlacedUnits, 1, -1 do
+		local other = profile.PlacedUnits[i]
+		if other.Id ~= keepPlacedId and other.UnitId == unitId then
+			table.remove(profile.PlacedUnits, i)
+			table.insert(profile.InventoryUnits, {
+				InstanceId = other.Id,
+				UnitId = other.UnitId,
+				Level = other.Level,
+				TraitId = other.TraitId,
+			})
+			if #profile.HotbarIds < Constants.MAX_EQUIPPED_UNITS and not table.find(profile.HotbarIds, other.Id) then
+				table.insert(profile.HotbarIds, other.Id)
+			end
+			if placedFolder then
+				local mdl = placedFolder:FindFirstChild(other.Id)
+				if mdl then mdl:Destroy() end
+			end
+			pickedUp += 1
+		end
+	end
+	return pickedUp
+end
+
 -- Place 1-to-1 Hero from Hotbar/Backpack squarely onto Bright-Green Plate #plateIndex (Press [E]!)
 local function handlePlaceOnPlate(player: Player, instanceId: any, plateIndex: any)
 	if type(instanceId) ~= "string" or type(plateIndex) ~= "number" then return end
@@ -563,10 +597,6 @@ local function handlePlaceOnPlate(player: Player, instanceId: any, plateIndex: a
 	if pIdx < 1 or pIdx > maxPlates then return end
 
 	local profile = DataManager.Get(player)
-	if #profile.PlacedUnits >= math.min(Constants.MAX_PLACED_UNITS, maxPlates) then
-		ToastMessage:FireClient(player, string.format("Max %d Troops on this Biome", maxPlates))
-		return
-	end
 
 	for _, existing in ipairs(profile.PlacedUnits) do
 		if existing.PlateIndex == pIdx then
@@ -585,6 +615,33 @@ local function handlePlaceOnPlate(player: Player, instanceId: any, plateIndex: a
 	end
 	if not foundIdx or not foundInst then return end
 
+	local def = Units.ById[foundInst.UnitId]
+	local instTrait = Traits.Get(foundInst.TraitId)
+	local isUniqueTrait = instTrait ~= nil and instTrait.UniquePerUnitType == true
+
+	-- Check "All for One" rule BEFORE placing:
+	--  * If an existing deployed copy of this same hero ALREADY has All for One -> block duplicate!
+	--  * If THIS hero has All for One -> automatically pick up all other deployed copies of this same hero!
+	for _, existing in ipairs(profile.PlacedUnits) do
+		if existing.UnitId == foundInst.UnitId then
+			local exTrait = Traits.Get(existing.TraitId)
+			if exTrait and exTrait.UniquePerUnitType then
+				ToastMessage:FireClient(player, string.format("%s has All for One! Only 1 copy allowed in battle!", if def then def.Name else foundInst.UnitId))
+				return
+			end
+		end
+	end
+
+	local pickedUpDupes = 0
+	if isUniqueTrait then
+		pickedUpDupes = enforceAllForOneOnBattle(pid, profile, foundInst.InstanceId, foundInst.UnitId)
+	end
+
+	if #profile.PlacedUnits >= math.min(Constants.MAX_PLACED_UNITS, maxPlates) then
+		ToastMessage:FireClient(player, string.format("Max %d Troops on this Biome", maxPlates))
+		return
+	end
+
 	local plateWorld = PlotBattleManager.GetPlateWorldPos(pid, pIdx)
 	if not plateWorld then return end
 	local localPos = roadCF:PointToObjectSpace(plateWorld)
@@ -599,6 +656,7 @@ local function handlePlaceOnPlate(player: Player, instanceId: any, plateIndex: a
 		Id = foundInst.InstanceId,
 		UnitId = foundInst.UnitId,
 		Level = foundInst.Level,
+		TraitId = foundInst.TraitId,
 		PlateIndex = pIdx,
 		LocalPos = { localPos.X, localPos.Y, localPos.Z },
 		Yaw = 0,
@@ -611,8 +669,11 @@ local function handlePlaceOnPlate(player: Player, instanceId: any, plateIndex: a
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
 
-	local def = Units.ById[foundInst.UnitId]
-	ToastMessage:FireClient(player, "Deployed " .. (if def then def.Name else foundInst.UnitId))
+	if pickedUpDupes > 0 then
+		ToastMessage:FireClient(player, string.format("ALL FOR ONE! Picked up %d duplicate %s!", pickedUpDupes, if def then def.Name else foundInst.UnitId))
+	else
+		ToastMessage:FireClient(player, "Deployed " .. (if def then def.Name else foundInst.UnitId))
+	end
 end
 
 -- Upgrade a Placed Troop directly from the Right-Side Troop Inspector!
@@ -719,6 +780,7 @@ local function handlePlacePlotUnit(player: Player, instanceId: any, worldPos: an
 		Id = foundInst.InstanceId,
 		UnitId = foundInst.UnitId,
 		Level = foundInst.Level,
+		TraitId = foundInst.TraitId,
 		LocalPos = { localPos.X, math.clamp(localPos.Y, -0.5, 2.5), localPos.Z },
 		Yaw = if type(yawDeg) == "number" then yawDeg else 0,
 	}
@@ -1528,6 +1590,69 @@ local function handleUpgradeLeader(player: Player, leaderId: any)
 	PlotUpgradeFx:FireClient(player, pid, "__LeaderUpgrade", true, nil, msg, player.UserId)
 end
 
+-- ============================================================
+-- ALCHEMY TRAITS REROLL HANDLER (Enchanting Table beside Pond!)
+-- ============================================================
+local function handleRerollUnitTrait(player: Player, targetId: any)
+	if type(targetId) ~= "string" then return end
+	local profile = DataManager.Get(player)
+	local pid = playerPlots[player.UserId] or 1
+
+	local crystals = profile.TraitCrystals or 0
+	if crystals < Traits.REROLL_COST then
+		PlotUpgradeFx:FireClient(player, pid, "__CrystalFail", false, nil, "Need 1 Trait Crystal! Defeat Bosses to earn more!", player.UserId)
+		return
+	end
+
+	-- Find target hero in EITHER Deployed Troops (PlacedUnits) OR Backpack/Hotbar (InventoryUnits)!
+	local targetPlaced: DataManager.PlacedUnitEntry? = nil
+	local targetInv: DataManager.UnitInstance? = nil
+	for _, pe in ipairs(profile.PlacedUnits) do
+		if pe.Id == targetId then
+			targetPlaced = pe
+			break
+		end
+	end
+	if not targetPlaced then
+		for _, inst in ipairs(profile.InventoryUnits) do
+			if inst.InstanceId == targetId then
+				targetInv = inst
+				break
+			end
+		end
+	end
+	if not targetPlaced and not targetInv then return end
+
+	profile.TraitCrystals = crystals - Traits.REROLL_COST
+	local rolled = Traits.Roll()
+	local unitId = if targetPlaced then targetPlaced.UnitId else (targetInv :: DataManager.UnitInstance).UnitId
+	local def = Units.ById[unitId]
+	local pickedUpDupes = 0
+
+	if targetPlaced then
+		targetPlaced.TraitId = rolled.Id
+		if rolled.UniquePerUnitType then
+			pickedUpDupes = enforceAllForOneOnBattle(pid, profile, targetPlaced.Id, targetPlaced.UnitId)
+			if pickedUpDupes > 0 then
+				updatePlotWaveInfoBoard(pid, profile)
+				PlotBattleManager.RefreshTroopState(pid)
+			end
+		end
+	elseif targetInv then
+		targetInv.TraitId = rolled.Id
+	end
+
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	TraitRerollResult:FireClient(player, targetId, rolled.Id, pickedUpDupes)
+
+	if pickedUpDupes > 0 then
+		ToastMessage:FireClient(player, string.format("ALL FOR ONE! Picked up %d duplicate %s from battle!", pickedUpDupes, if def then def.Name else unitId))
+	elseif rolled.Tier == "Mythic" or rolled.Tier == "Legendary" or rolled.Tier == "Epic" then
+		ToastMessage:FireClient(player, string.format("%s obtained %s (%s)!", if def then def.Name else unitId, rolled.Name, rolled.ShortDesc))
+	end
+end
+
 local function bindLeaderMerchantAndPodiums()
 	-- 1. Main Lobby Leader Merchant Stall
 	local lsPrompt = LobbyIsland:FindFirstChild("LeaderShopPrompt", true)
@@ -1536,7 +1661,16 @@ local function bindLeaderMerchantAndPodiums()
 			OpenLeaderShop:FireClient(plr, "Shop")
 		end)
 	end
-	-- 2. All 6 Plots' Rear Leader Podium Prompts
+	-- 2. Lobby Alchemy Zone Enchanting Table Prompt!
+	local alchPrompt = LobbyIsland:FindFirstChild("AlchemyTraitsPrompt", true)
+	if alchPrompt and alchPrompt:IsA("ProximityPrompt") then
+		alchPrompt.ActionText = "Alchemy Traits"
+		alchPrompt.ObjectText = "Enchanting Table"
+		alchPrompt.Triggered:Connect(function(plr)
+			OpenAlchemy:FireClient(plr)
+		end)
+	end
+	-- 3. All 6 Plots' Rear Leader Podium Prompts
 	local plots = LobbyIsland:FindFirstChild("PlayerPlots")
 	if plots then
 		for id = 1, 6 do
@@ -1654,6 +1788,8 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		handleEquipLeader(player, arg1)
 	elseif action == "UpgradeLeader" then
 		handleUpgradeLeader(player, arg1)
+	elseif action == "RerollUnitTrait" then
+		handleRerollUnitTrait(player, arg1)
 	elseif action == "MeleeAttack" then
 		local pid = playerPlots[player.UserId]
 		if pid then

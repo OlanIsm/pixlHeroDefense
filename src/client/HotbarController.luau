@@ -11,6 +11,7 @@ local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HeroModels = require(Shared:WaitForChild("HeroModels"))
+local Traits = require(Shared:WaitForChild("Traits"))
 local Units = require(Shared:WaitForChild("Units"))
 
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
@@ -707,7 +708,7 @@ function HotbarController.Start(callbacks: {
 		-- Snaps onto an empty Green Plate when standing right next to it (<= 12 studs); otherwise centers around the held Hero!
 		local heldInst = HotbarController.GetSelectedInstance()
 		if heldInst then
-			local stats = Units.GetStatsAtLevel(heldInst.UnitId, heldInst.Level or 1)
+			local stats = Traits.ApplyToStats(Units.GetStatsAtLevel(heldInst.UnitId, heldInst.Level or 1), heldInst.TraitId)
 			local char = localPlayer.Character
 			local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 			if hrp and hrp:IsA("BasePart") then
@@ -763,7 +764,7 @@ function HotbarController.Start(callbacks: {
 			local uId = (if entry then entry.UnitId else targetMdl:GetAttribute("UnitId")) :: string?
 			local uLvl = (if entry then entry.Level else targetMdl:GetAttribute("Level")) :: number?
 			if type(uId) == "string" then
-				local stats = Units.GetStatsAtLevel(uId, uLvl or 1)
+				local stats = Traits.ApplyToStats(Units.GetStatsAtLevel(uId, uLvl or 1), if entry then entry.TraitId else nil)
 				local bbCF, bbSize = targetMdl:GetBoundingBox()
 				local groundPos = Vector3.new(bbCF.Position.X, bbCF.Position.Y - bbSize.Y * 0.5, bbCF.Position.Z)
 				updateRadiusRing(groundPos, stats.Range, spinRad)

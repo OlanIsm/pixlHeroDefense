@@ -11,6 +11,7 @@ local Constants = require(Shared:WaitForChild("Constants"))
 local HeroModels = require(Shared:WaitForChild("HeroModels"))
 local Leaders = require(Shared:WaitForChild("Leaders"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
+local Traits = require(Shared:WaitForChild("Traits"))
 local Units = require(Shared:WaitForChild("Units"))
 
 local DataManager = require(script.Parent:WaitForChild("DataManager"))
@@ -1016,6 +1017,8 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 
 				profile.BossHearts = (profile.BossHearts or 0) + heartsDrop
 				profile.Gems = (profile.Gems or 0) + gemsDrop
+				local crystalsDrop = math.max(1, math.floor(math.random(1, 2) * lBuffs.DropMult + 0.5))
+				profile.TraitCrystals = (profile.TraitCrystals or 0) + crystalsDrop
 				profile.Wins = (profile.Wins or 0) + 1
 				if onQuestStat then
 					onQuestStat(owner, "Bosses", 1)
@@ -1026,11 +1029,14 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 				DataManager.UpdateLeaderstats(owner)
 				if onSavePlayer then onSavePlayer(owner) end
 				if onSyncPlayer then onSyncPlayer(owner) end
-				ToastMessage:FireClient(owner, string.format("BOSS SLAIN! +%d Hearts • +%s Gems", heartsDrop, Constants.FormatNumber(gemsDrop)))
+				ToastMessage:FireClient(owner, string.format("BOSS SLAIN! +%d Hearts • +%s Gems • +%d Trait Crystal%s", heartsDrop, Constants.FormatNumber(gemsDrop), crystalsDrop, if crystalsDrop > 1 then "s" else ""))
 			elseif e.IsMiniBoss then
 				local gMin, gMax = Leaders.GetMiniBossGemRange(st.BiomeLevel)
 				local gemsDrop = math.max(1, math.floor(math.random(gMin, gMax) * lBuffs.DropMult + 0.5))
 				profile.Gems = (profile.Gems or 0) + gemsDrop
+				if math.random() < 0.25 then
+					profile.TraitCrystals = (profile.TraitCrystals or 0) + 1
+				end
 				GemDropFx:FireClient(owner, gemsDrop, deathPos)
 				DataManager.UpdateLeaderstats(owner)
 				if onSavePlayer then onSavePlayer(owner) end
@@ -1318,7 +1324,8 @@ function PlotBattleManager.Start(callbacks: {
 						local mdl = placedFolder:FindFirstChild(entry.Id)
 						if not mdl or not mdl:IsA("Model") then continue end
 
-						local stats = Units.GetStatsAtLevel(entry.UnitId, entry.Level or 1)
+						local baseStats = Units.GetStatsAtLevel(entry.UnitId, entry.Level or 1)
+						local stats = Traits.ApplyToStats(baseStats, entry.TraitId)
 						local def = Units.ById[entry.UnitId] or Units.List[1]
 						local unitPos = mdl:GetPivot().Position
 

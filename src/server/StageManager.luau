@@ -28,6 +28,7 @@ function StageManager.BuildClientState(player: Player)
 			Gems = profile.Gems,
 			Coins = profile.Coins,
 			BossHearts = profile.BossHearts or 0,
+			TraitCrystals = profile.TraitCrystals or 0,
 			Wins = profile.Wins,
 			WeaponId = profile.WeaponId or Constants.STARTER_WEAPON,
 			OwnedWeapons = profile.OwnedWeapons or { [Constants.STARTER_WEAPON] = true },

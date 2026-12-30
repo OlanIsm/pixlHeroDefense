@@ -29,6 +29,8 @@ local PlotUpgradeFx = Remotes.Get("PlotUpgradeFx")
 local BattleStateUpdate = Remotes.Get("BattleStateUpdate")
 local OpenLeaderShop = Remotes.Get("OpenLeaderShop")
 local LeaderRollResult = Remotes.Get("LeaderRollResult")
+local OpenAlchemy = Remotes.Get("OpenAlchemy")
+local TraitRerollResult = Remotes.Get("TraitRerollResult")
 
 local ui: any = nil
 ui = UIBuilder.Create({
@@ -98,6 +100,14 @@ end)
 
 LeaderRollResult.OnClientEvent:Connect(function(cartId, results)
 	ui.ShowLeaderRollReveal(cartId, results)
+end)
+
+OpenAlchemy.OnClientEvent:Connect(function()
+	ui.OpenAlchemy()
+end)
+
+TraitRerollResult.OnClientEvent:Connect(function(targetId, traitId)
+	ui.ShowTraitRerollResult(targetId, traitId)
 end)
 
 SprintController.Start(nil)

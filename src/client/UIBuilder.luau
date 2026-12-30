@@ -10,11 +10,13 @@ local TweenService = game:GetService("TweenService")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Leaders = require(Shared:WaitForChild("Leaders"))
+local Traits = require(Shared:WaitForChild("Traits"))
 local Units = require(Shared:WaitForChild("Units"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local SprintController = require(script.Parent:WaitForChild("SprintController"))
 local RewardsAndOfflineUI = require(script.Parent:WaitForChild("RewardsAndOfflineUI"))
 local LeaderShopUI = require(script.Parent:WaitForChild("LeaderShopUI"))
+local AlchemyTraitsUI = require(script.Parent:WaitForChild("AlchemyTraitsUI"))
 
 local UIBuilder = {}
 
@@ -1596,6 +1598,17 @@ function UIBuilder.Create(callbacks: {
 	})
 	local leaderShopModal = leaderShopHub.Modal
 
+	local alchemyHub = AlchemyTraitsUI.Build({
+		Parent = gui,
+		OnAction = callbacks.OnAction,
+		OnClose = function()
+			if closeAllModalsRef then
+				closeAllModalsRef()
+			end
+		end,
+	})
+	local alchemyModal = alchemyHub.Modal
+
 	-- ============================================================
 	-- MODAL 6: SETTINGS MODAL (Steel-Blue Stud Header matching Gear Button + Translucent Body!)
 	-- ============================================================
@@ -2057,14 +2070,15 @@ function UIBuilder.Create(callbacks: {
 		local pal = Units.RarityCardPalettes[u.Rarity] or Units.RarityCardPalettes.Common
 		local curLvl = foundEntry.Level or 1
 		local isMax = curLvl >= Constants.MAX_TOWER_LEVEL
-		local curSt = Units.GetStatsAtLevel(foundEntry.UnitId, curLvl)
-		local nextSt = Units.GetStatsAtLevel(foundEntry.UnitId, curLvl + 1)
+		local curSt = Traits.ApplyToStats(Units.GetStatsAtLevel(foundEntry.UnitId, curLvl), foundEntry.TraitId)
+		local nextSt = Traits.ApplyToStats(Units.GetStatsAtLevel(foundEntry.UnitId, curLvl + 1), foundEntry.TraitId)
+		local tDef = Traits.Get(foundEntry.TraitId)
 
 		trHeaderGrad.Color = ColorSequence.new(pal.Top, pal.Bottom)
 		trPortGrad.Color = ColorSequence.new(pal.Top, pal.Bottom)
 		trNameLbl.Text = u.Name
-		trRarityLbl.Text = u.Rarity
-		trRarityLbl.TextColor3 = Units.RarityColors[u.Rarity] or Color3.fromRGB(255, 255, 255)
+		trRarityLbl.Text = if tDef then (u.Rarity .. "  -  " .. tDef.Name) else u.Rarity
+		trRarityLbl.TextColor3 = if tDef then tDef.Color else (Units.RarityColors[u.Rarity] or Color3.fromRGB(255, 255, 255))
 		trPortraitImg.Image = u.Icon
 
 		if isMax then
@@ -2121,7 +2135,7 @@ function UIBuilder.Create(callbacks: {
 	-- ============================================================
 	-- CENTER-POP SPRING MODAL ANIMATOR + CINEMA FOCUS (SOFT BLUR + HIDE SURROUNDING HUD!)
 	-- ============================================================
-	local allModals = { indexModal, rewardsModal, offlineModal, leaderShopModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
+	local allModals = { indexModal, rewardsModal, offlineModal, leaderShopModal, alchemyModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
 	-- CRITICAL: Mark every opaque modal & scroll container Active=true so clicks inside NEVER pass through to modalBackdrop!
 	for _, m in ipairs(allModals) do
 		m.Active = true
@@ -2604,6 +2618,17 @@ function UIBuilder.Create(callbacks: {
 		leaderShopHub.ShowRollReveal(cartId, results)
 	end
 
+	function api.OpenAlchemy()
+		if lastKnownProfile then
+			alchemyHub.Render(lastKnownProfile)
+		end
+		openModalAnimated(alchemyModal)
+	end
+
+	function api.ShowTraitRerollResult(targetId: string, traitId: string)
+		alchemyHub.PlayRerollReveal(targetId, traitId)
+	end
+
 	function api.ToggleBackpack()
 		if currentModal == backpackModal and backpackModal.Visible then
 			closeAllModals()
@@ -2638,12 +2663,13 @@ function UIBuilder.Create(callbacks: {
 		local isMax = curLvl >= Constants.MAX_TOWER_LEVEL
 		selectedPlacedIsMax = isMax
 
-		local st = Units.GetStatsAtLevel(entry.UnitId, curLvl)
-		local nextSt = Units.GetStatsAtLevel(entry.UnitId, curLvl + 1)
+		local st = Traits.ApplyToStats(Units.GetStatsAtLevel(entry.UnitId, curLvl), entry.TraitId)
+		local nextSt = Traits.ApplyToStats(Units.GetStatsAtLevel(entry.UnitId, curLvl + 1), entry.TraitId)
+		local tDef = Traits.Get(entry.TraitId)
 
 		inspName.Text = u.Name
-		inspRarity.Text = string.upper(u.Rarity)
-		inspRarity.TextColor3 = Units.RarityColors[u.Rarity] or Color3.fromRGB(255, 255, 255)
+		inspRarity.Text = if tDef then (string.upper(u.Rarity) .. "  -  " .. string.upper(tDef.Name)) else string.upper(u.Rarity)
+		inspRarity.TextColor3 = if tDef then tDef.Color else (Units.RarityColors[u.Rarity] or Color3.fromRGB(255, 255, 255))
 
 		if isMax then
 			inspLevelText.Text = string.format("Level %d  (MAX)", curLvl)
@@ -2997,7 +3023,7 @@ function UIBuilder.Create(callbacks: {
 		-- ============================================================
 		local tKeyParts = {}
 		for _, pe in ipairs(placedUnits) do
-			table.insert(tKeyParts, pe.Id .. ":" .. pe.UnitId .. ":" .. tostring(pe.Level))
+			table.insert(tKeyParts, pe.Id .. ":" .. pe.UnitId .. ":" .. tostring(pe.Level) .. ":" .. tostring(pe.TraitId or ""))
 		end
 		local troopsKey = table.concat(tKeyParts, ",")
 		if troopsKey ~= lastTroopsKey then
@@ -3157,6 +3183,46 @@ function UIBuilder.Create(callbacks: {
 				end
 			end
 
+			-- Show Trait Crystals in "All" or "Item" tab!
+			if activeBackpackFilter == "All" or activeBackpackFilter == "Item" then
+				local crystals = profile.TraitCrystals or 0
+				if crystals > 0 then
+					orderCounter += 1
+					local tile = Instance.new("TextButton")
+					tile.LayoutOrder = orderCounter
+					tile.BackgroundColor3 = Color3.fromRGB(28, 20, 44)
+					tile.BackgroundTransparency = 0.24
+					tile.Text = ""
+					tile.ClipsDescendants = true
+					tile.ZIndex = 8
+					tile.Parent = backpackScroll
+					corner(tile, 12)
+					borderStroke(tile, Color3.fromRGB(214, 128, 255), 3.0)
+
+					local cImg = Instance.new("ImageLabel")
+					cImg.Size = UDim2.new(1, -16, 0, 52); cImg.Position = UDim2.new(0, 8, 0, 6)
+					cImg.BackgroundTransparency = 1; cImg.Image = Traits.CRYSTAL_ICON; cImg.ScaleType = Enum.ScaleType.Fit
+					cImg.ZIndex = 9; cImg.Parent = tile
+
+					local cnt = Instance.new("TextLabel")
+					cnt.Size = UDim2.new(1, -8, 0, 16); cnt.Position = UDim2.new(0, 4, 1, -34)
+					cnt.BackgroundTransparency = 1; cnt.FontFace = Constants.GAME_FONT; cnt.Text = "x" .. Constants.FormatNumber(crystals)
+					cnt.TextColor3 = Color3.fromRGB(238, 178, 255); cnt.TextScaled = true; cnt.ZIndex = 9; cnt.Parent = tile
+					textOutline(cnt, 2.0)
+
+					local nm = Instance.new("TextLabel")
+					nm.Size = UDim2.new(1, -8, 0, 16); nm.Position = UDim2.new(0, 4, 1, -18)
+					nm.BackgroundTransparency = 1; nm.FontFace = Constants.GAME_FONT; nm.Text = "Trait Crystal"
+					nm.TextColor3 = Color3.fromRGB(255, 255, 255); nm.TextScaled = true; nm.ZIndex = 9; nm.Parent = tile
+					textOutline(nm, 1.8)
+
+					tile.MouseButton1Click:Connect(function()
+						SoundController.PlayClick()
+						api.OpenAlchemy()
+					end)
+				end
+			end
+
 			-- Show Units (non-deployed InventoryUnits) in "All" or "Unit" tab
 			if activeBackpackFilter == "All" or activeBackpackFilter == "Unit" then
 				for _, inst in ipairs(invUnits) do
@@ -3209,19 +3275,21 @@ function UIBuilder.Create(callbacks: {
 		end
 		rebuildBackpackGridRef = rebuildBackpackGrid
 
-		local bpKeyParts = { "F:" .. activeBackpackFilter, "EQ:" .. tostring(profile.EquippedLeaderId or "") }
+		local bpKeyParts = { "F:" .. activeBackpackFilter, "EQ:" .. tostring(profile.EquippedLeaderId or ""), "TC:" .. tostring(profile.TraitCrystals or 0) }
 		for lId, le in pairs(profile.OwnedLeaders or {}) do
 			table.insert(bpKeyParts, "L:" .. lId .. ":" .. tostring(le.Level or 1))
 		end
 		for _, inst in ipairs(invUnits) do
 			local inHb = table.find(hbIds, inst.InstanceId) ~= nil
-			table.insert(bpKeyParts, inst.InstanceId .. ":" .. inst.UnitId .. ":" .. tostring(inst.Level) .. ":" .. (if inHb then "1" else "0"))
+			table.insert(bpKeyParts, inst.InstanceId .. ":" .. inst.UnitId .. ":" .. tostring(inst.Level) .. ":" .. tostring(inst.TraitId or "") .. ":" .. (if inHb then "1" else "0"))
 		end
 		local backpackKey = table.concat(bpKeyParts, ",")
 		if backpackKey ~= lastBackpackKey then
 			lastBackpackKey = backpackKey
 			rebuildBackpackGrid()
 		end
+
+		alchemyHub.Render(profile)
 
 		-- ============================================================
 		-- 3. REBUILD DOCK-FREE TRANSLUCENT SPACED 6-SLOT HOTBAR (1:1 Reference!)

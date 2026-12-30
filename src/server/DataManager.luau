@@ -10,6 +10,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Leaders = require(Shared:WaitForChild("Leaders"))
 local RewardsConfig = require(Shared:WaitForChild("RewardsConfig"))
+local Traits = require(Shared:WaitForChild("Traits"))
 local Units = require(Shared:WaitForChild("Units"))
 
 export type OwnedLeaderEntry = {
@@ -21,12 +22,14 @@ export type UnitInstance = {
 	InstanceId: string,
 	UnitId: string,
 	Level: number,
+	TraitId: string?,
 }
 
 export type PlacedUnitEntry = {
 	Id: string,
 	UnitId: string,
 	Level: number,
+	TraitId: string?,
 	PlateIndex: number?,
 	LocalPos: { number },
 	Yaw: number,
@@ -36,6 +39,7 @@ export type PlayerProfile = {
 	Gems: number,
 	Coins: number,
 	BossHearts: number,
+	TraitCrystals: number,
 	Wins: number,
 	Has2xSpeedPass: boolean,
 	-- Weapon (Hotbar Slot 1)
@@ -121,6 +125,7 @@ local function createDefaultProfile(): PlayerProfile
 		Gems = Constants.STARTING_GEMS,
 		Coins = Constants.STARTING_LOBBY_COINS,
 		BossHearts = Constants.STARTING_BOSS_HEARTS,
+		TraitCrystals = Constants.STARTING_TRAIT_CRYSTALS,
 		Wins = 0,
 		Has2xSpeedPass = false,
 		WeaponId = Constants.STARTER_WEAPON,
@@ -179,6 +184,7 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		Gems = if type(raw.Gems) == "number" then math.max(0, math.floor(raw.Gems)) else def.Gems,
 		Coins = if type(raw.Coins) == "number" then math.max(0, math.floor(raw.Coins)) else def.Coins,
 		BossHearts = if type(raw.BossHearts) == "number" then math.max(0, math.floor(raw.BossHearts)) else def.BossHearts,
+		TraitCrystals = if type(raw.TraitCrystals) == "number" then math.max(0, math.floor(raw.TraitCrystals)) else def.TraitCrystals,
 		Wins = if type(raw.Wins) == "number" then math.max(0, math.floor(raw.Wins)) else 0,
 		Has2xSpeedPass = raw.Has2xSpeedPass == true,
 		WeaponId = if type(raw.WeaponId) == "string" and Constants.WEAPONS[raw.WeaponId] then raw.WeaponId else Constants.STARTER_WEAPON,
@@ -314,10 +320,12 @@ local function sanitizeProfile(raw: any): PlayerProfile
 	if type(raw.PlacedUnits) == "table" then
 		for _, entry in ipairs(raw.PlacedUnits) do
 			if type(entry) == "table" and type(entry.UnitId) == "string" and Units.ById[entry.UnitId] and type(entry.LocalPos) == "table" and #entry.LocalPos == 3 then
+				local validTrait = if type(entry.TraitId) == "string" and Traits.ById[entry.TraitId] then entry.TraitId else nil
 				table.insert(profile.PlacedUnits, {
 					Id = if type(entry.Id) == "string" then entry.Id else ("u_" .. tostring(#profile.PlacedUnits + 1)),
 					UnitId = entry.UnitId,
 					Level = if type(entry.Level) == "number" then math.max(1, math.floor(entry.Level)) else 1,
+					TraitId = validTrait,
 					PlateIndex = if type(entry.PlateIndex) == "number" then math.floor(entry.PlateIndex) else nil,
 					LocalPos = { entry.LocalPos[1], entry.LocalPos[2], entry.LocalPos[3] },
 					Yaw = if type(entry.Yaw) == "number" then entry.Yaw else 0,
@@ -335,10 +343,12 @@ local function sanitizeProfile(raw: any): PlayerProfile
 		for _, inst in ipairs(raw.InventoryUnits) do
 			if type(inst) == "table" and type(inst.InstanceId) == "string" and type(inst.UnitId) == "string" and Units.ById[inst.UnitId] and not invById[inst.InstanceId] then
 				invById[inst.InstanceId] = true
+				local validTrait = if type(inst.TraitId) == "string" and Traits.ById[inst.TraitId] then inst.TraitId else nil
 				table.insert(profile.InventoryUnits, {
 					InstanceId = inst.InstanceId,
 					UnitId = inst.UnitId,
 					Level = if type(inst.Level) == "number" then math.max(1, math.floor(inst.Level)) else 1,
+					TraitId = validTrait,
 				})
 			end
 		end
