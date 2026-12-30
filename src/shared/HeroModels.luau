@@ -403,6 +403,20 @@ function HeroModels.GetAttackAnimType(unitId: string): AttackAnimType
 	return if sp then sp.Anim else "Swing"
 end
 
+-- Cone AoE angle (degrees) for each hero class:
+--  * Swing (Knight / Tank):   52° frontal cleave cone (shorter range)
+--  * Cast  (Wizard / Witch):  84° wide arcane cone (longer range)
+--  * Shoot (Archer / Crossbow): 0° (pure Single-Target!)
+function HeroModels.GetAttackConeDeg(unitId: string): number
+	local anim = HeroModels.GetAttackAnimType(unitId)
+	if anim == "Cast" then
+		return 84
+	elseif anim == "Swing" then
+		return 52
+	end
+	return 0
+end
+
 -- Helper: Mystical Bell Cuff flare for Witches & Wizards (matches approved Priestess & Elder standards!)
 local function buildCasterBellCuff(ctx: HeroKit.RigContext, arm: BasePart, pal: HeroKit.RarityPalette, side: number)
 	local tag = if side < 0 then "L" else "R"

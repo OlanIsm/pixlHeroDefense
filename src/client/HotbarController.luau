@@ -47,13 +47,21 @@ type RadiusRingRig = {
 	FillDisc: Part,
 	InnerRingParts: { Part },
 	DashParts: { Part },
+	ConeLeftRay: Part,
+	ConeRightRay: Part,
+	ConeCenterRay: Part,
+	ConeArcParts: { Part },
+	ConeFillWedges: { WedgePart },
 	Visible: boolean,
+	ConeVisible: boolean,
 	Radius: number,
 	Center: Vector3,
 }
 
 local DASH_COUNT = 20
 local INNER_SEG_COUNT = 16
+local CONE_ARC_SEGS = 6
+local CONE_FILL_SECTORS = 4 -- 4 sectors x 2 mirrored WedgeParts = 8 smooth wedge triangles forming a crisp pizza-slice cone!
 
 local function createRadiusRingRig(): RadiusRingRig
 	local folder = Instance.new("Folder")
@@ -85,7 +93,7 @@ local function createRadiusRingRig(): RadiusRingRig
 		d.CanTouch = false
 		d.CastShadow = false
 		d.Material = Enum.Material.Neon
-		d.Color = Color3.fromRGB(255, 255, 255)
+		d.Color = Color3.fromRGB(92, 246, 128)
 		d.Transparency = 0.08
 		d.Size = Vector3.new(2.2, 0.14, 0.42)
 		d.CFrame = CFrame.new(0, -500, 0)
@@ -103,12 +111,57 @@ local function createRadiusRingRig(): RadiusRingRig
 		seg.CanTouch = false
 		seg.CastShadow = false
 		seg.Material = Enum.Material.Neon
-		seg.Color = Color3.fromRGB(255, 255, 255)
-		seg.Transparency = 0.12
+		seg.Color = Color3.fromRGB(168, 255, 186)
+		seg.Transparency = 0.18
 		seg.Size = Vector3.new(1.0, 0.12, 0.22)
 		seg.CFrame = CFrame.new(0, -500, 0)
 		seg.Parent = folder
 		table.insert(inner, seg)
+	end
+
+	-- Cone AoE Triangle Sector Parts (for Knight 52° & Wizard/Witch 84° AoE — hidden for Single-Target Archer/Crossbow!)
+	local function makeConeBar(name: string, col: Color3, transp: number): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = Enum.Material.Neon
+		p.Color = col
+		p.Transparency = transp
+		p.Size = Vector3.new(0.28, 0.14, 10)
+		p.CFrame = CFrame.new(0, -500, 0)
+		p.Parent = folder
+		return p
+	end
+
+	local coneLeft = makeConeBar("ConeLeftRay", Color3.fromRGB(78, 255, 118), 0.04)
+	local coneRight = makeConeBar("ConeRightRay", Color3.fromRGB(78, 255, 118), 0.04)
+	local coneCenter = makeConeBar("ConeCenterRay", Color3.fromRGB(142, 255, 168), 0.26)
+
+	local coneArcs: { Part } = {}
+	for i = 1, CONE_ARC_SEGS do
+		table.insert(coneArcs, makeConeBar("ConeArc_" .. tostring(i), Color3.fromRGB(78, 255, 118), 0.06))
+	end
+
+	local coneWedges: { WedgePart } = {}
+	for i = 1, CONE_FILL_SECTORS * 2 do
+		local w = Instance.new("WedgePart")
+		w.Name = "ConeWedge_" .. tostring(i)
+		w.Anchored = true
+		w.CanCollide = false
+		w.CanQuery = false
+		w.CanTouch = false
+		w.CastShadow = false
+		w.Material = Enum.Material.Neon
+		w.Color = Color3.fromRGB(68, 238, 112)
+		w.Transparency = 0.66
+		w.Size = Vector3.new(0.06, 2, 10)
+		w.CFrame = CFrame.new(0, -500, 0)
+		w.Parent = folder
+		table.insert(coneWedges, w)
 	end
 
 	return {
@@ -116,7 +169,13 @@ local function createRadiusRingRig(): RadiusRingRig
 		FillDisc = fill,
 		InnerRingParts = inner,
 		DashParts = dashes,
+		ConeLeftRay = coneLeft,
+		ConeRightRay = coneRight,
+		ConeCenterRay = coneCenter,
+		ConeArcParts = coneArcs,
+		ConeFillWedges = coneWedges,
 		Visible = false,
+		ConeVisible = false,
 		Radius = 0,
 		Center = Vector3.new(0, -500, 0),
 	}
@@ -126,12 +185,14 @@ local radiusRig: RadiusRingRig? = nil
 local ringBulkParts: { BasePart } = {}
 local ringBulkCFrames: { CFrame } = {}
 local lastSizedRadius = -1
+local lastSizedConeDeg = -1
 local hoverRayParams = RaycastParams.new()
 hoverRayParams.FilterType = Enum.RaycastFilterType.Include
 
 local function hideRadiusRing()
 	if not radiusRig or not radiusRig.Visible then return end
 	radiusRig.Visible = false
+	radiusRig.ConeVisible = false
 	local off = CFrame.new(0, -500, 0)
 	table.clear(ringBulkParts)
 	table.clear(ringBulkCFrames)
@@ -145,23 +206,40 @@ local function hideRadiusRing()
 		table.insert(ringBulkParts, s)
 		table.insert(ringBulkCFrames, off)
 	end
+	table.insert(ringBulkParts, radiusRig.ConeLeftRay); table.insert(ringBulkCFrames, off)
+	table.insert(ringBulkParts, radiusRig.ConeRightRay); table.insert(ringBulkCFrames, off)
+	table.insert(ringBulkParts, radiusRig.ConeCenterRay); table.insert(ringBulkCFrames, off)
+	for _, a in ipairs(radiusRig.ConeArcParts) do
+		table.insert(ringBulkParts, a); table.insert(ringBulkCFrames, off)
+	end
+	for _, w in ipairs(radiusRig.ConeFillWedges) do
+		table.insert(ringBulkParts, w); table.insert(ringBulkCFrames, off)
+	end
 	Workspace:BulkMoveTo(ringBulkParts, ringBulkCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
-local function updateRadiusRing(center: Vector3, radius: number, spinRad: number)
+local function updateRadiusRing(center: Vector3, radius: number, spinRad: number, coneDeg: number?, facingDir: Vector3?)
 	if not radiusRig then
 		radiusRig = createRadiusRingRig()
 		lastSizedRadius = -1
+		lastSizedConeDeg = -1
 	end
 	local rig = radiusRig :: RadiusRingRig
 	rig.Visible = true
 	rig.Radius = radius
 	rig.Center = center
 
+	local cDeg = coneDeg or 0
+	local showCone = cDeg > 1
 	local y = center.Y + 0.10
 	local radiusChanged = (math.abs(radius - lastSizedRadius) > 0.01)
-	if radiusChanged then
+	local coneChanged = (math.abs(cDeg - lastSizedConeDeg) > 0.1)
+
+	if radiusChanged or (showCone and coneChanged) then
 		lastSizedRadius = radius
+		if showCone then
+			lastSizedConeDeg = cDeg
+		end
 		local diam = radius * 2
 		rig.FillDisc.Size = Vector3.new(0.08, diam, diam)
 		local circumference = 2 * math.pi * radius
@@ -177,9 +255,31 @@ local function updateRadiusRing(center: Vector3, radius: number, spinRad: number
 		for _, s in ipairs(rig.InnerRingParts) do
 			s.Size = innerSize
 		end
+
+		if showCone then
+			local halfRad = math.rad(cDeg * 0.5)
+			local rayThick = math.clamp(radius * 0.014, 0.24, 0.44)
+			rig.ConeLeftRay.Size = Vector3.new(rayThick, 0.15, radius)
+			rig.ConeRightRay.Size = Vector3.new(rayThick, 0.15, radius)
+			rig.ConeCenterRay.Size = Vector3.new(rayThick * 0.72, 0.13, radius)
+
+			local arcChord = 2 * radius * math.sin(halfRad / CONE_ARC_SEGS) + 0.14
+			local arcSize = Vector3.new(arcChord, 0.15, rayThick)
+			for _, a in ipairs(rig.ConeArcParts) do
+				a.Size = arcSize
+			end
+
+			local sectorHalfRad = halfRad / CONE_FILL_SECTORS
+			local halfW = radius * math.sin(sectorHalfRad)
+			local legLen = radius * math.cos(sectorHalfRad)
+			local wedgeSize = Vector3.new(0.06, math.max(0.2, halfW), math.max(0.5, legLen))
+			for _, w in ipairs(rig.ConeFillWedges) do
+				w.Size = wedgeSize
+			end
+		end
 	end
 
-	-- Batch all 37 ring parts into a single BulkMoveTo call!
+	-- Batch ALL ring + cone parts into a SINGLE BulkMoveTo call!
 	table.clear(ringBulkParts)
 	table.clear(ringBulkCFrames)
 	local idx = 1
@@ -204,6 +304,64 @@ local function updateRadiusRing(center: Vector3, radius: number, spinRad: number
 		ringBulkParts[idx] = s
 		ringBulkCFrames[idx] = CFrame.new(px, y + 0.06, pz) * CFrame.Angles(0, -ang + math.pi * 0.5, 0)
 	end
+
+	if showCone then
+		rig.ConeVisible = true
+		local flatDir = if facingDir then Vector3.new(facingDir.X, 0, facingDir.Z) else Vector3.new(0, 0, -1)
+		if flatDir.Magnitude < 0.01 then flatDir = Vector3.new(0, 0, -1) else flatDir = flatDir.Unit end
+		local origin = Vector3.new(center.X, y + 0.12, center.Z)
+		local baseCF = CFrame.lookAt(origin, origin + flatDir)
+		local halfRad = math.rad(cDeg * 0.5)
+
+		-- Sharp V border rays & center energy line pointing straight to the hero's feet!
+		idx += 1; ringBulkParts[idx] = rig.ConeLeftRay
+		ringBulkCFrames[idx] = baseCF * CFrame.Angles(0, halfRad, 0) * CFrame.new(0, 0, -radius * 0.5)
+		idx += 1; ringBulkParts[idx] = rig.ConeRightRay
+		ringBulkCFrames[idx] = baseCF * CFrame.Angles(0, -halfRad, 0) * CFrame.new(0, 0, -radius * 0.5)
+		idx += 1; ringBulkParts[idx] = rig.ConeCenterRay
+		ringBulkCFrames[idx] = baseCF * CFrame.new(0, -0.01, -radius * 0.5)
+
+		-- Outer curved arc border connecting the V rays!
+		for i, arcPart in ipairs(rig.ConeArcParts) do
+			local a = -halfRad + ((i - 0.5) / CONE_ARC_SEGS) * (halfRad * 2)
+			idx += 1
+			ringBulkParts[idx] = arcPart
+			ringBulkCFrames[idx] = baseCF * CFrame.Angles(0, a, 0) * CFrame.new(0, 0, -radius)
+		end
+
+		-- Smooth translucent glowing green wedge fill slices narrowing straight into the character!
+		local sectorHalfRad = halfRad / CONE_FILL_SECTORS
+		local halfW = radius * math.sin(sectorHalfRad)
+		local legLen = radius * math.cos(sectorHalfRad)
+		local wIdx = 0
+		for s = 1, CONE_FILL_SECTORS do
+			local midAng = -halfRad + ((s - 0.5) / CONE_FILL_SECTORS) * (halfRad * 2)
+			local sectorCF = baseCF * CFrame.Angles(0, midAng, 0) * CFrame.new(0, -0.03, -legLen * 0.5)
+
+			wIdx += 1
+			idx += 1
+			ringBulkParts[idx] = rig.ConeFillWedges[wIdx]
+			ringBulkCFrames[idx] = sectorCF * CFrame.new(halfW * 0.5, 0, 0) * CFrame.Angles(0, math.rad(180), math.rad(90))
+
+			wIdx += 1
+			idx += 1
+			ringBulkParts[idx] = rig.ConeFillWedges[wIdx]
+			ringBulkCFrames[idx] = sectorCF * CFrame.new(-halfW * 0.5, 0, 0) * CFrame.Angles(0, math.rad(180), math.rad(-90))
+		end
+	elseif rig.ConeVisible then
+		rig.ConeVisible = false
+		local off = CFrame.new(0, -500, 0)
+		idx += 1; ringBulkParts[idx] = rig.ConeLeftRay; ringBulkCFrames[idx] = off
+		idx += 1; ringBulkParts[idx] = rig.ConeRightRay; ringBulkCFrames[idx] = off
+		idx += 1; ringBulkParts[idx] = rig.ConeCenterRay; ringBulkCFrames[idx] = off
+		for _, a in ipairs(rig.ConeArcParts) do
+			idx += 1; ringBulkParts[idx] = a; ringBulkCFrames[idx] = off
+		end
+		for _, w in ipairs(rig.ConeFillWedges) do
+			idx += 1; ringBulkParts[idx] = w; ringBulkCFrames[idx] = off
+		end
+	end
+
 	Workspace:BulkMoveTo(ringBulkParts, ringBulkCFrames, Enum.BulkMoveMode.FireCFrameChanged)
 end
 
@@ -733,7 +891,8 @@ function HotbarController.Start(callbacks: {
 						end
 					end
 				end
-				updateRadiusRing(ringCenter, stats.Range, spinRad)
+				local coneDeg = HeroModels.GetAttackConeDeg(heldInst.UnitId)
+				updateRadiusRing(ringCenter, stats.Range, spinRad, coneDeg, hrp.CFrame.LookVector)
 				return
 			end
 			hideRadiusRing()
@@ -767,7 +926,8 @@ function HotbarController.Start(callbacks: {
 				local stats = Traits.ApplyToStats(Units.GetStatsAtLevel(uId, uLvl or 1), if entry then entry.TraitId else nil)
 				local bbCF, bbSize = targetMdl:GetBoundingBox()
 				local groundPos = Vector3.new(bbCF.Position.X, bbCF.Position.Y - bbSize.Y * 0.5, bbCF.Position.Z)
-				updateRadiusRing(groundPos, stats.Range, spinRad)
+				local coneDeg = HeroModels.GetAttackConeDeg(uId)
+				updateRadiusRing(groundPos, stats.Range, spinRad, coneDeg, targetMdl:GetPivot().LookVector)
 				return
 			end
 		end

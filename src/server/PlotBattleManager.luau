@@ -1506,41 +1506,52 @@ function PlotBattleManager.Start(callbacks: {
 							if now >= nextShot then
 								st.TroopCooldowns[entry.Id] = now + (stats.Cooldown / atkSpeedMult)
 								local animType = HeroModels.GetAttackAnimType(entry.UnitId)
+								local coneDeg = HeroModels.GetAttackConeDeg(entry.UnitId)
 								local baseDealt = math.max(1, math.floor(stats.Damage * dmgMult))
 								local targetPos = target.Root.Position
 
-								-- Hero Class Combat Passives (natural team-comp synergy!):
-								--  * Swing (Knights/Tanks/Warlords): +35% Boss / Mini-Boss / Elite Damage!
-								--  * Shoot (Archers/Crossbows/Rangers): 22% Crit Chance for 2.0x Damage!
-								--  * Cast  (Wizards/Witches/Sages): Minimum 8-stud Arcane Splash AoE (+20% if already splash)!
-								local effSplash = stats.SplashRadius
-								if animType == "Cast" then
-									effSplash = if effSplash > 0 then effSplash * 1.2 else 8
-								end
-
+								-- Hero Class Attack Variety & Passives:
+								--  * Swing (Knight / Tank):     52° Cone AoE + +35% Boss/Mini-Boss/Elite Damage!
+								--  * Cast  (Wizard / Witch):    84° Wide Cone AoE + longer range!
+								--  * Shoot (Archer / Crossbow): Pure Single-Target + 22% Crit (2.0x Damage)!
 								local critMult = if (animType == "Shoot" and math.random() < 0.22) then 2.0 else 1.0
 								local function computeFinalHit(victim: EnemyObj): number
 									local bossBonus = if (animType == "Swing" and (victim.IsBoss or victim.IsMiniBoss or victim.Archetype == "Elite")) then 1.35 else 1.0
 									return math.max(1, math.floor(baseDealt * critMult * bossBonus + 0.5))
 								end
 
+								local fxSplash = if coneDeg > 0 then math.max(stats.SplashRadius, if animType == "Cast" then 10 else 6) else 0
 								ProjectileFx:FireAllClients(
 									unitPos + Vector3.new(0, 2.3, 0),
 									targetPos,
 									def.AccentColor,
-									effSplash,
+									fxSplash,
 									mdl,
 									animType
 								)
 
-								if effSplash > 0 then
+								if coneDeg > 0 then
+									-- Real Cone AoE: hits EVERY enemy inside stats.Range & within ±(coneDeg/2) of facing direction!
+									local aimVec = Vector2.new(targetPos.X - unitPos.X, targetPos.Z - unitPos.Z)
+									local aimDir = if aimVec.Magnitude > 0.01 then aimVec.Unit else Vector2.new(0, 1)
+									local cosHalf = math.cos(math.rad(coneDeg * 0.5))
+
 									for eIdx = #st.Enemies, 1, -1 do
 										local cand = st.Enemies[eIdx]
-										if (cand.Root.Position - targetPos).Magnitude <= effSplash then
+										if eIdx == bestIdx then
 											damageEnemy(st, eIdx, computeFinalHit(cand), stats.SlowFactor, stats.SlowDuration, now)
+										else
+											local delta = Vector2.new(cand.Root.Position.X - unitPos.X, cand.Root.Position.Z - unitPos.Z)
+											local dist = delta.Magnitude
+											if dist <= stats.Range then
+												if dist < 4.0 or aimDir:Dot(delta / dist) >= cosHalf then
+													damageEnemy(st, eIdx, computeFinalHit(cand), stats.SlowFactor, stats.SlowDuration, now)
+												end
+											end
 										end
 									end
 								else
+									-- Archer & Crossbow: crisp Single-Target hit!
 									damageEnemy(st, bestIdx, computeFinalHit(target), stats.SlowFactor, stats.SlowDuration, now)
 								end
 							end

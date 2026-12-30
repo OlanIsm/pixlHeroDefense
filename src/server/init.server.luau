@@ -919,8 +919,9 @@ end
 
 local function handleEquipBest(player: Player)
 	local profile = DataManager.Get(player)
+	local pid = playerPlots[player.UserId] or 1
 	if #profile.InventoryUnits == 0 then
-		ToastMessage:FireClient(player, "Backpack Empty")
+		PlotUpgradeFx:FireClient(player, pid, "__EquipBestEmpty", false, nil, "Backpack is empty!", player.UserId)
 		return
 	end
 
@@ -941,9 +942,30 @@ local function handleEquipBest(player: Player)
 	for i = 1, math.min(#sorted, Constants.MAX_EQUIPPED_UNITS) do
 		table.insert(newHb, sorted[i].InstanceId)
 	end
+
+	-- Check if the exact same best heroes are already equipped in the hotbar!
+	local curHb = profile.HotbarIds or {}
+	local sameBest = (#curHb == #newHb)
+	if sameBest then
+		local curSet: { [string]: boolean } = {}
+		for _, id in ipairs(curHb) do curSet[id] = true end
+		for _, id in ipairs(newHb) do
+			if not curSet[id] then
+				sameBest = false
+				break
+			end
+		end
+	end
+
+	if sameBest then
+		ToastMessage:FireClient(player, "Already best equipped!")
+		return
+	end
+
 	profile.HotbarIds = newHb
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
+	PlotUpgradeFx:FireClient(player, pid, "__EquipBestOk", true, nil, "Equipped Best Heroes!", player.UserId)
 end
 
 -- ============================================================
