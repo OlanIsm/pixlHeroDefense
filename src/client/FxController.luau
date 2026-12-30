@@ -166,6 +166,73 @@ local function createSlashMeshPart(): (BasePart, SpecialMesh, Decal)
 	return p, mesh, decal
 end
 
+-- Build & dynamically color-tint the Creator Store FireBall VFX to match each Wizard/Witch's elemental color!
+-- (e.g. Frost Adept -> Icy Frost Blue, Inferno -> Blazing Fire, Swamp Witch -> Emerald Venom, Divine -> Solar Gold!)
+local function createElementalFireBall(elemColor: Color3): (BasePart, { ParticleEmitter })
+	local tpl = ReplicatedStorage:FindFirstChild("FireBallTemplate")
+	local h, s, v = elemColor:ToHSV()
+
+	local mainCol: Color3
+	local coreCol: Color3
+	local deepCol: Color3
+	if s < 0.14 and v > 0.85 then
+		-- Celestial Divine Solar Gold-White
+		mainCol = Color3.fromRGB(255, 222, 108)
+		coreCol = Color3.fromRGB(255, 252, 236)
+		deepCol = Color3.fromRGB(238, 158, 32)
+	elseif v < 0.28 then
+		-- Secret Yin-Yang Silver-White & Dark Eclipse
+		mainCol = Color3.fromRGB(196, 206, 236)
+		coreCol = Color3.fromRGB(255, 255, 255)
+		deepCol = Color3.fromRGB(48, 42, 78)
+	else
+		mainCol = Color3.fromHSV(h, math.clamp(s * 1.05, 0.55, 1.0), math.clamp(v * 1.15, 0.84, 1.0))
+		coreCol = mainCol:Lerp(Color3.fromRGB(255, 255, 255), 0.62)
+		deepCol = Color3.fromHSV(h, math.clamp(s * 1.10, 0.65, 1.0), math.clamp(v * 0.58, 0.28, 0.68))
+	end
+
+	local emitters: { ParticleEmitter } = {}
+	if tpl and tpl:IsA("BasePart") then
+		local clone = tpl:Clone()
+		clone.Name = "ElementalFireBall"
+		clone.Anchored = true
+		clone.CanCollide = false
+		clone.CanQuery = false
+		clone.CanTouch = false
+		clone.CastShadow = false
+		clone.Transparency = 1
+		for _, d in ipairs(clone:GetDescendants()) do
+			if d:IsA("ParticleEmitter") then
+				local role = d:GetAttribute("ColorRole")
+				if role == "CoreBright" then
+					d.Color = ColorSequence.new(coreCol)
+				elseif role == "DeepEmber" then
+					d.Color = ColorSequence.new(deepCol)
+				elseif role ~= "DarkSmoke" then
+					d.Color = ColorSequence.new(mainCol)
+				end
+				d.Enabled = true
+				table.insert(emitters, d)
+			end
+		end
+		return clone, emitters
+	end
+
+	-- Fallback glowing orb if template isn't present
+	local p = Instance.new("Part")
+	p.Name = "ElementalFireBall"
+	p.Shape = Enum.PartType.Ball
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Material = Enum.Material.Neon
+	p.Color = mainCol
+	p.Size = Vector3.new(1.2, 1.2, 1.2)
+	return p, emitters
+end
+
 local function spawnCastRingFx(rootCF: CFrame, color: Color3)
 	-- Expanding arcane spell ring right at the raised staff/wand tip!
 	local ring = Instance.new("Part")
@@ -412,35 +479,53 @@ function FxController.PlayProjectile(fromPos: Vector3, toPos: Vector3, color: Co
 		return
 	end
 
-	local proj = Instance.new("Part")
-	proj.Name = "Projectile"
-	proj.Anchored = true
-	proj.CanCollide = false
-	proj.CanQuery = false
-	proj.CanTouch = false
-	proj.CastShadow = false
-	proj.Material = Enum.Material.Neon
-	proj.Color = color
+	local proj: BasePart
+	local fbEmitters: { ParticleEmitter } = {}
 
 	if kind == "Shoot" then
-		-- Sleek glowing Arrow / Bolt!
-		proj.Size = Vector3.new(0.22, 0.22, 2.3)
-		proj.CFrame = dirCF
+		-- Sleek glowing Arrow / Bolt (Archer & Crossbow)!
+		local p = Instance.new("Part")
+		p.Name = "Projectile"
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.Material = Enum.Material.Neon
+		p.Color = color
+		p.Size = Vector3.new(0.22, 0.22, 2.3)
+		p.CFrame = dirCF
+		proj = p
 	else
-		-- Radiant glowing Magic Orb (Wizard / Witch)!
-		proj.Shape = Enum.PartType.Ball
-		proj.Size = Vector3.new(1.1, 1.1, 1.1)
+		-- Creator Store Elemental FireBall (Wizard & Witch — auto-tinted to Frost Blue / Fire / Venom / Arcane / Gold!)
+		proj, fbEmitters = createElementalFireBall(color)
 		proj.CFrame = CFrame.new(fromPos)
 	end
 	proj.Parent = fxFolder
 
-	local speed = if kind == "Shoot" then 125 else 95
-	local travelTime = math.clamp((toPos - fromPos).Magnitude / speed, 0.06, 0.26)
+	-- Instant warm-up burst on frame 1 so the FireBall roars right out of the staff!
+	if #fbEmitters > 0 then
+		for _, pe in ipairs(fbEmitters) do
+			pe:Emit(2)
+		end
+	end
+
+	local speed = if kind == "Shoot" then 125 else 72
+	local travelTime = math.clamp((toPos - fromPos).Magnitude / speed, 0.08, 0.34)
 	local endCF = if (toPos - fromPos).Magnitude > 0.1 then CFrame.lookAt(toPos, toPos + (toPos - fromPos).Unit) else CFrame.new(toPos)
 	local tw = TweenService:Create(proj, TweenInfo.new(travelTime, Enum.EasingStyle.Linear), { CFrame = endCF })
 	tw:Play()
 	tw.Completed:Connect(function()
-		proj:Destroy()
+		if #fbEmitters > 0 then
+			-- Explosive elemental impact burst + smooth natural fade-out!
+			for _, pe in ipairs(fbEmitters) do
+				pe:Emit(5)
+				pe.Enabled = false
+			end
+			Debris:AddItem(proj, 0.58)
+		else
+			proj:Destroy()
+		end
 		if splashRadius and splashRadius > 0 then
 			local ring = Instance.new("Part")
 			ring.Name = "SplashRing"
