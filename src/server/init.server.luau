@@ -1016,6 +1016,15 @@ local UPGRADE_META: { [string]: { Field: string, ShortName: string, FormatVal: (
 	},
 }
 
+local function setPlotLeverPromptEnabled(plotId: number, enabled: boolean)
+	local pf = getPlotFolder(plotId)
+	local machine = if pf then pf:FindFirstChild("PlotRollMachine") else nil
+	local prompt = if machine then machine:FindFirstChild("PullLeverPrompt", true) else nil
+	if prompt and prompt:IsA("ProximityPrompt") then
+		prompt.Enabled = enabled
+	end
+end
+
 local function handleBuyPlotUpgrade(player: Player, kind: any)
 	if type(kind) ~= "string" then return end
 	local meta = UPGRADE_META[kind]
@@ -1069,6 +1078,7 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 	-- Auto-complete Strict Tutorial server-side the moment first Coin Generation upgrade is bought!
 	if not profile.TutorialCompleted and kind == "Coins" and #(profile.PlacedUnits or {}) >= 1 then
 		profile.TutorialCompleted = true
+		setPlotLeverPromptEnabled(pid, true) -- Re-enable lever for unlimited rolling now that tutorial is complete!
 	end
 
 	if kind == "BossLevel" then
@@ -1110,13 +1120,12 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 
 	local profile = DataManager.Get(player)
 
-	-- Strict Tutorial Guard: if player hasn't recruited their first hero yet and ALREADY has an affordable unclaimed hero on pedestal, don't re-roll over it!
+	-- Strict Tutorial Guard: player gets ONE guaranteed Rare Knight roll, then Lever is locked until Tutorial completes!
 	local needsFirstHero = (not profile.TutorialCompleted) and (#(profile.InventoryUnits or {}) == 0) and (#(profile.PlacedUnits or {}) == 0)
-	if needsFirstHero and plotRolledOffers[pid] then
-		for _, off in pairs(plotRolledOffers[pid]) do
-			if not off.Claimed and off.Price <= profile.Coins then
-				return
-			end
+	if not profile.TutorialCompleted then
+		if not needsFirstHero or plotRolledOffers[pid] ~= nil then
+			setPlotLeverPromptEnabled(pid, false)
+			return
 		end
 	end
 
@@ -1129,6 +1138,10 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 	plotRollToken[pid] = token
 
 	setPlotClaimPromptsEnabled(pid, nil, false)
+	if needsFirstHero then
+		-- Lock the Roll Lever immediately after pulling once until tutorial finishes!
+		setPlotLeverPromptEnabled(pid, false)
+	end
 
 	local offersBySlot: { [number]: RolledOffer } = {}
 	local clientPayload = {}
@@ -1139,14 +1152,8 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 	for idx, slotIndex in ipairs(activeSlots) do
 		local unit, lvl
 		if needsFirstHero and idx == 1 then
-			-- Guaranteed affordable starter Common hero (Lv.1) during tutorial Step 1 so player can ALWAYS afford & progress!
-			local affordablePool = {}
-			for _, u in ipairs(Units.List) do
-				if u.Rarity == "Common" and Units.GetBuyPrice(u.Id, 1) <= math.min(profile.Coins, 200) then
-					table.insert(affordablePool, u)
-				end
-			end
-			unit = if #affordablePool > 0 then affordablePool[math.random(1, #affordablePool)] else Units.List[1]
+			-- Guaranteed Rare Knight (Sergeant Lv.1) during tutorial Step 1 for fast satisfying early coin generation!
+			unit = Units.ById["sergeant"] or Units.ById["man_at_arms"] or Units.List[1]
 			lvl = 1
 		else
 			unit, lvl = Units.RollHeroWithLevel(effectiveLuck)
@@ -1833,6 +1840,10 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		-- Server-authoritative validation: prevent client exploit skipping mandatory tutorial!
 		if not profile.TutorialCompleted and #(profile.PlacedUnits or {}) >= 1 and (profile.CoinLevel or 1) > 1 then
 			profile.TutorialCompleted = true
+			local pid = playerPlots[player.UserId]
+			if pid then
+				setPlotLeverPromptEnabled(pid, true)
+			end
 			DataManager.SavePlayer(player)
 			StageManager.SyncPlayer(player)
 		end
@@ -1866,6 +1877,9 @@ local function onPlayerAdded(player: Player)
 		PlotBattleManager.BindPlot(pid, player)
 		rebuildPlayerPlacedUnits(player, pid)
 		updatePlotLeaderPodium(pid, profile)
+		local canUseLever = profile.TutorialCompleted
+			or (#(profile.InventoryUnits or {}) == 0 and #(profile.PlacedUnits or {}) == 0)
+		setPlotLeverPromptEnabled(pid, canUseLever)
 	end
 
 	local function moveCharacterToPlot(char: Model)

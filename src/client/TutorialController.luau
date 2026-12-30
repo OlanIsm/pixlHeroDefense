@@ -182,7 +182,7 @@ function TutorialController.IsPromptAllowed(prompt: ProximityPrompt): boolean
 		return false -- Keep focus strictly on player's own plot during onboarding!
 	end
 	if currentStep == 1 then
-		return prompt.Name == "PullLeverPrompt"
+		return (not hasPulledLever) and prompt.Name == "PullLeverPrompt"
 	elseif currentStep == 2 then
 		return prompt.Name == "ClaimHeroPrompt"
 	elseif currentStep == 3 then
