@@ -30,6 +30,7 @@ type TutorialCallbacks = {
 	GetHotbarSlotButton: (slotIdx: number) -> TextButton?,
 	SetHudLockState: (isActive: boolean, showHotbar: boolean) -> (),
 	SetBoardsVisible: (visible: boolean, animateReveal: boolean?) -> (),
+	OpenRewards: () -> (),
 	OnComplete: () -> (),
 }
 
@@ -483,21 +484,100 @@ local function finishTutorial()
 	end
 
 	SoundController.PlayUpgrade()
-	setDialogueText("COMPLETE!", "You're ready! All menus unlocked - roll rarer Heroes and conquer all 10 Biomes!")
-	task.delay(4.0, function()
+
+	-- Show celebratory completion message & wait for player to click anywhere to continue -> auto-open Rewards!
+	if not tutorialGui or not tutorialGui.Parent then
+		if callbacksRef then callbacksRef.OpenRewards() end
+		return
+	end
+
+	if chatWrap and chatWrap.Parent then
+		TweenService:Create(chatWrap, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0.5, 0, 1, -110),
+		}):Play()
+	end
+	if stepBadgeLbl and stepBadgeLbl.Parent and stepBadgeLbl.Parent:IsA("Frame") then
+		stepBadgeLbl.Parent.Size = UDim2.fromOffset(172, 26)
+	end
+	setDialogueText("TUTORIAL COMPLETE!", "Tutorial Complete! Roll heroes, upgrade map and battle with friends!")
+
+	-- Crisp pulsing "Click anywhere to continue" prompt tucked cleanly under the completion box!
+	local continueHint = Instance.new("TextLabel")
+	continueHint.Name = "ClickToContinueHint"
+	continueHint.AnchorPoint = Vector2.new(0.5, 0)
+	continueHint.Size = UDim2.new(1, 0, 0, 24)
+	continueHint.Position = UDim2.new(0.5, 0, 1, 8)
+	continueHint.BackgroundTransparency = 1
+	continueHint.FontFace = Constants.GAME_FONT
+	continueHint.Text = "Click anywhere to continue..."
+	continueHint.TextColor3 = Color3.fromRGB(255, 244, 152)
+	continueHint.TextSize = 18
+	continueHint.ZIndex = 12
+	continueHint.Parent = chatWrap
+	local chStroke = Instance.new("UIStroke")
+	chStroke.Color = Color3.fromRGB(12, 20, 14)
+	chStroke.Thickness = 2.6
+	chStroke.Parent = continueHint
+
+	task.spawn(function()
+		while continueHint.Parent do
+			TweenService:Create(continueHint, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+				TextTransparency = 0.42,
+			}):Play()
+			task.wait(0.55)
+			if not continueHint.Parent then break end
+			TweenService:Create(continueHint, TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
+				TextTransparency = 0,
+			}):Play()
+			task.wait(0.55)
+		end
+	end)
+
+	-- Full-screen transparent click catcher (activates after brief 0.35s guard so accidental click on Buy Upgrade doesn't auto-skip!)
+	local clickCatcher = Instance.new("TextButton")
+	clickCatcher.Name = "TutorialCompleteContinueBtn"
+	clickCatcher.Size = UDim2.fromScale(1, 1)
+	clickCatcher.BackgroundTransparency = 1
+	clickCatcher.Text = ""
+	clickCatcher.AutoButtonColor = false
+	clickCatcher.Active = false
+	clickCatcher.ZIndex = 30
+	clickCatcher.Parent = tutorialGui
+
+	task.delay(0.35, function()
+		if clickCatcher.Parent then
+			clickCatcher.Active = true
+		end
+	end)
+
+	local dismissed = false
+	clickCatcher.MouseButton1Click:Connect(function()
+		if dismissed or not clickCatcher.Active then return end
+		dismissed = true
+		SoundController.PlayClick()
+		clickCatcher:Destroy()
+
 		if chatScale and chatScale.Parent then
-			TweenService:Create(chatScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
+			TweenService:Create(chatScale, TweenInfo.new(0.20, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
 				Scale = 0.01,
 			}):Play()
-			task.delay(0.24, function()
+			task.delay(0.22, function()
 				if tutorialGui then
 					tutorialGui:Destroy()
 					tutorialGui = nil
 				end
+				if callbacksRef then
+					callbacksRef.OpenRewards()
+				end
 			end)
-		elseif tutorialGui then
-			tutorialGui:Destroy()
-			tutorialGui = nil
+		else
+			if tutorialGui then
+				tutorialGui:Destroy()
+				tutorialGui = nil
+			end
+			if callbacksRef then
+				callbacksRef.OpenRewards()
+			end
 		end
 	end)
 end
@@ -814,16 +894,13 @@ function TutorialController.OnStateSync(profile: any)
 	if type(profile) ~= "table" then return end
 
 	if profile.TutorialCompleted == true then
+		if active and not completed then
+			-- Player just finished Step 5 live (server auto-marked TutorialCompleted) -> show Celebration + Click to Continue -> Open Rewards!
+			finishTutorial()
+			return
+		end
 		completed = true
 		introPending = false
-		if active then
-			active = false
-			destroy3DGuide()
-			if tutorialGui then
-				tutorialGui:Destroy()
-				tutorialGui = nil
-			end
-		end
 		applyTutorialGates(false)
 		return
 	end

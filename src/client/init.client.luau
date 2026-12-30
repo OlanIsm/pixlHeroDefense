@@ -128,6 +128,7 @@ TutorialController.Start({
 	GetHotbarSlotButton = ui.GetHotbarSlotButton,
 	SetHudLockState = ui.SetTutorialLockState,
 	SetBoardsVisible = PlotBoardController.SetTutorialBoardVisibility,
+	OpenRewards = ui.OpenRewards,
 	OnComplete = function()
 		RequestAction:FireServer("CompleteTutorial")
 	end,

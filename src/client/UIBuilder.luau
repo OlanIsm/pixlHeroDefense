@@ -2755,6 +2755,10 @@ function UIBuilder.Create(callbacks: {
 		openModalAnimated(partyModal)
 	end
 
+	function api.OpenRewards()
+		openModalAnimated(rewardsModal)
+	end
+
 	function api.OpenBackpack()
 		openModalAnimated(backpackModal)
 	end
