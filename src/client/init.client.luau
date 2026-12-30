@@ -49,10 +49,10 @@ ui = UIBuilder.Create({
 })
 
 StateSync.OnClientEvent:Connect(function(state)
+	TutorialController.OnStateSync(state.Profile)
 	ui.RenderState(state)
 	PlotBoardController.Render(state.Profile)
 	HotbarController.Render(state.Profile)
-	TutorialController.OnStateSync(state.Profile)
 end)
 
 ToastMessage.OnClientEvent:Connect(function(text, color)
@@ -98,14 +98,17 @@ BattleStateUpdate.OnClientEvent:Connect(function(battleState)
 end)
 
 OpenLeaderShop.OnClientEvent:Connect(function(mode)
+	if TutorialController.IsActive() then return end
 	ui.OpenLeaderShop(mode)
 end)
 
 LeaderRollResult.OnClientEvent:Connect(function(cartId, results)
+	if TutorialController.IsActive() then return end
 	ui.ShowLeaderRollReveal(cartId, results)
 end)
 
 OpenAlchemy.OnClientEvent:Connect(function()
+	if TutorialController.IsActive() then return end
 	ui.OpenAlchemy()
 end)
 
@@ -123,13 +126,18 @@ CustomPromptController.Start(function(prompt: ProximityPrompt)
 end)
 TutorialController.Start({
 	GetHotbarSlotButton = ui.GetHotbarSlotButton,
+	SetHudLockState = ui.SetTutorialLockState,
+	SetBoardsVisible = PlotBoardController.SetTutorialBoardVisibility,
 	OnComplete = function()
 		RequestAction:FireServer("CompleteTutorial")
 	end,
 })
 PlotBoardController.Start(function(kind: string)
-	if not TutorialController.IsUpgradeAllowed() then
+	if not TutorialController.IsUpgradeAllowed(kind) then
 		SoundController.PlayError()
+		if TutorialController.IsActive() then
+			ui.ShowToast("Upgrade Coin Generation first!")
+		end
 		return
 	end
 	RequestAction:FireServer("BuyPlotUpgrade", kind)
@@ -152,6 +160,9 @@ HotbarController.Start({
 	OnToggleBackpack = function()
 		ui.ToggleBackpack()
 	end,
+	IsHotbarAllowed = TutorialController.IsHotbarAllowed,
+	IsBackpackAllowed = TutorialController.IsBackpackAllowed,
+	GetAllowedPlateIndex = TutorialController.GetAllowedPlateIndex,
 })
 CoinCollectorController.Start({
 	ReserveCurrency = ui.ReserveCurrencyPickup,

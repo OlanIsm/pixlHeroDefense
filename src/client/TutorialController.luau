@@ -16,6 +16,7 @@ local Constants = require(Shared:WaitForChild("Constants"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
 
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
+local IntroCutsceneController = require(script.Parent:WaitForChild("IntroCutsceneController"))
 
 local TutorialController = {}
 
@@ -27,14 +28,17 @@ local DOWN_ARROW_ICON = "rbxassetid://17368169201" -- DevJoob Down Arrow icon
 
 type TutorialCallbacks = {
 	GetHotbarSlotButton: (slotIdx: number) -> TextButton?,
+	SetHudLockState: (isActive: boolean, showHotbar: boolean) -> (),
+	SetBoardsVisible: (visible: boolean, animateReveal: boolean?) -> (),
 	OnComplete: () -> (),
 }
 
 local callbacksRef: TutorialCallbacks? = nil
 local tutorialGui: ScreenGui? = nil
 local active = false
+local introPending = false
 local completed = false
-local currentStep = 0 -- 1=Roll Lever, 2=Buy Hero, 3=Equip&Place, 4=ClaimCoins, 5=Upgrade, 6=Done
+local currentStep = 0 -- 1=Roll Lever, 2=Buy Hero, 3=Equip&Place(U-Turn), 4=ClaimCoins, 5=UpgradeCoins, 6=Done
 local hasPulledLever = false
 local hasClaimedCoins = false
 local currentActiveSlot: number? = nil
@@ -46,7 +50,6 @@ local typeSeqId = 0
 local chatWrap: Frame? = nil
 local chatScale: UIScale? = nil
 local stepBadgeLbl: TextLabel? = nil
-local skipStep5Btn: TextButton? = nil
 local bodyLbl: TextLabel? = nil
 local guiArrowWrap: Frame? = nil
 
@@ -72,41 +75,123 @@ local function getMyPlot(): Folder?
 	return if pf and pf:IsA("Folder") then pf else nil
 end
 
-local function hasAnyUpgrade(profile: any): boolean
+local function hasCoinUpgrade(profile: any): boolean
 	if type(profile) ~= "table" then return false end
-	return (profile.DamageLevel or 1) > 1
-		or (profile.CoinLevel or 1) > 1
-		or (profile.BaseHpLevel or 1) > 1
-		or (profile.LuckLevel or 1) > 1
-		or (profile.RollSlotsLevel or 1) > 1
-		or (profile.GameSpeedLevel or 1) > 1
-		or (profile.BossLevel or 1) > 1
+	return (profile.CoinLevel or 1) > 1
 end
 
--- Strict Interaction Guards (queried by CustomPromptController & PlotBoardController!)
+-- Find the TowerPad inside the U-Turn closest to the Enemy Portal (PlateIndex 1 on every plot!)
+local function findClosestPortalPad(plot: Folder): (BasePart?, number?)
+	local arena = plot:FindFirstChild("TDArena")
+	local pads = if arena then arena:FindFirstChild("TowerPads") else nil
+	if not pads then return nil, nil end
+
+	local portal = arena:FindFirstChild("EnemyPortal")
+	local portalPos = if portal and portal:IsA("Model") then portal:GetPivot().Position else nil
+
+	local occupied: { [number]: boolean } = {}
+	if lastProfile and type(lastProfile.PlacedUnits) == "table" then
+		for _, pe in ipairs(lastProfile.PlacedUnits) do
+			if type(pe.PlateIndex) == "number" then
+				occupied[pe.PlateIndex] = true
+			end
+		end
+	end
+
+	local bestCore: BasePart? = nil
+	local bestIdx: number? = nil
+	local bestDist = math.huge
+	for _, pad in ipairs(pads:GetChildren()) do
+		local idx = pad:GetAttribute("PlateIndex")
+		if type(idx) == "number" and not occupied[idx] then
+			local core = pad:FindFirstChild("PadCore")
+			if core and core:IsA("BasePart") then
+				local d = if portalPos then (core.Position - portalPos).Magnitude else idx
+				if d < bestDist then
+					bestDist = d
+					bestCore = core
+					bestIdx = idx
+				end
+			end
+		end
+	end
+	return bestCore, bestIdx
+end
+
+local function applyTutorialGates(animateBoardsReveal: boolean?)
+	if not callbacksRef then return end
+	if completed then
+		callbacksRef.SetHudLockState(false, true)
+		callbacksRef.SetBoardsVisible(true, false)
+	elseif introPending or active then
+		local showHotbar = active and (currentStep >= 3)
+		local showBoards = active and (currentStep >= 5)
+		callbacksRef.SetHudLockState(true, showHotbar)
+		callbacksRef.SetBoardsVisible(showBoards, animateBoardsReveal == true)
+	end
+end
+
+-- Strict Interaction Guards (queried by CustomPromptController, HotbarController & PlotBoardController!)
 function TutorialController.IsActive(): boolean
-	return active and not completed
+	return (active or introPending) and not completed
 end
 
-function TutorialController.IsUpgradeAllowed(): boolean
-	if not active or completed then return true end
-	return currentStep >= 5
+function TutorialController.IsHotbarAllowed(): boolean
+	if completed then return true end
+	if introPending then return false end
+	if not active then return true end
+	return currentStep >= 3
+end
+
+function TutorialController.IsBackpackAllowed(): boolean
+	if completed then return true end
+	if active or introPending then return false end
+	return true
+end
+
+function TutorialController.GetAllowedPlateIndex(): number?
+	if completed or not active then return nil end
+	if currentStep == 3 then
+		local plot = getMyPlot()
+		if plot then
+			local _, idx = findClosestPortalPad(plot)
+			return idx or 1
+		end
+		return 1
+	end
+	return nil
+end
+
+function TutorialController.IsUpgradeAllowed(kind: string?): boolean
+	if completed then return true end
+	if introPending then return false end
+	if not active then return true end
+	if currentStep < 5 then return false end
+	if kind ~= nil then
+		return kind == "Coins" -- Strictly require Coin Generation upgrade on Step 5!
+	end
+	return true
 end
 
 function TutorialController.IsPromptAllowed(prompt: ProximityPrompt): boolean
-	if not active or completed then return true end
+	if completed then return true end
+	if introPending or IntroCutsceneController.IsPlaying() then return false end
+	if not active then return true end
 	local myPlot = getMyPlot()
 	if not myPlot or not prompt:IsDescendantOf(myPlot) then
-		return false -- Keep focus on player's own plot during onboarding!
+		return false -- Keep focus strictly on player's own plot during onboarding!
 	end
 	if currentStep == 1 then
 		return prompt.Name == "PullLeverPrompt"
 	elseif currentStep == 2 then
 		return prompt.Name == "ClaimHeroPrompt"
 	elseif currentStep == 3 then
-		return prompt.Name == "PlacePlatePrompt"
+		if prompt.Name ~= "PlacePlatePrompt" then return false end
+		local forcedIdx = TutorialController.GetAllowedPlateIndex()
+		local pIdx = prompt:GetAttribute("PlateIndex")
+		return forcedIdx == nil or pIdx == forcedIdx
 	end
-	-- Steps 4 & 5 use CoinCollector step-on & Upgrade Board UI buttons (no distracting prompts!)
+	-- Steps 4 & 5 use CoinCollector step-on & Blue Upgrade Board Coin Generation!
 	return false
 end
 
@@ -318,39 +403,10 @@ local function findStep3DTarget(): (Vector3?, number)
 			end
 		end
 	elseif currentStep == 3 then
-		-- Point to nearest empty Bright-Green Plate in TDArena!
-		local arena = plot:FindFirstChild("TDArena")
-		local pads = if arena then arena:FindFirstChild("TowerPads") else nil
-		if pads then
-			local occupied: { [number]: boolean } = {}
-			if lastProfile and type(lastProfile.PlacedUnits) == "table" then
-				for _, pe in ipairs(lastProfile.PlacedUnits) do
-					if type(pe.PlateIndex) == "number" then
-						occupied[pe.PlateIndex] = true
-					end
-				end
-			end
-			local char = localPlayer.Character
-			local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
-			local refPos = if hrp and hrp:IsA("BasePart") then hrp.Position else Vector3.zero
-			local bestPos: Vector3? = nil
-			local bestDist = math.huge
-			for _, pad in ipairs(pads:GetChildren()) do
-				local idx = pad:GetAttribute("PlateIndex")
-				if type(idx) == "number" and not occupied[idx] then
-					local core = pad:FindFirstChild("PadCore")
-					if core and core:IsA("BasePart") then
-						local d = (core.Position - refPos).Magnitude
-						if d < bestDist then
-							bestDist = d
-							bestPos = core.Position
-						end
-					end
-				end
-			end
-			if bestPos then
-				return bestPos + Vector3.new(0, 1.0, 0), 5.4
-			end
+		-- Strictly point to the Green Plate inside the U-Turn closest to the Enemy Portal!
+		local core = findClosestPortalPad(plot)
+		if core then
+			return core.Position + Vector3.new(0, 1.0, 0), 5.4
 		end
 	elseif currentStep == 4 then
 		-- Point to CoinCollector ClaimPad!
@@ -362,11 +418,10 @@ local function findStep3DTarget(): (Vector3?, number)
 			end
 		end
 	elseif currentStep == 5 then
-		-- If player still needs a few more Coins to afford their first Damage upgrade (600), point to CoinCollector;
-		-- the instant they have enough Coins, switch the dashed arrow straight to the Blue Upgrade Board!
-		local dmgCost = Constants.GetUpgradeCost("Damage", 1)
+		-- Guide player straight to the Blue Upgrade Board to upgrade Coin Generation!
+		local coinCost = Constants.GetUpgradeCost("Coins", 1)
 		local coins = if lastProfile then (lastProfile.Coins or 0) else 0
-		if coins < dmgCost then
+		if coins < coinCost then
 			local col = plot:FindFirstChild("CoinCollector")
 			if col then
 				local pad = col:FindFirstChild("CoinPileAnchor") or col:FindFirstChild("ClaimPad")
@@ -375,7 +430,7 @@ local function findStep3DTarget(): (Vector3?, number)
 				end
 			end
 		end
-		local st = plot:FindFirstChild("UpgradeStation_Blue") or plot:FindFirstChild("UpgradeStation_Green")
+		local st = plot:FindFirstChild("UpgradeStation_Blue")
 		if st then
 			local face = st:FindFirstChild("UpgradeBoardFace", true)
 			if face and face:IsA("BasePart") then
@@ -410,29 +465,25 @@ local function setDialogueText(stepLabel: string, message: string)
 	end)
 end
 
-local function finishTutorial(skipped: boolean?)
+local function finishTutorial()
 	if completed then return end
 	completed = true
 	active = false
+	introPending = false
 	destroy3DGuide()
 	if guiArrowWrap then
 		guiArrowWrap.Visible = false
 	end
 
+	-- Unlock all HUD menus & guarantee Upgrade Boards are fully visible!
+	applyTutorialGates(false)
+
 	if callbacksRef then
 		callbacksRef.OnComplete()
 	end
 
-	if skipped then
-		if tutorialGui then
-			tutorialGui:Destroy()
-			tutorialGui = nil
-		end
-		return
-	end
-
 	SoundController.PlayUpgrade()
-	setDialogueText("COMPLETE!", "You're ready! Roll rarer Heroes, beat Wave 10 Bosses, and unlock all 10 Biomes!")
+	setDialogueText("COMPLETE!", "You're ready! All menus unlocked - roll rarer Heroes and conquer all 10 Biomes!")
 	task.delay(4.0, function()
 		if chatScale and chatScale.Parent then
 			TweenService:Create(chatScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.In), {
@@ -542,31 +593,7 @@ local function buildTutorialGui()
 	local slS = Instance.new("UIStroke"); slS.Color = Color3.fromRGB(14, 24, 16); slS.Thickness = 2.4; slS.Parent = stLbl
 	stepBadgeLbl = stLbl
 
-	-- Skip stud button perched cleanly at the BOTTOM-RIGHT corner of the tutorial box (always available!)
-	local skipBtn = Instance.new("TextButton")
-	skipBtn.Name = "SkipTutorialBtn"
-	skipBtn.Size = UDim2.fromOffset(70, 26)
-	skipBtn.AnchorPoint = Vector2.new(1, 1)
-	skipBtn.Position = UDim2.new(1, -12, 1, 13)
-	skipBtn.BackgroundColor3 = Color3.fromRGB(148, 160, 178)
-	skipBtn.BorderSizePixel = 0
-	skipBtn.FontFace = Constants.GAME_FONT
-	skipBtn.Text = "SKIP"
-	skipBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-	skipBtn.TextSize = 14
-	skipBtn.Visible = true
-	skipBtn.ZIndex = 9
-	skipBtn.Parent = wrap
-	local skC = Instance.new("UICorner"); skC.CornerRadius = UDim.new(0, 8); skC.Parent = skipBtn
-	local skS = Instance.new("UIStroke"); skS.Color = Color3.fromRGB(14, 24, 16); skS.Thickness = 2.6; skS.Parent = skipBtn
-	local skT = Instance.new("UIStroke"); skT.Color = Color3.fromRGB(14, 24, 16); skT.Thickness = 2.2; skT.ApplyStrokeMode = Enum.ApplyStrokeMode.Contextual; skT.Parent = skipBtn
-	addClassicStudOverlay(skipBtn, 0.80)
-	skipBtn.MouseButton1Click:Connect(function()
-		SoundController.PlayClose()
-		finishTutorial(true)
-	end)
-	skipStep5Btn = skipBtn
-
+	-- Strict Mandatory Tutorial: NO Skip Button (prevents skipping & sequence breaking!)
 	-- Centered Crisp White Dialogue Text with Black Outline
 	local bLbl = Instance.new("TextLabel")
 	bLbl.Name = "DialogueText"
@@ -630,9 +657,6 @@ end
 
 local function updateStepPresentation()
 	if not active or completed then return end
-	if skipStep5Btn then
-		skipStep5Btn.Visible = true
-	end
 
 	if currentStep == 1 then
 		setDialogueText("STEP 1/5", "Follow the arrow to the Red Lever and press [E] to roll your first Hero for FREE!")
@@ -641,19 +665,19 @@ local function updateStepPresentation()
 	elseif currentStep == 3 then
 		local holdingHero = (currentActiveSlot ~= nil and currentActiveSlot > 1)
 		if not holdingHero then
-			setDialogueText("STEP 3/5", "Click Slot 2 (or press [2]) below to hold your Hero!")
+			setDialogueText("STEP 3/5", "Click Slot 2 (or press [2]) below to equip your Hero!")
 		else
-			setDialogueText("STEP 3/5", "Follow the arrow to a Green Plate and press [E] to place your Hero!")
+			setDialogueText("STEP 3/5", "Follow the arrow to the Green Plate inside the U-Turn near the Portal and press [E]!")
 		end
 	elseif currentStep == 4 then
 		setDialogueText("STEP 4/5", "Your Hero is battling! Step onto the Coin Collector pad to collect your Coins!")
 	elseif currentStep == 5 then
-		local dmgCost = Constants.GetUpgradeCost("Damage", 1)
+		local coinCost = Constants.GetUpgradeCost("Coins", 1)
 		local coins = if lastProfile then (lastProfile.Coins or 0) else 0
-		if coins >= dmgCost then
-			setDialogueText("STEP 5/5", "Walk to the Blue Upgrade Board and click Increase Damage to power up!")
+		if coins >= coinCost then
+			setDialogueText("STEP 5/5", "The Upgrade Board appeared! Click Coin Generation on the Blue Board to upgrade!")
 		else
-			setDialogueText("STEP 5/5", string.format("Collect %s Coins from battles, then buy an upgrade at the Blue Board!", Constants.FormatNumber(dmgCost)))
+			setDialogueText("STEP 5/5", string.format("Collect %s Coins, then upgrade Coin Generation on the Blue Upgrade Board!", Constants.FormatNumber(coinCost)))
 		end
 	end
 end
@@ -662,10 +686,10 @@ local function evaluateProgress()
 	if not active or completed or not lastProfile then return end
 	local invCount = if type(lastProfile.InventoryUnits) == "table" then #lastProfile.InventoryUnits else 0
 	local placedCount = if type(lastProfile.PlacedUnits) == "table" then #lastProfile.PlacedUnits else 0
-	local upgraded = hasAnyUpgrade(lastProfile)
+	local upgradedCoins = hasCoinUpgrade(lastProfile)
 
 	local nextStep = currentStep
-	if upgraded and placedCount >= 1 and hasClaimedCoins then
+	if upgradedCoins and placedCount >= 1 then
 		nextStep = 6
 	elseif currentStep == 1 then
 		if placedCount >= 1 then
@@ -687,10 +711,10 @@ local function evaluateProgress()
 		end
 	elseif currentStep == 4 then
 		if hasClaimedCoins then
-			nextStep = if upgraded then 6 else 5
+			nextStep = if upgradedCoins then 6 else 5
 		end
 	elseif currentStep == 5 then
-		if upgraded then
+		if upgradedCoins then
 			nextStep = 6
 		end
 	end
@@ -700,10 +724,13 @@ local function evaluateProgress()
 		return
 	end
 
+	local prevStep = currentStep
 	if nextStep ~= currentStep then
 		currentStep = nextStep
 		SoundController.PlayClick()
 	end
+	local justUnlockedBoards = (prevStep < 5 and currentStep >= 5)
+	applyTutorialGates(justUnlockedBoards)
 	updateStepPresentation()
 end
 
@@ -773,6 +800,7 @@ function TutorialController.OnStateSync(profile: any)
 
 	if profile.TutorialCompleted == true then
 		completed = true
+		introPending = false
 		if active then
 			active = false
 			destroy3DGuide()
@@ -781,20 +809,36 @@ function TutorialController.OnStateSync(profile: any)
 				tutorialGui = nil
 			end
 		end
+		applyTutorialGates(false)
 		return
 	end
 
-	-- Auto-complete for returning players who already deployed units & upgraded!
+	-- Auto-complete for returning players who already deployed units & upgraded Coins!
 	local placedCount = if type(profile.PlacedUnits) == "table" then #profile.PlacedUnits else 0
-	if not active and placedCount >= 1 and hasAnyUpgrade(profile) then
+	local invCount = if type(profile.InventoryUnits) == "table" then #profile.InventoryUnits else 0
+	if not active and placedCount >= 1 and hasCoinUpgrade(profile) then
 		completed = true
+		applyTutorialGates(false)
 		if callbacksRef then callbacksRef.OnComplete() end
 		return
 	end
 
-	if not active and not completed then
-		startTutorialFlow()
-	else
+	if not active and not completed and not introPending then
+		-- Brand-new player with 0 heroes: lock UI & boards IMMEDIATELY, play Silent Opening Movie Cutscene first!
+		introPending = true
+		applyTutorialGates(false)
+		if placedCount == 0 and invCount == 0 and not IntroCutsceneController.HasPlayed() then
+			IntroCutsceneController.Play(function()
+				introPending = false
+				if not completed then
+					startTutorialFlow()
+				end
+			end)
+		else
+			introPending = false
+			startTutorialFlow()
+		end
+	elseif active then
 		evaluateProgress()
 	end
 end

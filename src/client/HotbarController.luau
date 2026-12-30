@@ -37,6 +37,9 @@ local onPlaceOnPlateCallback: ((instanceId: string, plateIndex: number) -> ())? 
 local onMeleeAttackCallback: (() -> ())? = nil
 local onSelectPlacedTroopCallback: ((placedId: string?) -> ())? = nil
 local onToggleBackpackCallback: (() -> ())? = nil
+local isHotbarAllowedCallback: (() -> boolean)? = nil
+local isBackpackAllowedCallback: (() -> boolean)? = nil
+local getAllowedPlateIndexCallback: (() -> number?)? = nil
 
 -- ============================================================
 -- GORGEOUS DASHED-PERIMETER ATTACK RADIUS RING (1:1 Reference!)
@@ -447,6 +450,7 @@ local function refreshPlatePrompts()
 	local heldInst = HotbarController.GetSelectedInstance()
 	local heldDef = if heldInst then Units.ById[heldInst.UnitId] else nil
 	local occupied = getOccupiedPlateSet()
+	local forcedPlateIdx = if getAllowedPlateIndexCallback then getAllowedPlateIndexCallback() else nil
 
 	for _, pad in ipairs(pads:GetChildren()) do
 		local core = pad:FindFirstChild("PadCore")
@@ -454,7 +458,8 @@ local function refreshPlatePrompts()
 		if prompt and prompt:IsA("ProximityPrompt") then
 			local pIdx = pad:GetAttribute("PlateIndex")
 			local isOccupied = type(pIdx) == "number" and occupied[pIdx] == true
-			if heldDef and not isOccupied then
+			local plateAllowed = (forcedPlateIdx == nil) or (pIdx == forcedPlateIdx)
+			if heldDef and not isOccupied and plateAllowed then
 				prompt.Enabled = true
 				prompt.ActionText = "Place " .. heldDef.Name
 				prompt.ObjectText = string.format("Lv.%d [%s]", heldInst.Level, heldDef.Rarity)
@@ -658,6 +663,9 @@ local function findHoveredPlacedTroop(): (Model?, string?)
 end
 
 function HotbarController.SelectSlot(slotIndex: number?)
+	if slotIndex ~= nil and isHotbarAllowedCallback and not isHotbarAllowedCallback() then
+		return
+	end
 	if slotIndex ~= nil and slotIndex == activeSlot then
 		slotIndex = nil
 	end
@@ -714,12 +722,18 @@ function HotbarController.Start(callbacks: {
 	OnMeleeAttack: (() -> ())?,
 	OnSelectPlacedTroop: ((placedId: string?) -> ())?,
 	OnToggleBackpack: (() -> ())?,
+	IsHotbarAllowed: (() -> boolean)?,
+	IsBackpackAllowed: (() -> boolean)?,
+	GetAllowedPlateIndex: (() -> number?)?,
 })
 	onActiveSlotChanged = callbacks.OnActiveSlotChanged
 	onPlaceOnPlateCallback = callbacks.OnPlaceOnPlate
 	onMeleeAttackCallback = callbacks.OnMeleeAttack
 	onSelectPlacedTroopCallback = callbacks.OnSelectPlacedTroop
 	onToggleBackpackCallback = callbacks.OnToggleBackpack
+	isHotbarAllowedCallback = callbacks.IsHotbarAllowed
+	isBackpackAllowedCallback = callbacks.IsBackpackAllowed
+	getAllowedPlateIndexCallback = callbacks.GetAllowedPlateIndex
 
 	localPlayer.CharacterAdded:Connect(function()
 		task.wait(0.25)
@@ -784,9 +798,15 @@ function HotbarController.Start(callbacks: {
 		if input.UserInputType == Enum.UserInputType.Keyboard then
 			local slotIdx = KEY_TO_SLOT[input.KeyCode]
 			if slotIdx then
+				if isHotbarAllowedCallback and not isHotbarAllowedCallback() then
+					return
+				end
 				SoundController.PlayClick()
 				HotbarController.SelectSlot(slotIdx)
 			elseif input.KeyCode == Enum.KeyCode.G then
+				if isBackpackAllowedCallback and not isBackpackAllowedCallback() then
+					return
+				end
 				SoundController.PlayClick()
 				if onToggleBackpackCallback then
 					onToggleBackpackCallback()

@@ -2295,10 +2295,14 @@ function UIBuilder.Create(callbacks: {
 					end
 				end)
 			else
-				item.Obj.Visible = true
-				TweenService:Create(item.Obj, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-					Position = item.RestPos,
-				}):Play()
+				if isHudItemAllowedByTutorial(item.Obj) then
+					item.Obj.Visible = true
+					TweenService:Create(item.Obj, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+						Position = item.RestPos,
+					}):Play()
+				else
+					item.Obj.Visible = false
+				end
 			end
 		end
 
@@ -2427,6 +2431,19 @@ function UIBuilder.Create(callbacks: {
 		end)
 	end
 
+	local tutorialLockActive = false
+	local tutorialShowHotbar = true
+	local function isHudItemAllowedByTutorial(obj: GuiObject): boolean
+		if not tutorialLockActive then return true end
+		if obj == lobbyLeft or obj == lobbyTopCenter or obj == backpackBtn then
+			return false
+		end
+		if obj == lobbyPartyBar then
+			return tutorialShowHotbar
+		end
+		return true
+	end
+
 	local function closeAllModals()
 		local prev = currentModal
 		currentModal = nil
@@ -2445,6 +2462,9 @@ function UIBuilder.Create(callbacks: {
 	closeAllModalsRef = closeAllModals
 
 	local function openModalAnimated(m: Frame)
+		if tutorialLockActive and m ~= settingsModal then
+			return -- Strict Tutorial Lock: keep player focused on tutorial steps!
+		end
 		if currentModal == m and m.Visible then return end
 		for _, other in ipairs(allModals) do
 			if other ~= m then closeModalInstant(other) end
@@ -3556,6 +3576,53 @@ function UIBuilder.Create(callbacks: {
 				end)
 			end
 			api.SetActiveHotbarSlot(activeHotbarSlot)
+		end
+	end
+
+	function api.SetTutorialLockState(isActive: boolean, showHotbar: boolean)
+		local wasLocked = tutorialLockActive
+		local prevHotbar = tutorialShowHotbar
+		tutorialLockActive = isActive
+		tutorialShowHotbar = showHotbar
+
+		if isActive then
+			if currentModal and currentModal ~= settingsModal then
+				closeAllModals()
+			end
+			lobbyLeft.Visible = false
+			lobbyTopCenter.Visible = false
+			backpackBtn.Visible = false
+			lobbyPartyBar.Visible = showHotbar
+			if showHotbar and not prevHotbar then
+				partyBarScale.Scale = currentHotbarScale * 0.15
+				TweenService:Create(partyBarScale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+					Scale = currentHotbarScale,
+				}):Play()
+			end
+		else
+			-- Tutorial finished -> unlock and reveal all HUD menus cleanly!
+			if currentModal == nil then
+				lobbyLeft.Visible = true
+				lobbyTopCenter.Visible = true
+				lobbyPartyBar.Visible = true
+				backpackBtn.Visible = true
+				if wasLocked then
+					local targetLeft = lobbyLeftScale.Scale
+					lobbyLeftScale.Scale = targetLeft * 0.25
+					TweenService:Create(lobbyLeftScale, TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+						Scale = targetLeft,
+					}):Play()
+					local targetTop = topCenterScale.Scale
+					topCenterScale.Scale = targetTop * 0.25
+					TweenService:Create(topCenterScale, TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+						Scale = targetTop,
+					}):Play()
+					bpScale.Scale = currentHotbarScale * 0.25
+					TweenService:Create(bpScale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+						Scale = currentHotbarScale,
+					}):Play()
+				end
+			end
 		end
 	end
 

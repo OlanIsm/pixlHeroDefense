@@ -598,6 +598,12 @@ local function handlePlaceOnPlate(player: Player, instanceId: any, plateIndex: a
 
 	local profile = DataManager.Get(player)
 
+	-- Strict Tutorial Guard: first Hero MUST be placed on Plate #1 (inside U-Turn closest to Enemy Portal!)
+	if not profile.TutorialCompleted and #(profile.PlacedUnits or {}) == 0 and pIdx ~= 1 then
+		ToastMessage:FireClient(player, "Place your first Hero on the U-Turn plate near the Portal!")
+		return
+	end
+
 	for _, existing in ipairs(profile.PlacedUnits) do
 		if existing.PlateIndex == pIdx then
 			return
@@ -1018,10 +1024,13 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 	local pid = playerPlots[player.UserId] or 1
 	local profile: any = DataManager.Get(player)
 
-	-- Strict Tutorial Guard: disallow buying upgrades before recruiting & placing first Hero!
-	if not profile.TutorialCompleted and #(profile.PlacedUnits or {}) == 0 then
-		PlotUpgradeFx:FireAllClients(pid, kind, false, nil, nil, player.UserId)
-		return
+	-- Strict Tutorial Guard: disallow buying upgrades before placing first Hero,
+	-- and strictly require Coin Generation ("Coins") as the first tutorial upgrade!
+	if not profile.TutorialCompleted then
+		if #(profile.PlacedUnits or {}) == 0 or kind ~= "Coins" then
+			PlotUpgradeFx:FireAllClients(pid, kind, false, nil, nil, player.UserId)
+			return
+		end
 	end
 
 	local curLvl = (profile[meta.Field] :: number?) or 1
@@ -1057,6 +1066,10 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 
 	local nextLvl = curLvl + 1
 	profile[meta.Field] = nextLvl
+	-- Auto-complete Strict Tutorial server-side the moment first Coin Generation upgrade is bought!
+	if not profile.TutorialCompleted and kind == "Coins" and #(profile.PlacedUnits or {}) >= 1 then
+		profile.TutorialCompleted = true
+	end
 
 	if kind == "BossLevel" then
 		PlotBattleManager.OnBossLevelUpgraded(pid, nextLvl)
@@ -1752,7 +1765,22 @@ task.spawn(function()
 	end
 end)
 
+local TUTORIAL_ALLOWED_ACTIONS: { [string]: boolean } = {
+	PullPlotLever = true,
+	ClaimPlotHero = true,
+	PlaceOnPlate = true,
+	BuyPlotUpgrade = true,
+	MeleeAttack = true,
+	CompleteTutorial = true,
+}
+
 RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg1: any, arg2: any, arg3: any)
+	-- Strict Server-Side Anti-Exploit Gate: block all non-tutorial actions until Tutorial is genuinely completed!
+	local curProfile = DataManager.Get(player)
+	if curProfile and not curProfile.TutorialCompleted and not TUTORIAL_ALLOWED_ACTIONS[action] then
+		return
+	end
+
 	if action == "PullPlotLever" then
 		handlePullPlotLever(player, if type(arg1) == "number" then arg1 else nil)
 	elseif action == "ClaimPlotHero" then
@@ -1802,7 +1830,8 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		end
 	elseif action == "CompleteTutorial" then
 		local profile = DataManager.Get(player)
-		if not profile.TutorialCompleted then
+		-- Server-authoritative validation: prevent client exploit skipping mandatory tutorial!
+		if not profile.TutorialCompleted and #(profile.PlacedUnits or {}) >= 1 and (profile.CoinLevel or 1) > 1 then
 			profile.TutorialCompleted = true
 			DataManager.SavePlayer(player)
 			StageManager.SyncPlayer(player)

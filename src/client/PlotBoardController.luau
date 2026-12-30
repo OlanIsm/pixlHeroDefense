@@ -48,6 +48,8 @@ local lastRenderedProfile: any = nil
 local onBuyCallback: ((string) -> ())? = nil
 local boardRestPivots: { [Model]: CFrame } = {}
 local boardAnimTokens: { [Model]: number } = {}
+local boardsVisibleForTutorial = true
+local savedPartVisuals: { [BasePart]: { Transparency: number, CanCollide: boolean } } = {}
 
 local KIND_TO_STATION: { [string]: string } = {
 	BossLevel = "UpgradeStation_Red",
@@ -803,6 +805,117 @@ local function mountOnPlot(plotId: number)
 	-- Re-apply latest profile immediately once streamed-in boards mount so button costs/colors are 100% live!
 	if mountedNew and lastRenderedProfile then
 		PlotBoardController.Render(lastRenderedProfile)
+	end
+	if not boardsVisibleForTutorial then
+		PlotBoardController.SetTutorialBoardVisibility(false, false)
+	end
+end
+
+-- Hide Upgrade Boards during early Strict Tutorial Steps (1-4) and pop them dramatically into view at Step 5!
+function PlotBoardController.SetTutorialBoardVisibility(visible: boolean, animateReveal: boolean?)
+	local wasVisible = boardsVisibleForTutorial
+	boardsVisibleForTutorial = visible
+
+	local pid = boundPlotId or Players.LocalPlayer:GetAttribute("AssignedPlotId")
+	if type(pid) ~= "number" then return end
+	local world = Workspace:FindFirstChild("World")
+	local lobby = if world then world:FindFirstChild("LobbyIsland") else nil
+	local plots = if lobby then lobby:FindFirstChild("PlayerPlots") else nil
+	local plot = if plots then plots:FindFirstChild("Plot_" .. tostring(pid)) else nil
+	if not plot then return end
+
+	local stationNames = { "UpgradeStation_Blue", "UpgradeStation_Green", "UpgradeStation_Red" }
+	for _, sName in ipairs(stationNames) do
+		local station = plot:FindFirstChild(sName)
+		if station and station:IsA("Model") then
+			if not boardRestPivots[station] then
+				boardRestPivots[station] = station:GetPivot()
+			end
+			local restCF = boardRestPivots[station]
+
+			for _, d in ipairs(station:GetDescendants()) do
+				if d:IsA("BasePart") then
+					if not savedPartVisuals[d] then
+						savedPartVisuals[d] = { Transparency = d.Transparency, CanCollide = d.CanCollide }
+					end
+					if visible then
+						d.Transparency = savedPartVisuals[d].Transparency
+						d.CanCollide = savedPartVisuals[d].CanCollide
+					else
+						d.Transparency = 1
+						d.CanCollide = false
+					end
+				elseif d:IsA("BillboardGui") or d:IsA("SurfaceGui") then
+					if not visible then
+						d.Enabled = false
+					end
+				end
+			end
+
+			local sg = mountedByModel[sName]
+			if sg and sg.Parent then
+				sg.Enabled = visible
+				sg.Active = visible
+			end
+
+			-- Dramatic rise-from-the-ground + elastic bounce + sparkles when boards unlock on Step 5!
+			if visible and not wasVisible and animateReveal then
+				boardAnimTokens[station] = (boardAnimTokens[station] or 0) + 1
+				local myToken = boardAnimTokens[station]
+				station:PivotTo(restCF * CFrame.new(0, -11, 0))
+				task.spawn(function()
+					local dur = 0.62
+					local t0 = os.clock()
+					while station.Parent and boardAnimTokens[station] == myToken do
+						local a = math.clamp((os.clock() - t0) / dur, 0, 1)
+						-- Smooth Back-Out overshoot curve!
+						local c1 = 1.70158
+						local c3 = c1 + 1
+						local u = a - 1
+						local back = 1 + c3 * (u * u * u) + c1 * (u * u)
+						local yOff = -11 * (1 - back)
+						station:PivotTo(restCF * CFrame.new(0, yOff, 0))
+						if a >= 1 then break end
+						RunService.RenderStepped:Wait()
+					end
+					if station.Parent and boardAnimTokens[station] == myToken then
+						station:PivotTo(restCF)
+					end
+				end)
+
+				if sName == "UpgradeStation_Blue" then
+					local face = station:FindFirstChild("UpgradeBoardFace", true)
+					if face and face:IsA("BasePart") then
+						local att = Instance.new("Attachment")
+						att.Position = Vector3.new(0, 1.8, 0)
+						att.Parent = face
+						local pe = Instance.new("ParticleEmitter")
+						pe.Texture = STAR_SPARKLE_TEX
+						pe.Color = ColorSequence.new(Color3.fromRGB(255, 240, 118), Color3.fromRGB(118, 224, 255))
+						pe.LightEmission = 0.75
+						pe.Size = NumberSequence.new({
+							NumberSequenceKeypoint.new(0, 0.25),
+							NumberSequenceKeypoint.new(0.45, 1.15),
+							NumberSequenceKeypoint.new(1, 0),
+						})
+						pe.Lifetime = NumberRange.new(0.55, 1.0)
+						pe.Speed = NumberRange.new(8, 18)
+						pe.SpreadAngle = Vector2.new(80, 80)
+						pe.Drag = 3
+						pe.Rate = 0
+						pe.Parent = att
+						pe:Emit(28)
+						Debris:AddItem(att, 1.5)
+					end
+				end
+			elseif visible then
+				station:PivotTo(restCF)
+			end
+		end
+	end
+
+	if visible and not wasVisible and animateReveal then
+		SoundController.PlayUpgrade()
 	end
 end
 
