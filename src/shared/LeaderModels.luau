@@ -134,36 +134,50 @@ local function buildFireKing(): Model
 	lLeg.Color = C_DARK
 
 	-- ============================================================
-	-- 1. HEROIC SCULPTED HEAD, FIERCE GLOWING FACE, VOLCANIC HELM & 5-SPIRE FLAMING CROWN!
+	-- 1. CLASSIC ROBLOXIAN YELLOW HEAD, FIERCE GLOWING FACE, VOLCANIC HELM & 5-SPIRE FLAMING CROWN!
 	-- ============================================================
 	local hy = 18.2
-	-- Fierce glowing fiery eyes + angry furrowed golden brows + clenched determined grin
-	for _, s in ipairs({ -1, 1 }) do
-		-- Glowing fiery eye socket & bright pupil
-		ctx:Block(head, "EyeSocket_" .. s, Vector3.new(1.15, 0.78, 0.25), CFrame.new(s * 0.85, hy + 0.15, -2.18), C_DARK, false, false)
-		ctx:Block(head, "EyeGlow_" .. s, Vector3.new(0.92, 0.56, 0.28), CFrame.new(s * 0.85, hy + 0.15, -2.23), C_FLAME_HI, true, false)
-		ctx:Block(head, "EyeEdge_" .. s, Vector3.new(1.05, 0.64, 0.22), CFrame.new(s * 0.85, hy + 0.15, -2.20), C_MAGMA, true, false)
-		-- Fierce slanted brow ridge
-		ctx:Block(head, "Brow_" .. s, Vector3.new(1.38, 0.34, 0.32), CFrame.new(s * 0.85, hy + 0.66, -2.28) * CFrame.Angles(0, 0, s * math.rad(-14)), Color3.fromRGB(166, 92, 16), false, false)
-	end
-	-- Determined clenched teeth grin (exact fireKing.png expression!)
-	ctx:Block(head, "MouthFrame", Vector3.new(1.75, 0.68, 0.22), CFrame.new(0, hy - 0.92, -2.18), C_DARK, false, false)
-	ctx:Block(head, "MouthTeeth", Vector3.new(1.45, 0.44, 0.24), CFrame.new(0, hy - 0.92, -2.23), Color3.fromRGB(255, 250, 236), false, false)
 
-	-- Open-Faced Volcanic Obsidian-Gold Helmet Framing Cheeks, Sides, Back & Brow!
-	ctx:Block(head, "HelmBack", Vector3.new(5.1, 4.7, 2.4), CFrame.new(0, hy + 0.1, 1.35), C_OBSIDIAN)
-	ctx:Block(head, "HelmBackGold", Vector3.new(5.3, 0.55, 2.55), CFrame.new(0, hy - 1.9, 1.35), C_GOLD)
-	ctx:Block(head, "HelmBrow", Vector3.new(5.3, 0.85, 4.9), CFrame.new(0, hy + 1.45, 0.15), C_OBSIDIAN)
-	ctx:Block(head, "HelmBrowGold", Vector3.new(5.45, 0.35, 5.15), CFrame.new(0, hy + 1.05, 0.05), C_GOLD)
+	-- Real Classic Rounded Robloxian Head (SmoothPlastic yellow SpecialMesh Head inside open-faced helmet!)
+	local robloxHead = Instance.new("Part")
+	robloxHead.Name = "RobloxianHead"
+	robloxHead.Size = Vector3.new(4.35, 4.35, 4.35)
+	robloxHead.CFrame = CFrame.new(0, hy - 0.12, 0.0)
+	robloxHead.Color = C_SKIN
+	robloxHead.Material = Enum.Material.SmoothPlastic
+	robloxHead.Anchored = true
+	robloxHead.CanCollide = false
+	robloxHead.CanTouch = false
+	robloxHead.Massless = true
+	local headMesh = Instance.new("SpecialMesh")
+	headMesh.MeshType = Enum.MeshType.Head
+	headMesh.Scale = Vector3.new(1.08, 1.06, 1.08)
+	headMesh.Parent = robloxHead
+	robloxHead.Parent = ctx.Model
+	ctx:Register(head, robloxHead)
+
+	-- Fierce glowing fiery eyes + angry furrowed brows + clenched determined grin sitting cleanly on the yellow face!
 	for _, s in ipairs({ -1, 1 }) do
-		-- Sculpted cheek guards curving down both sides of face with magma veins!
-		ctx:Block(head, "HelmCheek_" .. s, Vector3.new(0.85, 3.35, 2.75), CFrame.new(s * 2.38, hy - 0.45, -0.75), C_OBSIDIAN)
-		ctx:Block(head, "HelmCheekFront_" .. s, Vector3.new(0.75, 2.45, 0.70), CFrame.new(s * 2.02, hy - 0.92, -1.98), C_OBSIDIAN)
-		ctx:Block(head, "HelmCheekTrim_" .. s, Vector3.new(0.24, 2.55, 0.82), CFrame.new(s * 1.66, hy - 0.92, -2.02), C_GOLD)
-		ctx:Block(head, "HelmMagmaVein_" .. s, Vector3.new(0.22, 1.35, 0.22), CFrame.new(s * 2.05, hy - 0.85, -2.35) * CFrame.Angles(0, 0, s * math.rad(16)), C_MAGMA, true, false)
+		ctx:Block(head, "EyeSocket_" .. s, Vector3.new(1.12, 0.74, 0.24), CFrame.new(s * 0.82, hy + 0.12, -2.38), C_DARK, false, false)
+		ctx:Block(head, "EyeEdge_" .. s, Vector3.new(1.00, 0.60, 0.26), CFrame.new(s * 0.82, hy + 0.12, -2.42), C_MAGMA, true, false)
+		ctx:Block(head, "EyeGlow_" .. s, Vector3.new(0.84, 0.48, 0.28), CFrame.new(s * 0.82, hy + 0.12, -2.46), C_FLAME_HI, true, false)
+		ctx:Block(head, "Brow_" .. s, Vector3.new(1.34, 0.32, 0.30), CFrame.new(s * 0.82, hy + 0.64, -2.48) * CFrame.Angles(0, 0, s * math.rad(-14)), Color3.fromRGB(166, 92, 16), false, false)
 	end
-	-- Chin guard lip
-	ctx:Block(head, "HelmChin", Vector3.new(4.8, 0.55, 4.6), CFrame.new(0, hy - 2.15, 0.15), C_DARK)
+	ctx:Block(head, "MouthFrame", Vector3.new(1.70, 0.64, 0.24), CFrame.new(0, hy - 0.94, -2.38), C_DARK, false, false)
+	ctx:Block(head, "MouthTeeth", Vector3.new(1.42, 0.42, 0.26), CFrame.new(0, hy - 0.94, -2.44), Color3.fromRGB(255, 250, 236), false, false)
+
+	-- Open-Faced Volcanic Obsidian-Gold Helmet Framing the Yellow Robloxian Face!
+	ctx:Block(head, "HelmBack", Vector3.new(5.1, 4.7, 2.3), CFrame.new(0, hy + 0.1, 1.45), C_OBSIDIAN)
+	ctx:Block(head, "HelmBackGold", Vector3.new(5.3, 0.55, 2.45), CFrame.new(0, hy - 1.9, 1.45), C_GOLD)
+	ctx:Block(head, "HelmBrow", Vector3.new(5.35, 0.85, 5.1), CFrame.new(0, hy + 1.45, 0.10), C_OBSIDIAN)
+	ctx:Block(head, "HelmBrowGold", Vector3.new(5.50, 0.35, 5.35), CFrame.new(0, hy + 1.05, 0.00), C_GOLD)
+	for _, s in ipairs({ -1, 1 }) do
+		ctx:Block(head, "HelmCheek_" .. s, Vector3.new(0.85, 3.35, 2.85), CFrame.new(s * 2.42, hy - 0.45, -0.70), C_OBSIDIAN)
+		ctx:Block(head, "HelmCheekFront_" .. s, Vector3.new(0.74, 2.45, 0.72), CFrame.new(s * 2.10, hy - 0.92, -2.08), C_OBSIDIAN)
+		ctx:Block(head, "HelmCheekTrim_" .. s, Vector3.new(0.24, 2.55, 0.82), CFrame.new(s * 1.74, hy - 0.92, -2.14), C_GOLD)
+		ctx:Block(head, "HelmMagmaVein_" .. s, Vector3.new(0.22, 1.35, 0.22), CFrame.new(s * 2.12, hy - 0.85, -2.46) * CFrame.Angles(0, 0, s * math.rad(16)), C_MAGMA, true, false)
+	end
+	ctx:Block(head, "HelmChin", Vector3.new(4.8, 0.52, 4.6), CFrame.new(0, hy - 2.18, 0.15), C_DARK)
 
 	-- ORNATE 5-SPIRE ROYAL GOLDEN FLAME CROWN + BLAZING FIRE PLUMES!
 	local crownY = hy + 2.35
@@ -461,6 +475,93 @@ local function buildFireKing(): Model
 			addDiamondGem(ctx, innerRingHub, "InnerRune_" .. i, CFrame.new(ringCenter.X + px, ringCenter.Y + py, ringCenter.Z + 0.35) * CFrame.Angles(0, 0, ang), 1.05, 0.45, C_GOLD, C_MAGMA)
 		end
 	end
+
+	-- SWIRLING GOLDEN CIRCULAR AURA RIBBONS + SHIMMERING GOLD SPARKLES AROUND THE BACK MAGIC CIRCLE!
+	local auraR = outerR + 0.35
+	local auraAtts: { Attachment } = {}
+	for q = 0, 3 do
+		local ang = q * (math.pi * 0.5)
+		local att = Instance.new("Attachment")
+		att.Name = "GoldAuraAtt_" .. q
+		att.Position = Vector3.new(math.cos(ang) * auraR, math.sin(ang) * auraR, 0.18)
+		att.Orientation = Vector3.new(0, 0, math.deg(ang) + 90)
+		att.Parent = outerRingHub
+		table.insert(auraAtts, att)
+	end
+	local curveK = auraR * 0.552 -- Exact cubic Bezier circle constant!
+	for q = 1, 4 do
+		local a0 = auraAtts[q]
+		local a1 = auraAtts[(q % 4) + 1]
+		-- Primary flowing golden energy ribbon
+		local beam = Instance.new("Beam")
+		beam.Name = "GoldCircularAura_" .. q
+		beam.Attachment0 = a0
+		beam.Attachment1 = a1
+		beam.CurveSize0 = curveK
+		beam.CurveSize1 = -curveK
+		beam.FaceCamera = true
+		beam.LightEmission = 1
+		beam.LightInfluence = 0
+		beam.Brightness = 2.4
+		beam.Texture = "rbxassetid://446111271"
+		beam.TextureMode = Enum.TextureMode.Wrap
+		beam.TextureLength = 8
+		beam.TextureSpeed = 2.2
+		beam.Width0 = 3.2
+		beam.Width1 = 3.2
+		beam.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 128)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 198, 42)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 146, 24)),
+		})
+		beam.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(0.5, 0.08),
+			NumberSequenceKeypoint.new(1, 0.25),
+		})
+		beam.Parent = outerRingHub
+
+		-- Inner counter-flowing bright gold-white halo shimmer
+		local beam2 = beam:Clone()
+		beam2.Name = "GoldCircularHalo_" .. q
+		beam2.Width0 = 1.6
+		beam2.Width1 = 1.6
+		beam2.TextureSpeed = -3.0
+		beam2.Brightness = 3.0
+		beam2.Color = ColorSequence.new(Color3.fromRGB(255, 250, 188), Color3.fromRGB(255, 214, 72))
+		beam2.Parent = outerRingHub
+
+		-- Soft swirling golden dust/sparkle emitter riding each quadrant of the rotating ring!
+		local ringSpk = Instance.new("ParticleEmitter")
+		ringSpk.Name = "GoldRingAuraSparkles_" .. q
+		ringSpk.Texture = "rbxassetid://243660364"
+		ringSpk.Color = ColorSequence.new(Color3.fromRGB(255, 246, 152), Color3.fromRGB(255, 178, 34))
+		ringSpk.LightEmission = 1
+		ringSpk.LightInfluence = 0
+		ringSpk.Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(0.4, 0.85),
+			NumberSequenceKeypoint.new(1, 0),
+		})
+		ringSpk.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		ringSpk.Lifetime = NumberRange.new(0.7, 1.3)
+		ringSpk.Rate = 9
+		ringSpk.Speed = NumberRange.new(1.2, 3.2)
+		ringSpk.SpreadAngle = Vector2.new(45, 45)
+		ringSpk.RotSpeed = NumberRange.new(-90, 90)
+		ringSpk.Parent = a0
+		table.insert(ctx.ParticleEmitters, ringSpk)
+	end
+
+	-- Warm golden backlight glow emanating from the center of the rotating ring!
+	local ringLight = Instance.new("PointLight")
+	ringLight.Color = Color3.fromRGB(255, 212, 68)
+	ringLight.Brightness = 2.2
+	ringLight.Range = 22
+	ringLight.Parent = outerRingHub
 
 	-- 7C. ARTICULATED BLAZING PHOENIX FLAME WINGS (Flap gracefully via LeftWingMotor & RightWingMotor!)
 	for _, wInfo in ipairs({
