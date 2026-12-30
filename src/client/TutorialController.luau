@@ -286,7 +286,7 @@ local function ensure3DGuide()
 	img.Size = UDim2.fromScale(1, 1)
 	img.BackgroundTransparency = 1
 	img.Image = DOWN_ARROW_ICON
-	img.ImageColor3 = Color3.fromRGB(255, 224, 54)
+	img.ImageColor3 = Color3.fromRGB(255, 255, 255)
 	img.ScaleType = Enum.ScaleType.Fit
 	img.Parent = bb
 end
@@ -645,7 +645,7 @@ local function buildTutorialGui()
 	aImg.Size = UDim2.fromOffset(58, 58)
 	aImg.BackgroundTransparency = 1
 	aImg.Image = DOWN_ARROW_ICON
-	aImg.ImageColor3 = Color3.fromRGB(255, 224, 54)
+	aImg.ImageColor3 = Color3.fromRGB(255, 255, 255)
 	aImg.ScaleType = Enum.ScaleType.Fit
 	aImg.ZIndex = 26
 	aImg.Parent = aWrap
