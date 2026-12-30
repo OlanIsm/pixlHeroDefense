@@ -1129,8 +1129,8 @@ function UIBuilder.Create(callbacks: {
 	borderStroke(troopInspector, Color3.fromRGB(48, 56, 76), 2.5)
 
 	local inspName = Instance.new("TextLabel")
-	inspName.Size = UDim2.new(1, -16, 0, 32)
-	inspName.Position = UDim2.new(0, 8, 0, 8)
+	inspName.Size = UDim2.new(1, -16, 0, 26)
+	inspName.Position = UDim2.new(0, 8, 0, 6)
 	inspName.BackgroundTransparency = 1
 	inspName.FontFace = Constants.GAME_FONT
 	inspName.Text = "No Troop Selected"
@@ -1141,8 +1141,8 @@ function UIBuilder.Create(callbacks: {
 	textOutline(inspName, 2.5)
 
 	local inspRarity = Instance.new("TextLabel")
-	inspRarity.Size = UDim2.new(1, -16, 0, 20)
-	inspRarity.Position = UDim2.new(0, 8, 0, 40)
+	inspRarity.Size = UDim2.new(1, -16, 0, 17)
+	inspRarity.Position = UDim2.new(0, 8, 0, 31)
 	inspRarity.BackgroundTransparency = 1
 	inspRarity.FontFace = Constants.GAME_FONT
 	inspRarity.Text = "Deploy units from Hotbar!"
@@ -1152,16 +1152,30 @@ function UIBuilder.Create(callbacks: {
 	inspRarity.Parent = troopInspector
 	textOutline(inspRarity, 1.8)
 
+	-- Plain outlined level text right above the character portrait!
+	local inspLevelText = Instance.new("TextLabel")
+	inspLevelText.Name = "InspectorLevelText"
+	inspLevelText.Size = UDim2.new(1, -16, 0, 22)
+	inspLevelText.Position = UDim2.new(0, 8, 0, 50)
+	inspLevelText.BackgroundTransparency = 1
+	inspLevelText.FontFace = Constants.GAME_FONT
+	inspLevelText.Text = ""
+	inspLevelText.TextColor3 = Color3.fromRGB(255, 226, 78)
+	inspLevelText.TextScaled = true
+	inspLevelText.ZIndex = 9
+	inspLevelText.Parent = troopInspector
+	textOutline(inspLevelText, 2.2)
+
 	local inspViewportHolder = Instance.new("Frame")
-	inspViewportHolder.Size = UDim2.new(1, -24, 0, 148)
-	inspViewportHolder.Position = UDim2.new(0, 12, 0, 62)
+	inspViewportHolder.Size = UDim2.new(1, -24, 0, 118)
+	inspViewportHolder.Position = UDim2.new(0, 12, 0, 74)
 	inspViewportHolder.BackgroundTransparency = 1
 	inspViewportHolder.ZIndex = 8
 	inspViewportHolder.Parent = troopInspector
 
 	local inspStatsBox = Instance.new("Frame")
-	inspStatsBox.Size = UDim2.new(1, -20, 0, 74)
-	inspStatsBox.Position = UDim2.new(0, 10, 1, -134)
+	inspStatsBox.Size = UDim2.new(1, -20, 0, 68)
+	inspStatsBox.Position = UDim2.new(0, 10, 1, -172)
 	inspStatsBox.BackgroundColor3 = Color3.fromRGB(14, 18, 26)
 	inspStatsBox.BackgroundTransparency = 0.38
 	inspStatsBox.ZIndex = 8
@@ -1170,22 +1184,37 @@ function UIBuilder.Create(callbacks: {
 	borderStroke(inspStatsBox, Color3.fromRGB(44, 52, 70), 2)
 
 	local inspStatsLbl = Instance.new("TextLabel")
-	inspStatsLbl.Size = UDim2.new(1, -14, 1, -10)
-	inspStatsLbl.Position = UDim2.new(0, 7, 0, 5)
+	inspStatsLbl.Size = UDim2.new(1, -14, 1, -8)
+	inspStatsLbl.Position = UDim2.new(0, 7, 0, 4)
 	inspStatsLbl.BackgroundTransparency = 1
 	inspStatsLbl.FontFace = Constants.GAME_FONT
-	inspStatsLbl.Text = "LEVEL: -\nDAMAGE: -"
-	inspStatsLbl.TextColor3 = Color3.fromRGB(255, 232, 128)
+	inspStatsLbl.RichText = true
+	inspStatsLbl.Text = "DMG: -\nSPD: -   •   RNG: -"
+	inspStatsLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	inspStatsLbl.TextScaled = true
 	inspStatsLbl.ZIndex = 9
 	inspStatsLbl.Parent = inspStatsBox
 	textOutline(inspStatsLbl, 2)
 
+	-- Golden-yellow old-stud UPGRADE button directly above PICK UP (turns grey old-stud "MAXED" at max level!)
+	local inspUpgradeBtn = makeButton({
+		Name = "InspectorUpgradeBtn",
+		Text = "UPGRADE 0",
+		Size = UDim2.new(1, -24, 0, 44),
+		Position = UDim2.new(0, 12, 1, -98),
+		Color = Color3.fromRGB(255, 224, 58),
+		BottomColor = Color3.fromRGB(228, 152, 16),
+		OutlineColor = Color3.fromRGB(42, 26, 6),
+		Parent = troopInspector,
+	})
+	inspUpgradeBtn.ZIndex = 9
+	inspUpgradeBtn.Visible = false
+
 	local inspPickUpBtn = makeButton({
 		Name = "InspectorPickUpBtn",
 		Text = "PICK UP",
-		Size = UDim2.new(1, -24, 0, 44),
-		Position = UDim2.new(0, 12, 1, -52),
+		Size = UDim2.new(1, -24, 0, 40),
+		Position = UDim2.new(0, 12, 1, -48),
 		Color = Color3.fromRGB(76, 178, 255),
 		BottomColor = Color3.fromRGB(32, 108, 224),
 		OutlineColor = Color3.fromRGB(14, 24, 46),
@@ -1195,6 +1224,12 @@ function UIBuilder.Create(callbacks: {
 	inspPickUpBtn.Visible = false
 
 	local selectedPlacedId: string? = nil
+	local selectedPlacedIsMax = false
+	inspUpgradeBtn.MouseButton1Click:Connect(function()
+		if selectedPlacedId and not selectedPlacedIsMax then
+			callbacks.OnAction("UpgradePlacedUnit", selectedPlacedId)
+		end
+	end)
 	inspPickUpBtn.MouseButton1Click:Connect(function()
 		if selectedPlacedId then
 			callbacks.OnAction("RemovePlotUnit", selectedPlacedId)
@@ -2183,10 +2218,23 @@ function UIBuilder.Create(callbacks: {
 		return math.clamp(math.min(sx, sy), 0.58, 1.38)
 	end
 
+	local function getRightInspectorScale(): number
+		local vp = gui.AbsoluteSize
+		if vp.X <= 1 or vp.Y <= 1 then return 1.0 end
+		local topInset = GuiService:GetGuiInset().Y
+		local fullH = vp.Y + topInset
+		local sx = (vp.X * 0.42) / 274
+		local sy = (fullH * 0.80) / 412
+		return math.clamp(math.min(sx, sy), 0.56, 1.04)
+	end
+
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		if currentModal and currentModal.Visible then
 			currentModal.Position = getModalCenterPosition()
 			ensureModalScale(currentModal).Scale = getResponsiveModalScale(currentModal)
+		end
+		if troopRightPanel.Visible then
+			trScale.Scale = getRightInspectorScale()
 		end
 	end)
 
@@ -2570,25 +2618,67 @@ function UIBuilder.Create(callbacks: {
 	local hotbarSlotRefs: { [number]: { Btn: TextButton, Scale: UIScale, Stroke: UIStroke, BaseStrokeCol: Color3 } } = {}
 	local activeHotbarSlot: number? = nil
 
-	local function selectTroopInspector(entry: any?, spotIdx: number?)
+	local function selectTroopInspector(entry: any?, _spotIdx: number?)
 		for _, ch in ipairs(inspViewportHolder:GetChildren()) do ch:Destroy() end
 		if not entry or not Units.ById[entry.UnitId] then
 			selectedPlacedId = nil
+			selectedPlacedIsMax = false
 			inspName.Text = "No Troop Selected"
 			inspRarity.Text = "Hold a unit from Hotbar & place in battle!"
 			inspRarity.TextColor3 = Color3.fromRGB(168, 184, 212)
-			inspStatsLbl.Text = "LEVEL: -\nDAMAGE: -"
+			inspLevelText.Text = ""
+			inspStatsLbl.Text = "DMG: -\nSPD: -   •   RNG: -"
+			inspUpgradeBtn.Visible = false
 			inspPickUpBtn.Visible = false
 			return
 		end
 		selectedPlacedId = entry.Id
 		local u = Units.ById[entry.UnitId]
-		local st = Units.GetStatsAtLevel(entry.UnitId, entry.Level or 1)
-		local dps = math.floor(st.Damage / math.max(st.Cooldown, 0.1) + 0.5)
+		local curLvl = entry.Level or 1
+		local isMax = curLvl >= Constants.MAX_TOWER_LEVEL
+		selectedPlacedIsMax = isMax
+
+		local st = Units.GetStatsAtLevel(entry.UnitId, curLvl)
+		local nextSt = Units.GetStatsAtLevel(entry.UnitId, curLvl + 1)
+
 		inspName.Text = u.Name
 		inspRarity.Text = string.upper(u.Rarity)
 		inspRarity.TextColor3 = Units.RarityColors[u.Rarity] or Color3.fromRGB(255, 255, 255)
-		inspStatsLbl.Text = string.format("LEVEL: Lv.%d   •   SPOT #%d\nDMG: %d   •   %d DPS", entry.Level or 1, spotIdx or 1, st.Damage, dps)
+
+		if isMax then
+			inspLevelText.Text = string.format("Level %d  (MAX)", curLvl)
+			inspLevelText.TextColor3 = Color3.fromRGB(210, 222, 240)
+			inspStatsLbl.Text = string.format(
+				"DMG: %s\nSPD: %.2fs   •   RNG: %d",
+				Constants.FormatNumber(st.Damage),
+				st.Cooldown,
+				math.floor(st.Range)
+			)
+			inspUpgradeBtn.Text = "MAXED"
+			inspUpgradeBtn.AutoButtonColor = false
+			addButtonGradient(inspUpgradeBtn, Color3.fromRGB(172, 180, 194), Color3.fromRGB(108, 116, 132))
+			local stStroke = inspUpgradeBtn:FindFirstChildOfClass("UIStroke")
+			if stStroke then stStroke.Color = Color3.fromRGB(48, 54, 66) end
+		else
+			inspLevelText.Text = string.format("Level %d  →  %d", curLvl, curLvl + 1)
+			inspLevelText.TextColor3 = Color3.fromRGB(255, 226, 78)
+			inspStatsLbl.Text = string.format(
+				'DMG: %s → <font color="#74FF7E">%s</font>\nSPD: %.2fs → <font color="#74FF7E">%.2fs</font>  •  RNG: %d → <font color="#74FF7E">%d</font>',
+				Constants.FormatNumber(st.Damage),
+				Constants.FormatNumber(nextSt.Damage),
+				st.Cooldown,
+				nextSt.Cooldown,
+				math.floor(st.Range),
+				math.floor(nextSt.Range)
+			)
+			inspUpgradeBtn.Text = "UPGRADE " .. Constants.FormatNumber(st.UpgradeCost)
+			inspUpgradeBtn.AutoButtonColor = true
+			addButtonGradient(inspUpgradeBtn, Color3.fromRGB(255, 224, 58), Color3.fromRGB(228, 152, 16))
+			local stStroke = inspUpgradeBtn:FindFirstChildOfClass("UIStroke")
+			if stStroke then stStroke.Color = Color3.fromRGB(42, 26, 6) end
+		end
+
+		inspUpgradeBtn.Visible = true
 		inspPickUpBtn.Visible = true
 		createHeroPortrait(inspViewportHolder, entry.UnitId, UDim2.fromScale(1, 1), UDim2.fromScale(0, 0), false, 9)
 	end
@@ -2795,9 +2885,10 @@ function UIBuilder.Create(callbacks: {
 		if placedId then
 			refreshRightTroopPanel()
 			if not troopRightPanel.Visible then
-				trScale.Scale = 0.80
+				local targetScale = getRightInspectorScale()
+				trScale.Scale = targetScale * 0.80
 				troopRightPanel.Visible = true
-				TweenService:Create(trScale, TweenInfo.new(0.20, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+				TweenService:Create(trScale, TweenInfo.new(0.20, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = targetScale }):Play()
 			end
 		else
 			troopRightPanel.Visible = false

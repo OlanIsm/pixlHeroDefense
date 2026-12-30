@@ -447,7 +447,7 @@ local function playFistPunch()
 end
 
 -- Raycast mouse against player's PlacedUnits to detect hover / click on deployed troops!
-local function findHoveredPlacedTroop(): (Model?, string?)
+local function findPlacedTroopAtScreenPos(screenPos: Vector2, isTouchTap: boolean?): (Model?, string?)
 	local plot = getMyPlot()
 	if not plot then return nil, nil end
 	local placedFolder = plot:FindFirstChild("PlacedUnits")
@@ -455,20 +455,47 @@ local function findHoveredPlacedTroop(): (Model?, string?)
 	local cam = Workspace.CurrentCamera
 	if not cam then return nil, nil end
 
-	local unitRay = cam:ScreenPointToRay(mouse.X, mouse.Y)
+	local unitRay = cam:ScreenPointToRay(screenPos.X, screenPos.Y)
 	hoverRayParams.FilterDescendantsInstances = { placedFolder }
 
 	local hit = Workspace:Raycast(unitRay.Origin, unitRay.Direction * 240, hoverRayParams)
-	if not hit or not hit.Instance then return nil, nil end
+	if hit and hit.Instance then
+		local cur: Instance? = hit.Instance
+		while cur and cur.Parent ~= placedFolder do
+			cur = cur.Parent
+		end
+		if cur and cur:IsA("Model") then
+			return cur, cur.Name
+		end
+	end
 
-	local cur: Instance? = hit.Instance
-	while cur and cur.Parent ~= placedFolder do
-		cur = cur.Parent
+	-- Mobile touch forgiveness: if a finger tap lands right beside a thin hero model, snap to the nearest troop within 48px!
+	if isTouchTap then
+		local bestModel: Model? = nil
+		local bestDist = 48
+		for _, child in ipairs(placedFolder:GetChildren()) do
+			if child:IsA("Model") then
+				local worldCenter = child:GetPivot().Position + Vector3.new(0, 2.2, 0)
+				local screenPt, onScreen = cam:WorldToScreenPoint(worldCenter)
+				if onScreen and screenPt.Z > 0 and screenPt.Z < 240 then
+					local d = (Vector2.new(screenPt.X, screenPt.Y) - screenPos).Magnitude
+					if d < bestDist then
+						bestDist = d
+						bestModel = child
+					end
+				end
+			end
+		end
+		if bestModel then
+			return bestModel, bestModel.Name
+		end
 	end
-	if cur and cur:IsA("Model") then
-		return cur, cur.Name
-	end
+
 	return nil, nil
+end
+
+local function findHoveredPlacedTroop(): (Model?, string?)
+	return findPlacedTroopAtScreenPos(Vector2.new(mouse.X, mouse.Y), false)
 end
 
 function HotbarController.SelectSlot(slotIndex: number?)
@@ -627,6 +654,33 @@ function HotbarController.Start(callbacks: {
 						onSelectPlacedTroopCallback(nil)
 					end
 				end
+			end
+		end
+	end)
+
+	-- Mobile / Touch support: clean tap in world (ignores camera drags & UI taps!) opens Right-Side Troop Upgrade Inspector!
+	UserInputService.TouchTapInWorld:Connect(function(touchPositions: { Vector2 }, processedByUI: boolean)
+		if processedByUI then return end
+		if activeSlot == 1 then
+			playFistPunch()
+			return
+		end
+		if activeSlot ~= nil then return end
+
+		local tapPos = touchPositions[1]
+		if not tapPos then return end
+
+		local _, tappedId = findPlacedTroopAtScreenPos(tapPos, true)
+		if tappedId then
+			SoundController.PlayClick()
+			selectedPlacedId = tappedId
+			if onSelectPlacedTroopCallback then
+				onSelectPlacedTroopCallback(tappedId)
+			end
+		elseif selectedPlacedId then
+			selectedPlacedId = nil
+			if onSelectPlacedTroopCallback then
+				onSelectPlacedTroopCallback(nil)
 			end
 		end
 	end)
