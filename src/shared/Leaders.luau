@@ -334,4 +334,24 @@ function Leaders.GetBossGemRange(bossLevel: number): (number, number)
 	return pair[1], pair[2]
 end
 
+-- Per-Wave Mini-Boss Gem Drop range (every normal wave 1..9 spawns 1 Mini-Boss that drops Gems!)
+local MINIBOSS_GEMS_BY_BIOME = {
+	{ 8, 14 },        -- Lv.1 Emerald Meadow
+	{ 22, 36 },       -- Lv.2 Sunstone Desert
+	{ 55, 90 },       -- Lv.3 Autumn Woods
+	{ 140, 225 },     -- Lv.4 Frostbite Tundra
+	{ 350, 550 },     -- Lv.5 Cursed Swamp
+	{ 880, 1350 },    -- Lv.6 Crystal Cavern
+	{ 2200, 3400 },   -- Lv.7 Molten Caldera
+	{ 5500, 8500 },   -- Lv.8 Storm Citadel
+	{ 14000, 21500 }, -- Lv.9 Shadow Abyss
+	{ 35000, 55000 }, -- Lv.10 Celestial Sanctum
+}
+
+function Leaders.GetMiniBossGemRange(bossLevel: number): (number, number)
+	local idx = math.clamp(math.floor(bossLevel or 1), 1, #MINIBOSS_GEMS_BY_BIOME)
+	local pair = MINIBOSS_GEMS_BY_BIOME[idx]
+	return pair[1], pair[2]
+end
+
 return Leaders

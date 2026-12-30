@@ -30,6 +30,7 @@ local PlotBattleManager = {}
 type EnemyObj = {
 	Id: number,
 	IsBoss: boolean,
+	IsMiniBoss: boolean,
 	Name: string,
 	Model: Model,
 	Root: BasePart,
@@ -60,7 +61,7 @@ type PlotBattleState = {
 	BaseHp: number,
 	BaseMaxHp: number,
 	Enemies: { EnemyObj },
-	SpawnQueue: { { IsBoss: boolean, Tough: boolean, PathIdx: number } },
+	SpawnQueue: { { IsBoss: boolean, IsMiniBoss: boolean, Tough: boolean, PathIdx: number } },
 	NextSpawnAt: number,
 	WaveClearDelayUntil: number,
 	TroopCooldowns: { [string]: number },
@@ -393,16 +394,17 @@ local function buildStudEnemy(
 	parent: Instance,
 	biome: Biomes.BiomeDef,
 	isBoss: boolean,
+	isMiniBoss: boolean,
 	isTough: boolean,
 	spawnPos: Vector3,
 	maxHp: number
 ): (Model, BasePart, Frame, TextLabel, number)
-	local scale = if isBoss then 2.35 elseif isTough then 1.28 else 1.0
+	local scale = if isBoss then 2.35 elseif isMiniBoss then 1.58 elseif isTough then 1.28 else 1.0
 	local mainCol = if isBoss then biome.BossColor else biome.MinionColor
-	local accCol = if isBoss then biome.BossAccent else biome.MinionAccent
+	local accCol = if isBoss then biome.BossAccent elseif isMiniBoss then Color3.fromRGB(206, 98, 255) else biome.MinionAccent
 
 	local mdl = Instance.new("Model")
-	mdl.Name = if isBoss then ("Boss_" .. biome.BossName) else ("Enemy_" .. biome.MinionName)
+	mdl.Name = if isBoss then ("Boss_" .. biome.BossName) elseif isMiniBoss then ("MiniBoss_" .. biome.MinionName) else ("Enemy_" .. biome.MinionName)
 
 	local function part(name: string, sz: Vector3, off: Vector3, col: Color3, mat: Enum.Material?)
 		local p = makeStud(mdl, name, sz * scale, CFrame.new(spawnPos + off * scale), col, mat, false)
@@ -456,12 +458,17 @@ local function buildStudEnemy(
 		halfH = 2.6 * scale
 	end
 
-	-- Giant Golden Stud Crown on Bosses!
+	-- Giant Golden Stud Crown on Bosses & Glowing Purple Gem Crown on Wave Mini-Bosses!
 	if isBoss then
 		local crownY = (headHeight / scale) - 0.1
 		part("BossCrown", Vector3.new(1.9, 0.65, 1.9), Vector3.new(0, crownY, 0), Color3.fromRGB(255, 212, 48), Enum.Material.Neon)
 		part("BossCrownGem", Vector3.new(0.55, 0.55, 0.3), Vector3.new(0, crownY, -0.95), Color3.fromRGB(255, 62, 112), Enum.Material.Neon)
 		headHeight += 1.4 * scale
+	elseif isMiniBoss then
+		local crownY = (headHeight / scale) - 0.05
+		part("MiniBossCrown", Vector3.new(1.55, 0.52, 1.55), Vector3.new(0, crownY, 0), Color3.fromRGB(188, 86, 255), Enum.Material.Neon)
+		part("MiniBossGem", Vector3.new(0.58, 0.72, 0.58), Vector3.new(0, crownY + 0.55, 0), Color3.fromRGB(238, 168, 255), Enum.Material.Neon)
+		headHeight += 1.25 * scale
 	end
 
 	mdl.PrimaryPart = root
@@ -471,7 +478,7 @@ local function buildStudEnemy(
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "EnemyHpGui"
 	bb.Adornee = root
-	bb.Size = if isBoss then UDim2.fromOffset(148, 38) else UDim2.fromOffset(92, 24)
+	bb.Size = if isBoss then UDim2.fromOffset(148, 38) elseif isMiniBoss then UDim2.fromOffset(122, 32) else UDim2.fromOffset(92, 24)
 	bb.StudsOffset = Vector3.new(0, (headHeight - halfH) + 1.4, 0)
 	bb.AlwaysOnTop = true
 	bb.MaxDistance = 120
@@ -488,7 +495,7 @@ local function buildStudEnemy(
 
 	local fill = Instance.new("Frame")
 	fill.Size = UDim2.fromScale(1, 1)
-	fill.BackgroundColor3 = if isBoss then Color3.fromRGB(255, 62, 92) else Color3.fromRGB(92, 238, 102)
+	fill.BackgroundColor3 = if isBoss then Color3.fromRGB(255, 62, 92) elseif isMiniBoss then Color3.fromRGB(204, 92, 255) else Color3.fromRGB(92, 238, 102)
 	fill.BorderSizePixel = 0
 	fill.Parent = bg
 	local c2 = Instance.new("UICorner"); c2.CornerRadius = UDim.new(0, 5); c2.Parent = fill
@@ -498,8 +505,8 @@ local function buildStudEnemy(
 	hpLbl.Position = UDim2.fromScale(0, 0)
 	hpLbl.BackgroundTransparency = 1
 	hpLbl.FontFace = Constants.GAME_FONT
-	hpLbl.Text = if isBoss then ("BOSS " .. biome.BossName) else Constants.FormatNumber(maxHp)
-	hpLbl.TextColor3 = if isBoss then Color3.fromRGB(255, 224, 92) else Color3.fromRGB(255, 255, 255)
+	hpLbl.Text = if isBoss then ("BOSS " .. biome.BossName) elseif isMiniBoss then ("MINI-BOSS " .. Constants.FormatNumber(maxHp)) else Constants.FormatNumber(maxHp)
+	hpLbl.TextColor3 = if isBoss then Color3.fromRGB(255, 224, 92) elseif isMiniBoss then Color3.fromRGB(238, 178, 255) else Color3.fromRGB(255, 255, 255)
 	hpLbl.TextScaled = true
 	hpLbl.Parent = bb
 	local st = Instance.new("UIStroke"); st.Color = Color3.fromRGB(12, 14, 20); st.Thickness = 2.4; st.Parent = hpLbl
@@ -816,9 +823,9 @@ local function enqueueWave(st: PlotBattleState, waveNum: number)
 
 	if waveNum >= 10 then
 		-- WAVE 10: GIANT BIOME BOSS + 4 Tough Escorts!
-		table.insert(st.SpawnQueue, { IsBoss = true, Tough = false, PathIdx = 1 })
+		table.insert(st.SpawnQueue, { IsBoss = true, IsMiniBoss = false, Tough = false, PathIdx = 1 })
 		for k = 1, 4 do
-			table.insert(st.SpawnQueue, { IsBoss = false, Tough = true, PathIdx = ((k - 1) % numPortals) + 1 })
+			table.insert(st.SpawnQueue, { IsBoss = false, IsMiniBoss = false, Tough = true, PathIdx = ((k - 1) % numPortals) + 1 })
 		end
 		if st.Owner and st.Owner.Parent then
 			ToastMessage:FireClient(st.Owner, "BOSS WAVE: " .. biome.BossName .. "!")
@@ -829,10 +836,18 @@ local function enqueueWave(st: PlotBattleState, waveNum: number)
 			local isTough = (waveNum >= 3 and k % 3 == 0)
 			table.insert(st.SpawnQueue, {
 				IsBoss = false,
+				IsMiniBoss = false,
 				Tough = isTough,
 				PathIdx = ((k - 1) % numPortals) + 1,
 			})
 		end
+		-- EVERY WAVE 1..9 finishes with a Gem-Dropping MINI-BOSS!
+		table.insert(st.SpawnQueue, {
+			IsBoss = false,
+			IsMiniBoss = true,
+			Tough = false,
+			PathIdx = ((waveNum - 1) % numPortals) + 1,
+		})
 	end
 
 	st.NextSpawnAt = os.clock() + 0.65
@@ -862,18 +877,20 @@ local function spawnOneQueuedEnemy(st: PlotBattleState)
 	local waveMult = 1 + (st.Wave - 1) * 0.28
 	local maxHp = if item.IsBoss
 		then biome.BossHp
+		elseif item.IsMiniBoss then math.floor(biome.MinionHp * waveMult * 3.2)
 		elseif item.Tough then math.floor(biome.MinionHp * waveMult * 1.85)
 		else math.floor(biome.MinionHp * waveMult)
-	local spd = if item.IsBoss then biome.BossSpeed elseif item.Tough then biome.MinionSpeed * 0.85 else biome.MinionSpeed
-	local gold = if item.IsBoss then biome.BossGold elseif item.Tough then math.floor(biome.MinionGold * 1.6) else biome.MinionGold
+	local spd = if item.IsBoss then biome.BossSpeed elseif item.IsMiniBoss then biome.MinionSpeed * 0.78 elseif item.Tough then biome.MinionSpeed * 0.85 else biome.MinionSpeed
+	local gold = if item.IsBoss then biome.BossGold elseif item.IsMiniBoss then math.floor(biome.MinionGold * 3.0) elseif item.Tough then math.floor(biome.MinionGold * 1.6) else biome.MinionGold
 
-	local mdl, root, hpFill, hpLbl, halfH = buildStudEnemy(enemiesFolder, biome, item.IsBoss, item.Tough, wps[1], maxHp)
+	local mdl, root, hpFill, hpLbl, halfH = buildStudEnemy(enemiesFolder, biome, item.IsBoss, item.IsMiniBoss, item.Tough, wps[1], maxHp)
 	nextEnemyId += 1
 
 	local enemy: EnemyObj = {
 		Id = nextEnemyId,
 		IsBoss = item.IsBoss,
-		Name = if item.IsBoss then biome.BossName else biome.MinionName,
+		IsMiniBoss = item.IsMiniBoss,
+		Name = if item.IsBoss then biome.BossName elseif item.IsMiniBoss then ("Mini-Boss " .. biome.MinionName) else biome.MinionName,
 		Model = mdl,
 		Root = root,
 		HpFill = hpFill,
@@ -946,6 +963,14 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 				if onSavePlayer then onSavePlayer(owner) end
 				if onSyncPlayer then onSyncPlayer(owner) end
 				ToastMessage:FireClient(owner, string.format("BOSS SLAIN! +%d Hearts • +%s Gems", heartsDrop, Constants.FormatNumber(gemsDrop)))
+			elseif e.IsMiniBoss then
+				local gMin, gMax = Leaders.GetMiniBossGemRange(st.BiomeLevel)
+				local gemsDrop = math.max(1, math.floor(math.random(gMin, gMax) * lBuffs.DropMult + 0.5))
+				profile.Gems = (profile.Gems or 0) + gemsDrop
+				GemDropFx:FireClient(owner, gemsDrop, deathPos)
+				DataManager.UpdateLeaderstats(owner)
+				if onSavePlayer then onSavePlayer(owner) end
+				if onSyncPlayer then onSyncPlayer(owner) end
 			end
 		end
 		if e.Model.Parent then e.Model:Destroy() end
@@ -957,7 +982,9 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 	else
 		local ratio = math.clamp(e.Hp / math.max(1, e.MaxHp), 0, 1)
 		e.HpFill.Size = UDim2.fromScale(ratio, 1)
-		if not e.IsBoss then
+		if e.IsMiniBoss then
+			e.HpText.Text = "MINI-BOSS " .. Constants.FormatNumber(math.ceil(e.Hp))
+		elseif not e.IsBoss then
 			e.HpText.Text = Constants.FormatNumber(math.ceil(e.Hp))
 		end
 	end
@@ -1184,6 +1211,8 @@ function PlotBattleManager.Start(callbacks: {
 							-- Enemy reached BaseCastle!
 							if e.IsBoss then
 								st.BaseHp = 0
+							elseif e.IsMiniBoss then
+								st.BaseHp = math.max(0, st.BaseHp - Constants.MINION_BASE_DAMAGE * 2)
 							else
 								st.BaseHp = math.max(0, st.BaseHp - Constants.MINION_BASE_DAMAGE)
 							end

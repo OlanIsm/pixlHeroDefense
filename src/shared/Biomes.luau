@@ -690,6 +690,9 @@ function Biomes.GetWaveCoinTotal(bossLevel: number, wave: number, coinMult: numb
 			local baseGold = if (w >= 3 and k % 3 == 0) then toughGold else biome.MinionGold
 			total += math.max(1, math.floor(baseGold * mult))
 		end
+		-- Plus 1 Wave Mini-Boss at the end of every wave (3x gold + Gems drop!)
+		local miniBossGold = math.floor(biome.MinionGold * 3.0)
+		total += math.max(1, math.floor(miniBossGold * mult))
 	end
 
 	return total
