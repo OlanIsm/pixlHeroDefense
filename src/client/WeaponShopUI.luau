@@ -1,16 +1,19 @@
 --!strict
 
--- Translucent Classic-Stud Weapon Shop Modal (Matches Index / Alchemy / Leader Shop Style!)
---  * Orange-Gold Stud Header matching the "Weapon Shop" Area tile!
---  * 8 Progressive Player Melee Weapons (Fist -> Wood Sword -> ... -> Divine Sunblade)
---  * Shows Rarity Card, DMG / SPD / RNG icons, Price, and BUY / EQUIP / EQUIPPED buttons!
+-- Translucent Classic-Stud Weapon Shop Modal (EXACTLY Matching Sketch 1 & 2!)
+--  * Horizontal Scrolling Tall Showcase Cards!
+--  * Top Pill Box right above each weapon: [Sword Icon] DMG value!
+--  * Center: HUGE Live 3D Classic-Stud Weapon ViewportFrame (unique 3D model per weapon!)
+--  * Bottom Full-Width Stud Button: BUY $X (Gold) -> EQUIP (Green) -> EQUIPPED (Grey)!
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Constants = require(Shared:WaitForChild("Constants"))
 local Units = require(Shared:WaitForChild("Units"))
+local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
@@ -20,8 +23,6 @@ local STUD_UI_TEX = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
 local SWORD_HEADER_ICON = "rbxassetid://17368087730"
 local COIN_ICON = "rbxassetid://17368060122"
 local STAT_DMG_ICON = "rbxassetid://93040452328562"
-local STAT_SPD_ICON = "rbxassetid://93186191093585"
-local STAT_RNG_ICON = "rbxassetid://92638767085319"
 
 local function corner(parent: Instance, radius: number)
 	local c = Instance.new("UICorner")
@@ -83,7 +84,7 @@ function WeaponShopUI.Build(opts: {
 	local modal = Instance.new("Frame")
 	modal.Name = "WeaponShopModal"
 	modal.AnchorPoint = Vector2.new(0.5, 0.5)
-	modal.Size = UDim2.fromOffset(760, 520)
+	modal.Size = UDim2.fromOffset(790, 514)
 	modal.Position = UDim2.fromScale(0.5, 0.5)
 	modal.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
 	modal.BackgroundTransparency = 0.34
@@ -142,7 +143,6 @@ function WeaponShopUI.Build(opts: {
 	hTitle.Parent = header
 	textOutline(hTitle, 3.0)
 
-	-- Coin Balance Pill
 	local coinPill = Instance.new("Frame")
 	coinPill.AnchorPoint = Vector2.new(1, 0.5)
 	coinPill.Size = UDim2.fromOffset(172, 40)
@@ -176,7 +176,6 @@ function WeaponShopUI.Build(opts: {
 	coinLbl.Parent = coinPill
 	textOutline(coinLbl, 2.2)
 
-	-- Red Stud Close Button
 	local closeBtn = Instance.new("TextButton")
 	closeBtn.AnchorPoint = Vector2.new(1, 0.5)
 	closeBtn.Size = UDim2.fromOffset(42, 42)
@@ -199,31 +198,34 @@ function WeaponShopUI.Build(opts: {
 	end)
 
 	-- ============================================================
-	-- WEAPON GRID (2 Columns x 4 Rows, Scrollable!)
+	-- HORIZONTAL SCROLLING TALL WEAPON SHOWCASE CARDS (EXACTLY SKETCH 1 & 2!)
 	-- ============================================================
 	local scroll = Instance.new("ScrollingFrame")
-	scroll.Size = UDim2.new(1, -24, 1, -78)
+	scroll.Size = UDim2.new(1, -24, 1, -76)
 	scroll.Position = UDim2.new(0, 12, 0, 68)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
-	scroll.ScrollBarThickness = 6
-	scroll.ScrollBarImageColor3 = Color3.fromRGB(255, 186, 68)
-	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	scroll.ScrollingDirection = Enum.ScrollingDirection.X
+	scroll.AutomaticCanvasSize = Enum.AutomaticSize.X
 	scroll.CanvasSize = UDim2.fromOffset(0, 0)
+	scroll.ScrollBarThickness = 8
+	scroll.ScrollBarImageColor3 = Color3.fromRGB(255, 196, 72)
 	scroll.Active = true
 	scroll.ZIndex = 7
 	scroll.Parent = modal
 
-	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(352, 134)
-	grid.CellPadding = UDim2.fromOffset(12, 12)
-	grid.SortOrder = Enum.SortOrder.LayoutOrder
-	grid.Parent = scroll
+	local listLayout = Instance.new("UIListLayout")
+	listLayout.FillDirection = Enum.FillDirection.Horizontal
+	listLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	listLayout.Padding = UDim.new(0, 14)
+	listLayout.Parent = scroll
 
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 4)
+	pad.PaddingLeft = UDim.new(0, 6)
+	pad.PaddingRight = UDim.new(0, 12)
 	pad.PaddingTop = UDim.new(0, 4)
-	pad.PaddingBottom = UDim.new(0, 12)
+	pad.PaddingBottom = UDim.new(0, 14)
 	pad.Parent = scroll
 
 	type CardRef = {
@@ -233,44 +235,22 @@ function WeaponShopUI.Build(opts: {
 		CardStroke: UIStroke,
 	}
 	local cardRefs: { CardRef } = {}
+	local spinningModels: { { Model: Model, Center: Vector3 } } = {}
 
-	local function addStatMini(parent: Frame, order: number, iconId: string, textVal: string, col: Color3)
-		local wrap = Instance.new("Frame")
-		wrap.LayoutOrder = order
-		wrap.Size = UDim2.new(0, 0, 1, 0)
-		wrap.AutomaticSize = Enum.AutomaticSize.X
-		wrap.BackgroundTransparency = 1
-		wrap.ZIndex = 10
-		wrap.Parent = parent
-
-		local wl = Instance.new("UIListLayout")
-		wl.FillDirection = Enum.FillDirection.Horizontal
-		wl.VerticalAlignment = Enum.VerticalAlignment.Center
-		wl.Padding = UDim.new(0, 3)
-		wl.Parent = wrap
-
-		local ico = Instance.new("ImageLabel")
-		ico.Size = UDim2.fromOffset(18, 18)
-		ico.BackgroundTransparency = 1
-		ico.Image = iconId
-		ico.ScaleType = Enum.ScaleType.Fit
-		ico.LayoutOrder = 1
-		ico.ZIndex = 10
-		ico.Parent = wrap
-
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.new(0, 0, 1, 0)
-		lbl.AutomaticSize = Enum.AutomaticSize.X
-		lbl.BackgroundTransparency = 1
-		lbl.FontFace = Constants.GAME_FONT
-		lbl.Text = textVal
-		lbl.TextColor3 = col
-		lbl.TextSize = 16
-		lbl.LayoutOrder = 2
-		lbl.ZIndex = 10
-		lbl.Parent = wrap
-		textOutline(lbl, 1.8)
-	end
+	-- Gentle showroom spin on 3D Weapon Viewports ONLY while Weapon Shop is open!
+	RunService.RenderStepped:Connect(function()
+		if not modal.Visible then return end
+		local t = os.clock()
+		for _, entry in ipairs(spinningModels) do
+			if entry.Model.Parent then
+				entry.Model:PivotTo(
+					CFrame.Angles(0, t * 0.75, 0)
+					* CFrame.Angles(math.rad(-22), 0, math.rad(14))
+					* CFrame.new(-entry.Center)
+				)
+			end
+		end
+	end)
 
 	for idx, wId in ipairs(Constants.WEAPON_ORDER) do
 		local w = Constants.WEAPONS[wId]
@@ -280,103 +260,133 @@ function WeaponShopUI.Build(opts: {
 
 		local card = Instance.new("Frame")
 		card.LayoutOrder = idx
-		card.BackgroundColor3 = Color3.fromRGB(22, 26, 38)
-		card.BackgroundTransparency = 0.20
+		card.Size = UDim2.fromOffset(236, 412)
+		card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		card.ClipsDescendants = true
 		card.ZIndex = 8
 		card.Parent = scroll
-		corner(card, 12)
-		local cStroke = stroke(card, rarCol, 2.8)
-		addStudOverlay(card, 16, 0.86, 12)
+		corner(card, 14)
+		local cStroke = stroke(card, rarCol, 3.2)
+		setGradient(card, pal.Top:Lerp(Color3.fromRGB(20, 24, 38), 0.52), pal.Bottom:Lerp(Color3.fromRGB(12, 16, 26), 0.62))
+		addStudOverlay(card, 16, 0.82, 14)
 
-		-- Left Weapon Icon Emblem Box
-		local icoBox = Instance.new("Frame")
-		icoBox.Size = UDim2.fromOffset(88, 88)
-		icoBox.Position = UDim2.new(0, 10, 0, 10)
-		icoBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-		icoBox.ClipsDescendants = true
-		icoBox.ZIndex = 9
-		icoBox.Parent = card
-		corner(icoBox, 11)
-		stroke(icoBox, rarCol, 2.6)
-		setGradient(icoBox, pal.Top, pal.Bottom)
-		addStudOverlay(icoBox, 14, 0.80, 11)
+		-- TOP DAMAGE PILL RIGHT ABOVE THE WEAPON (Sketch 2!)
+		local dmgPill = Instance.new("Frame")
+		dmgPill.AnchorPoint = Vector2.new(0.5, 0)
+		dmgPill.Size = UDim2.new(1, -24, 0, 38)
+		dmgPill.Position = UDim2.new(0.5, 0, 0, 12)
+		dmgPill.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
+		dmgPill.BackgroundTransparency = 0.22
+		dmgPill.ZIndex = 10
+		dmgPill.Parent = card
+		corner(dmgPill, 10)
+		stroke(dmgPill, rarCol, 2.4)
 
-		local ico = Instance.new("ImageLabel")
-		ico.Size = UDim2.new(1, -14, 1, -14)
-		ico.Position = UDim2.fromOffset(7, 7)
-		ico.BackgroundTransparency = 1
-		ico.Image = w.Icon
-		ico.ImageColor3 = if w.Shape == "Fist" then Color3.fromRGB(255, 255, 255) else w.Accent
-		ico.ScaleType = Enum.ScaleType.Fit
-		ico.ZIndex = 10
-		ico.Parent = icoBox
+		local dpLayout = Instance.new("UIListLayout")
+		dpLayout.FillDirection = Enum.FillDirection.Horizontal
+		dpLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+		dpLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+		dpLayout.Padding = UDim.new(0, 6)
+		dpLayout.Parent = dmgPill
 
+		local dpIco = Instance.new("ImageLabel")
+		dpIco.Size = UDim2.fromOffset(24, 24)
+		dpIco.BackgroundTransparency = 1
+		dpIco.Image = STAT_DMG_ICON
+		dpIco.ScaleType = Enum.ScaleType.Fit
+		dpIco.LayoutOrder = 1
+		dpIco.ZIndex = 11
+		dpIco.Parent = dmgPill
+
+		local dpLbl = Instance.new("TextLabel")
+		dpLbl.Size = UDim2.new(0, 0, 0, 26)
+		dpLbl.AutomaticSize = Enum.AutomaticSize.X
+		dpLbl.BackgroundTransparency = 1
+		dpLbl.FontFace = Constants.GAME_FONT
+		dpLbl.Text = Constants.FormatNumber(w.Damage) .. " DMG"
+		dpLbl.TextColor3 = Color3.fromRGB(255, 224, 112)
+		dpLbl.TextSize = 22
+		dpLbl.LayoutOrder = 2
+		dpLbl.ZIndex = 11
+		dpLbl.Parent = dmgPill
+		textOutline(dpLbl, 2.4)
+
+		-- CENTER HUGE 3D WEAPON SHOWCASE AREA!
+		local previewWrap = Instance.new("Frame")
+		previewWrap.Size = UDim2.new(1, -16, 0, 248)
+		previewWrap.Position = UDim2.new(0, 8, 0, 56)
+		previewWrap.BackgroundTransparency = 1
+		previewWrap.ZIndex = 9
+		previewWrap.Parent = card
+
+		if w.Shape == "Fist" then
+			local fistImg = Instance.new("ImageLabel")
+			fistImg.AnchorPoint = Vector2.new(0.5, 0.5)
+			fistImg.Position = UDim2.fromScale(0.5, 0.5)
+			fistImg.Size = UDim2.fromOffset(144, 144)
+			fistImg.BackgroundTransparency = 1
+			fistImg.Image = w.Icon
+			fistImg.ScaleType = Enum.ScaleType.Fit
+			fistImg.ZIndex = 10
+			fistImg.Parent = previewWrap
+		else
+			local vp = WeaponModels.MountViewport(previewWrap, wId, 10)
+			if vp then
+				local wm = vp:FindFirstChildOfClass("WorldModel")
+				local m = if wm then wm:FindFirstChildOfClass("Model") else nil
+				if m then
+					local bbCF = m:GetBoundingBox()
+					table.insert(spinningModels, { Model = m, Center = bbCF.Position })
+				end
+			end
+		end
+
+		-- Weapon Name + Rarity cleanly above the Buy/Equip button!
 		local nameLbl = Instance.new("TextLabel")
-		nameLbl.Size = UDim2.new(1, -112, 0, 26)
-		nameLbl.Position = UDim2.new(0, 106, 0, 8)
+		nameLbl.Size = UDim2.new(1, -16, 0, 26)
+		nameLbl.Position = UDim2.new(0, 8, 1, -94)
 		nameLbl.BackgroundTransparency = 1
 		nameLbl.FontFace = Constants.GAME_FONT
 		nameLbl.Text = w.Name
 		nameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-		nameLbl.TextXAlignment = Enum.TextXAlignment.Left
 		nameLbl.TextScaled = true
 		nameLbl.ZIndex = 10
 		nameLbl.Parent = card
-		textOutline(nameLbl, 2.2)
+		textOutline(nameLbl, 2.4)
 
 		local rarLbl = Instance.new("TextLabel")
-		rarLbl.Size = UDim2.new(1, -112, 0, 17)
-		rarLbl.Position = UDim2.new(0, 106, 0, 34)
+		rarLbl.Size = UDim2.new(1, -16, 0, 17)
+		rarLbl.Position = UDim2.new(0, 8, 1, -68)
 		rarLbl.BackgroundTransparency = 1
 		rarLbl.FontFace = Constants.GAME_FONT
 		rarLbl.Text = string.upper(w.Rarity)
 		rarLbl.TextColor3 = rarCol
-		rarLbl.TextXAlignment = Enum.TextXAlignment.Left
 		rarLbl.TextScaled = true
 		rarLbl.ZIndex = 10
 		rarLbl.Parent = card
 		textOutline(rarLbl, 1.8)
 
-		-- Crisp Icon Stat Row: DMG | SPD | RNG
-		local statRow = Instance.new("Frame")
-		statRow.Size = UDim2.new(1, -112, 0, 24)
-		statRow.Position = UDim2.new(0, 106, 0, 56)
-		statRow.BackgroundTransparency = 1
-		statRow.ZIndex = 10
-		statRow.Parent = card
-
-		local srLayout = Instance.new("UIListLayout")
-		srLayout.FillDirection = Enum.FillDirection.Horizontal
-		srLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-		srLayout.Padding = UDim.new(0, 10)
-		srLayout.Parent = statRow
-
-		addStatMini(statRow, 1, STAT_DMG_ICON, Constants.FormatNumber(w.Damage), Color3.fromRGB(255, 138, 128))
-		addStatMini(statRow, 2, STAT_SPD_ICON, string.format("%.2fs", w.Cooldown), Color3.fromRGB(118, 232, 255))
-		addStatMini(statRow, 3, STAT_RNG_ICON, tostring(w.Range), Color3.fromRGB(132, 250, 146))
-
-		-- Action Button (BUY $X / EQUIP / EQUIPPED)
+		-- BOTTOM FULL-WIDTH STUD BUTTON: BUY $X / EQUIP (Green) / EQUIPPED (Grey)!
 		local btn = Instance.new("TextButton")
-		btn.Size = UDim2.new(1, -114, 0, 36)
-		btn.Position = UDim2.new(0, 106, 1, -44)
+		btn.Size = UDim2.new(1, -22, 0, 44)
+		btn.Position = UDim2.new(0, 11, 1, -50)
 		btn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 		btn.Text = ""
 		btn.AutoButtonColor = true
 		btn.ClipsDescendants = true
 		btn.ZIndex = 10
 		btn.Parent = card
-		corner(btn, 9)
-		stroke(btn, Color3.fromRGB(16, 18, 26), 2.8)
-		addStudOverlay(btn, 14, 0.78, 9)
+		corner(btn, 10)
+		stroke(btn, Color3.fromRGB(16, 18, 26), 3.0)
+		addStudOverlay(btn, 14, 0.78, 10)
 
 		local bScale = Instance.new("UIScale")
 		bScale.Scale = 1
 		bScale.Parent = btn
 
 		local btnLbl = Instance.new("TextLabel")
-		btnLbl.Size = UDim2.new(1, -8, 1, -4)
-		btnLbl.Position = UDim2.fromOffset(4, 2)
+		btnLbl.Size = UDim2.new(1, -10, 1, -6)
+		btnLbl.Position = UDim2.fromOffset(5, 3)
 		btnLbl.BackgroundTransparency = 1
 		btnLbl.FontFace = Constants.GAME_FONT
 		btnLbl.Text = "BUY"
@@ -384,7 +394,7 @@ function WeaponShopUI.Build(opts: {
 		btnLbl.TextScaled = true
 		btnLbl.ZIndex = 11
 		btnLbl.Parent = btn
-		textOutline(btnLbl, 2.2)
+		textOutline(btnLbl, 2.4)
 
 		btn.MouseButton1Click:Connect(function()
 			local state = btn:GetAttribute("BtnState")
@@ -430,23 +440,23 @@ function WeaponShopUI.Build(opts: {
 			if isEq then
 				ref.Btn:SetAttribute("BtnState", "Equipped")
 				ref.BtnLbl.Text = "EQUIPPED"
-				setGradient(ref.Btn, Color3.fromRGB(132, 140, 158), Color3.fromRGB(84, 92, 110))
-				ref.CardStroke.Thickness = 3.8
+				setGradient(ref.Btn, Color3.fromRGB(134, 142, 160), Color3.fromRGB(84, 92, 110))
+				ref.CardStroke.Thickness = 4.2
 			elseif isOwned then
 				ref.Btn:SetAttribute("BtnState", "Equip")
 				ref.BtnLbl.Text = "EQUIP"
-				setGradient(ref.Btn, Color3.fromRGB(92, 242, 110), Color3.fromRGB(34, 174, 52))
-				ref.CardStroke.Thickness = 2.6
+				setGradient(ref.Btn, Color3.fromRGB(98, 246, 116), Color3.fromRGB(34, 178, 52))
+				ref.CardStroke.Thickness = 3.0
 			else
 				local canAfford = coins >= w.Price
 				ref.Btn:SetAttribute("BtnState", if canAfford then "Buy" else "Locked")
-				ref.BtnLbl.Text = "BUY  $" .. Constants.FormatNumber(w.Price)
+				ref.BtnLbl.Text = "BUY  " .. Constants.FormatNumber(w.Price)
 				if canAfford then
 					setGradient(ref.Btn, Color3.fromRGB(255, 212, 62), Color3.fromRGB(224, 134, 22))
 				else
 					setGradient(ref.Btn, Color3.fromRGB(142, 146, 162), Color3.fromRGB(92, 96, 112))
 				end
-				ref.CardStroke.Thickness = 2.6
+				ref.CardStroke.Thickness = 3.0
 			end
 		end
 	end

@@ -1,10 +1,10 @@
 --!strict
 
--- Translucent Classic-Stud Unit Sell Shop Modal (Matches Index / Alchemy / Weapon Shop Style!)
---  * Golden-Yellow Stud Header matching the "Sell" Area tile!
---  * Lists Backpack Heroes ONLY (Deployed Battle troops are protected from accidental selling!)
---  * Multi-select individual cards OR one-click Quick-Select Common / Uncommon / Rare (safely skips Rare+ Traits!)
---  * Refunds 65% of total invested Buy + Upgrade Coins with live Gold preview!
+-- Translucent Classic-Stud Unit Sell Shop Modal (EXACTLY Matching Sketch 3!)
+--  * Vertical list of horizontal Hero Row Cards -> Hero Portrait + Info + Direct "Sell" Button on the RIGHT!
+--  * Bottom bar has "Sell All" button on the bottom-right!
+--  * Clicking "Sell All" opens a clean Confirmation Popup:
+--    "Are you sure you want to sell all of the units? You will get $[amount]" -> CANCEL / YES, SELL ALL!
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -92,7 +92,7 @@ function UnitSellUI.Build(opts: {
 	local modal = Instance.new("Frame")
 	modal.Name = "UnitSellModal"
 	modal.AnchorPoint = Vector2.new(0.5, 0.5)
-	modal.Size = UDim2.fromOffset(760, 520)
+	modal.Size = UDim2.fromOffset(660, 520)
 	modal.Position = UDim2.fromScale(0.5, 0.5)
 	modal.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
 	modal.BackgroundTransparency = 0.34
@@ -139,7 +139,7 @@ function UnitSellUI.Build(opts: {
 	hIcon.Parent = header
 
 	local hTitle = Instance.new("TextLabel")
-	hTitle.Size = UDim2.fromOffset(290, 40)
+	hTitle.Size = UDim2.fromOffset(240, 40)
 	hTitle.Position = UDim2.new(0, 66, 0.5, -20)
 	hTitle.BackgroundTransparency = 1
 	hTitle.FontFace = Constants.GAME_FONT
@@ -153,7 +153,7 @@ function UnitSellUI.Build(opts: {
 
 	local coinPill = Instance.new("Frame")
 	coinPill.AnchorPoint = Vector2.new(1, 0.5)
-	coinPill.Size = UDim2.fromOffset(172, 40)
+	coinPill.Size = UDim2.fromOffset(162, 40)
 	coinPill.Position = UDim2.new(1, -64, 0.5, -1)
 	coinPill.BackgroundColor3 = Color3.fromRGB(26, 20, 14)
 	coinPill.BackgroundTransparency = 0.22
@@ -206,10 +206,10 @@ function UnitSellUI.Build(opts: {
 	end)
 
 	-- ============================================================
-	-- BACKPACK HERO SELECTION GRID
+	-- VERTICAL LIST OF HORIZONTAL HERO ROW CARDS (Direct "Sell" button on RIGHT!)
 	-- ============================================================
 	local scroll = Instance.new("ScrollingFrame")
-	scroll.Size = UDim2.new(1, -24, 1, -150)
+	scroll.Size = UDim2.new(1, -24, 1, -148)
 	scroll.Position = UDim2.new(0, 12, 0, 68)
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
@@ -221,21 +221,22 @@ function UnitSellUI.Build(opts: {
 	scroll.ZIndex = 7
 	scroll.Parent = modal
 
-	local grid = Instance.new("UIGridLayout")
-	grid.CellSize = UDim2.fromOffset(132, 142)
-	grid.CellPadding = UDim2.fromOffset(10, 10)
-	grid.SortOrder = Enum.SortOrder.LayoutOrder
-	grid.Parent = scroll
+	local listLayout = Instance.new("UIListLayout")
+	listLayout.FillDirection = Enum.FillDirection.Vertical
+	listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	listLayout.Padding = UDim.new(0, 10)
+	listLayout.Parent = scroll
 
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 6)
-	pad.PaddingTop = UDim.new(0, 6)
+	pad.PaddingLeft = UDim.new(0, 4)
+	pad.PaddingRight = UDim.new(0, 8)
+	pad.PaddingTop = UDim.new(0, 4)
 	pad.PaddingBottom = UDim.new(0, 10)
 	pad.Parent = scroll
 
 	local emptyLbl = Instance.new("TextLabel")
 	emptyLbl.AnchorPoint = Vector2.new(0.5, 0.5)
-	emptyLbl.Size = UDim2.new(0.85, 0, 0, 68)
+	emptyLbl.Size = UDim2.new(0.84, 0, 0, 74)
 	emptyLbl.Position = UDim2.fromScale(0.5, 0.45)
 	emptyLbl.BackgroundTransparency = 1
 	emptyLbl.FontFace = Constants.GAME_FONT
@@ -249,178 +250,204 @@ function UnitSellUI.Build(opts: {
 	textOutline(emptyLbl, 2.2)
 
 	-- ============================================================
-	-- BOTTOM BULK-SELECT & SELL ACTION BAR
+	-- BOTTOM BAR WITH "Sell All" BUTTON ON BOTTOM-RIGHT (EXACTLY SKETCH 3!)
 	-- ============================================================
 	local bottomBar = Instance.new("Frame")
-	bottomBar.Size = UDim2.new(1, -24, 0, 66)
-	bottomBar.Position = UDim2.new(0, 12, 1, -74)
+	bottomBar.Size = UDim2.new(1, -24, 0, 64)
+	bottomBar.Position = UDim2.new(0, 12, 1, -72)
 	bottomBar.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
-	bottomBar.BackgroundTransparency = 0.25
+	bottomBar.BackgroundTransparency = 0.24
 	bottomBar.ZIndex = 8
 	bottomBar.Parent = modal
 	corner(bottomBar, 12)
 	stroke(bottomBar, Color3.fromRGB(78, 86, 112), 2.5)
 
-	local quickWrap = Instance.new("Frame")
-	quickWrap.Size = UDim2.new(0.56, 0, 1, -12)
-	quickWrap.Position = UDim2.new(0, 10, 0, 6)
-	quickWrap.BackgroundTransparency = 1
-	quickWrap.ZIndex = 9
-	quickWrap.Parent = bottomBar
+	local summaryLbl = Instance.new("TextLabel")
+	summaryLbl.Size = UDim2.new(1, -230, 1, -12)
+	summaryLbl.Position = UDim2.new(0, 14, 0, 6)
+	summaryLbl.BackgroundTransparency = 1
+	summaryLbl.FontFace = Constants.GAME_FONT
+	summaryLbl.Text = "0 Backpack Heroes"
+	summaryLbl.TextColor3 = Color3.fromRGB(224, 232, 250)
+	summaryLbl.TextXAlignment = Enum.TextXAlignment.Left
+	summaryLbl.TextScaled = true
+	summaryLbl.ZIndex = 9
+	summaryLbl.Parent = bottomBar
+	textOutline(summaryLbl, 2.0)
 
-	local ql = Instance.new("UIListLayout")
-	ql.FillDirection = Enum.FillDirection.Horizontal
-	ql.VerticalAlignment = Enum.VerticalAlignment.Center
-	ql.Padding = UDim.new(0, 8)
-	ql.Parent = quickWrap
+	local sellAllBtn = Instance.new("TextButton")
+	sellAllBtn.AnchorPoint = Vector2.new(1, 0.5)
+	sellAllBtn.Size = UDim2.fromOffset(204, 48)
+	sellAllBtn.Position = UDim2.new(1, -10, 0.5, 0)
+	sellAllBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	sellAllBtn.Text = ""
+	sellAllBtn.AutoButtonColor = true
+	sellAllBtn.ClipsDescendants = true
+	sellAllBtn.ZIndex = 10
+	sellAllBtn.Parent = bottomBar
+	corner(sellAllBtn, 11)
+	stroke(sellAllBtn, Color3.fromRGB(16, 20, 28), 3.0)
+	setGradient(sellAllBtn, Color3.fromRGB(255, 108, 72), Color3.fromRGB(214, 44, 44))
+	addStudOverlay(sellAllBtn, 16, 0.78, 11)
 
-	local function makeQuickBtn(text: string, topCol: Color3, botCol: Color3, order: number): TextButton
-		local b = Instance.new("TextButton")
-		b.LayoutOrder = order
-		b.Size = UDim2.fromOffset(90, 44)
-		b.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-		b.FontFace = Constants.GAME_FONT
-		b.Text = text
-		b.TextColor3 = Color3.fromRGB(255, 255, 255)
-		b.TextScaled = true
-		b.ClipsDescendants = true
-		b.ZIndex = 10
-		b.Parent = quickWrap
-		corner(b, 9)
-		stroke(b, Color3.fromRGB(14, 16, 24), 2.5)
-		setGradient(b, topCol, botCol)
-		addStudOverlay(b, 14, 0.80, 9)
-		textOutline(b, 2.0)
-		return b
-	end
-
-	local selCommonBtn = makeQuickBtn("Common", Color3.fromRGB(178, 186, 200), Color3.fromRGB(116, 124, 142), 1)
-	local selUncommonBtn = makeQuickBtn("Uncommon", Color3.fromRGB(92, 232, 110), Color3.fromRGB(36, 168, 52), 2)
-	local selRareBtn = makeQuickBtn("Rare", Color3.fromRGB(78, 178, 255), Color3.fromRGB(34, 108, 214), 3)
-	local clearBtn = makeQuickBtn("Clear", Color3.fromRGB(238, 92, 92), Color3.fromRGB(174, 38, 44), 4)
-
-	local sellBtn = Instance.new("TextButton")
-	sellBtn.AnchorPoint = Vector2.new(1, 0.5)
-	sellBtn.Size = UDim2.fromOffset(290, 50)
-	sellBtn.Position = UDim2.new(1, -10, 0.5, 0)
-	sellBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	sellBtn.Text = ""
-	sellBtn.AutoButtonColor = true
-	sellBtn.ClipsDescendants = true
-	sellBtn.ZIndex = 10
-	sellBtn.Parent = bottomBar
-	corner(sellBtn, 11)
-	stroke(sellBtn, Color3.fromRGB(16, 20, 28), 3.2)
-	setGradient(sellBtn, Color3.fromRGB(128, 134, 152), Color3.fromRGB(82, 88, 104))
-	addStudOverlay(sellBtn, 16, 0.78, 11)
-
-	local sellScale = Instance.new("UIScale")
-	sellScale.Scale = 1
-	sellScale.Parent = sellBtn
-
-	local sellLbl = Instance.new("TextLabel")
-	sellLbl.Size = UDim2.new(1, -12, 1, -6)
-	sellLbl.Position = UDim2.fromOffset(6, 3)
-	sellLbl.BackgroundTransparency = 1
-	sellLbl.FontFace = Constants.GAME_FONT
-	sellLbl.Text = "SELECT HEROES TO SELL"
-	sellLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
-	sellLbl.TextScaled = true
-	sellLbl.ZIndex = 11
-	sellLbl.Parent = sellBtn
-	textOutline(sellLbl, 2.4)
+	local sellAllLbl = Instance.new("TextLabel")
+	sellAllLbl.Size = UDim2.new(1, -12, 1, -6)
+	sellAllLbl.Position = UDim2.fromOffset(6, 3)
+	sellAllLbl.BackgroundTransparency = 1
+	sellAllLbl.FontFace = Constants.GAME_FONT
+	sellAllLbl.Text = "Sell All"
+	sellAllLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	sellAllLbl.TextScaled = true
+	sellAllLbl.ZIndex = 11
+	sellAllLbl.Parent = sellAllBtn
+	textOutline(sellAllLbl, 2.4)
 
 	-- ============================================================
-	-- LIVE STATE & MULTI-SELECT LOGIC
+	-- SELL ALL CONFIRMATION POPUP OVERLAY!
+	-- "Are you sure want to sell all of the units? You will get $[amount]"
 	-- ============================================================
-	local lastProfile: any = nil
-	local selectedIds: { [string]: boolean } = {}
-	local cardMeta: { [string]: { Stroke: UIStroke, Check: Frame, BaseCol: Color3, Price: number } } = {}
+	local confirmOverlay = Instance.new("TextButton")
+	confirmOverlay.Name = "SellAllConfirmOverlay"
+	confirmOverlay.Size = UDim2.fromScale(1, 1)
+	confirmOverlay.BackgroundColor3 = Color3.fromRGB(8, 10, 18)
+	confirmOverlay.BackgroundTransparency = 0.25
+	confirmOverlay.Text = ""
+	confirmOverlay.AutoButtonColor = false
+	confirmOverlay.Visible = false
+	confirmOverlay.ZIndex = 20
+	confirmOverlay.Parent = modal
+	corner(confirmOverlay, 16)
+
+	local confirmBox = Instance.new("Frame")
+	confirmBox.AnchorPoint = Vector2.new(0.5, 0.5)
+	confirmBox.Size = UDim2.fromOffset(460, 232)
+	confirmBox.Position = UDim2.fromScale(0.5, 0.5)
+	confirmBox.BackgroundColor3 = Color3.fromRGB(20, 24, 38)
+	confirmBox.BackgroundTransparency = 0.08
+	confirmBox.ZIndex = 21
+	confirmBox.Parent = confirmOverlay
+	corner(confirmBox, 14)
+	stroke(confirmBox, Color3.fromRGB(255, 206, 62), 3.6)
+	addStudOverlay(confirmBox, 18, 0.86, 14)
+
+	local cScale = Instance.new("UIScale")
+	cScale.Scale = 1
+	cScale.Parent = confirmBox
+
+	local cTitle = Instance.new("TextLabel")
+	cTitle.Size = UDim2.new(1, -24, 0, 34)
+	cTitle.Position = UDim2.new(0, 12, 0, 14)
+	cTitle.BackgroundTransparency = 1
+	cTitle.FontFace = Constants.GAME_FONT
+	cTitle.Text = "Confirm Sell All"
+	cTitle.TextColor3 = Color3.fromRGB(255, 224, 86)
+	cTitle.TextScaled = true
+	cTitle.ZIndex = 22
+	cTitle.Parent = confirmBox
+	textOutline(cTitle, 2.6)
+
+	local cBody = Instance.new("TextLabel")
+	cBody.Size = UDim2.new(1, -32, 0, 82)
+	cBody.Position = UDim2.new(0, 16, 0, 56)
+	cBody.BackgroundTransparency = 1
+	cBody.FontFace = Constants.GAME_FONT
+	cBody.Text = "Are you sure you want to sell all of the units?\nYou will get $0!"
+	cBody.TextColor3 = Color3.fromRGB(255, 255, 255)
+	cBody.TextWrapped = true
+	cBody.TextScaled = true
+	cBody.ZIndex = 22
+	cBody.Parent = confirmBox
+	textOutline(cBody, 2.2)
+
+	local cancelBtn = Instance.new("TextButton")
+	cancelBtn.Size = UDim2.fromOffset(188, 52)
+	cancelBtn.Position = UDim2.new(0, 24, 1, -66)
+	cancelBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	cancelBtn.FontFace = Constants.GAME_FONT
+	cancelBtn.Text = "CANCEL"
+	cancelBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	cancelBtn.TextScaled = true
+	cancelBtn.ClipsDescendants = true
+	cancelBtn.ZIndex = 22
+	cancelBtn.Parent = confirmBox
+	corner(cancelBtn, 11)
+	stroke(cancelBtn, Color3.fromRGB(14, 16, 24), 3.0)
+	setGradient(cancelBtn, Color3.fromRGB(146, 154, 174), Color3.fromRGB(94, 102, 122))
+	addStudOverlay(cancelBtn, 14, 0.80, 11)
+	textOutline(cancelBtn, 2.4)
+
+	local yesSellBtn = Instance.new("TextButton")
+	yesSellBtn.AnchorPoint = Vector2.new(1, 0)
+	yesSellBtn.Size = UDim2.fromOffset(206, 52)
+	yesSellBtn.Position = UDim2.new(1, -24, 1, -66)
+	yesSellBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	yesSellBtn.FontFace = Constants.GAME_FONT
+	yesSellBtn.Text = "YES, SELL ALL"
+	yesSellBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	yesSellBtn.TextScaled = true
+	yesSellBtn.ClipsDescendants = true
+	yesSellBtn.ZIndex = 22
+	yesSellBtn.Parent = confirmBox
+	corner(yesSellBtn, 11)
+	stroke(yesSellBtn, Color3.fromRGB(14, 16, 24), 3.0)
+	setGradient(yesSellBtn, Color3.fromRGB(96, 242, 110), Color3.fromRGB(34, 176, 52))
+	addStudOverlay(yesSellBtn, 14, 0.78, 11)
+	textOutline(yesSellBtn, 2.4)
+
+	-- ============================================================
+	-- LIVE STATE & DIRECT SELL / SELL ALL LOGIC
+	-- ============================================================
+	local allBackpackIds: { string } = {}
+	local allBackpackTotalGold = 0
 	local lastRenderKey = "__INIT__"
 
-	local function refreshSummary()
-		local count = 0
-		local totalGold = 0
-		for id, isSel in pairs(selectedIds) do
-			local meta = cardMeta[id]
-			if isSel and meta then
-				count += 1
-				totalGold += meta.Price
-				meta.Stroke.Color = Color3.fromRGB(255, 232, 72)
-				meta.Stroke.Thickness = 4.0
-				meta.Check.Visible = true
-			elseif meta then
-				meta.Stroke.Color = meta.BaseCol
-				meta.Stroke.Thickness = 2.6
-				meta.Check.Visible = false
-			end
-		end
-		if count > 0 then
-			sellLbl.Text = string.format("SELL %d  (+$%s)", count, Constants.FormatNumber(totalGold))
-			setGradient(sellBtn, Color3.fromRGB(98, 242, 110), Color3.fromRGB(36, 178, 52))
-		else
-			sellLbl.Text = "SELECT HEROES TO SELL"
-			setGradient(sellBtn, Color3.fromRGB(128, 134, 152), Color3.fromRGB(82, 88, 104))
-		end
+	local function closeConfirm()
+		confirmOverlay.Visible = false
 	end
 
-	local function selectByRarity(targetRarity: string)
-		if not lastProfile then return end
-		SoundController.PlayClick()
-		for _, inst in ipairs(lastProfile.InventoryUnits or {}) do
-			local u = Units.ById[inst.UnitId]
-			if u and u.Rarity == targetRarity then
-				-- Protect heroes with Legendary / Mythic / Secret traits (like All for One!) from bulk-select!
-				local tDef = Traits.Get(inst.TraitId)
-				local protectedTrait = tDef ~= nil and (tDef.Tier == "Legendary" or tDef.Tier == "Mythic" or tDef.Tier == "Secret")
-				if not protectedTrait and cardMeta[inst.InstanceId] then
-					selectedIds[inst.InstanceId] = true
-				end
-			end
-		end
-		refreshSummary()
-	end
-
-	selCommonBtn.MouseButton1Click:Connect(function() selectByRarity("Common") end)
-	selUncommonBtn.MouseButton1Click:Connect(function() selectByRarity("Uncommon") end)
-	selRareBtn.MouseButton1Click:Connect(function() selectByRarity("Rare") end)
-	clearBtn.MouseButton1Click:Connect(function()
+	cancelBtn.MouseButton1Click:Connect(function()
 		SoundController.PlayClose()
-		table.clear(selectedIds)
-		refreshSummary()
+		closeConfirm()
+	end)
+	confirmOverlay.MouseButton1Click:Connect(function()
+		SoundController.PlayClose()
+		closeConfirm()
 	end)
 
-	sellBtn.MouseButton1Click:Connect(function()
-		local toSell = {}
-		for id, isSel in pairs(selectedIds) do
-			if isSel and cardMeta[id] then
-				table.insert(toSell, id)
-			end
-		end
-		if #toSell == 0 then
+	sellAllBtn.MouseButton1Click:Connect(function()
+		if #allBackpackIds == 0 then
 			SoundController.PlayError()
 			return
 		end
+		SoundController.PlayModalOpen()
+		cBody.Text = string.format(
+			"Are you sure you want to sell all of the units?\nYou will get $%s!",
+			Constants.FormatNumber(allBackpackTotalGold)
+		)
+		confirmOverlay.Visible = true
+		cScale.Scale = 0.88
+		TweenService:Create(cScale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+	end)
+
+	yesSellBtn.MouseButton1Click:Connect(function()
+		if #allBackpackIds == 0 then
+			closeConfirm()
+			return
+		end
+		local payload = table.clone(allBackpackIds)
 		SoundController.PlayBuyMoney()
-		TweenService:Create(sellScale, TweenInfo.new(0.08), { Scale = 0.93 }):Play()
-		task.delay(0.08, function()
-			TweenService:Create(sellScale, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
-		end)
-		table.clear(selectedIds)
-		refreshSummary()
-		opts.OnAction("SellUnits", toSell)
+		closeConfirm()
+		opts.OnAction("SellUnits", payload)
 	end)
 
 	modal:GetPropertyChangedSignal("Visible"):Connect(function()
 		if not modal.Visible then
-			table.clear(selectedIds)
-			refreshSummary()
+			confirmOverlay.Visible = false
 		end
 	end)
 
 	local function render(profile: any)
 		if not profile then return end
-		lastProfile = profile
 		coinLbl.Text = "$" .. Constants.FormatNumber(profile.Coins or 0)
 
 		local inv = profile.InventoryUnits or {}
@@ -429,18 +456,16 @@ function UnitSellUI.Build(opts: {
 			table.insert(keyParts, string.format("%s:%s:%d:%s", inst.InstanceId, inst.UnitId, inst.Level or 1, tostring(inst.TraitId or "")))
 		end
 		local newKey = table.concat(keyParts, "|")
-		if newKey == lastRenderKey then
-			refreshSummary()
-			return
-		end
+		if newKey == lastRenderKey then return end
 		lastRenderKey = newKey
 
 		for _, ch in ipairs(scroll:GetChildren()) do
 			if ch:IsA("GuiObject") then ch:Destroy() end
 		end
-		table.clear(cardMeta)
+		table.clear(allBackpackIds)
+		allBackpackTotalGold = 0
 
-		-- Sort lowest rarity first so Common/Uncommon dupes are right at the top ready to sell!
+		-- Sort lowest rarity first so Common/Uncommon dupes appear at top!
 		local sorted = {}
 		for _, inst in ipairs(inv) do
 			if Units.ById[inst.UnitId] then
@@ -458,15 +483,6 @@ function UnitSellUI.Build(opts: {
 
 		emptyLbl.Visible = (#sorted == 0)
 
-		-- Prune any previously selected IDs that no longer exist
-		local validSet: { [string]: boolean } = {}
-		for _, inst in ipairs(sorted) do
-			validSet[inst.InstanceId] = true
-		end
-		for id in pairs(selectedIds) do
-			if not validSet[id] then selectedIds[id] = nil end
-		end
-
 		for idx, inst in ipairs(sorted) do
 			local u = Units.ById[inst.UnitId]
 			local pal = Units.RarityCardPalettes[u.Rarity] or Units.RarityCardPalettes.Common
@@ -474,99 +490,126 @@ function UnitSellUI.Build(opts: {
 			local sellPrice = UnitSellUI.ComputeSellPrice(inst.UnitId, inst.Level or 1)
 			local tDef = Traits.Get(inst.TraitId)
 
-			local card = Instance.new("TextButton")
-			card.LayoutOrder = idx
-			card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-			card.Text = ""
-			card.ClipsDescendants = true
-			card.ZIndex = 9
-			card.Parent = scroll
-			corner(card, 11)
-			setGradient(card, pal.Top, pal.Bottom)
-			addStudOverlay(card, 14, 0.82, 11)
-			local cStroke = stroke(card, rarCol, 2.6)
+			table.insert(allBackpackIds, inst.InstanceId)
+			allBackpackTotalGold += sellPrice
+
+			-- Full-Width Horizontal Hero Card Row with direct "Sell" button on RIGHT!
+			local row = Instance.new("Frame")
+			row.LayoutOrder = idx
+			row.Size = UDim2.new(1, 0, 0, 92)
+			row.BackgroundColor3 = Color3.fromRGB(24, 28, 42)
+			row.BackgroundTransparency = 0.18
+			row.ClipsDescendants = true
+			row.ZIndex = 8
+			row.Parent = scroll
+			corner(row, 12)
+			stroke(row, rarCol, 2.6)
+			addStudOverlay(row, 16, 0.86, 12)
+
+			-- Left Hero Portrait Card
+			local pBox = Instance.new("Frame")
+			pBox.Size = UDim2.fromOffset(72, 72)
+			pBox.Position = UDim2.new(0, 10, 0.5, -36)
+			pBox.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			pBox.ClipsDescendants = true
+			pBox.ZIndex = 9
+			pBox.Parent = row
+			corner(pBox, 10)
+			stroke(pBox, rarCol, 2.2)
+			setGradient(pBox, pal.Top, pal.Bottom)
+			addStudOverlay(pBox, 14, 0.82, 10)
 
 			local img = Instance.new("ImageLabel")
-			img.Size = UDim2.new(1, -16, 0, 74)
-			img.Position = UDim2.new(0, 8, 0, 20)
+			img.Size = UDim2.new(1, -8, 1, -8)
+			img.Position = UDim2.fromOffset(4, 4)
 			img.BackgroundTransparency = 1
 			img.Image = u.Icon
 			img.ScaleType = Enum.ScaleType.Fit
 			img.ZIndex = 10
-			img.Parent = card
+			img.Parent = pBox
 
-			local topLbl = Instance.new("TextLabel")
-			topLbl.Size = UDim2.new(1, -10, 0, 18)
-			topLbl.Position = UDim2.new(0, 5, 0, 2)
-			topLbl.BackgroundTransparency = 1
-			topLbl.FontFace = Constants.GAME_FONT
-			topLbl.Text = if tDef then string.format("Lv.%d [%s]", inst.Level or 1, tDef.Name) else ("Lv." .. tostring(inst.Level or 1))
-			topLbl.TextColor3 = if tDef then tDef.Color else Color3.fromRGB(255, 236, 118)
-			topLbl.TextScaled = true
-			topLbl.ZIndex = 11
-			topLbl.Parent = card
-			textOutline(topLbl, 1.8)
-
+			-- Center Info: Hero Name + Level + Rarity/Trait + Gold Value!
 			local nmLbl = Instance.new("TextLabel")
-			nmLbl.Size = UDim2.new(1, -8, 0, 18)
-			nmLbl.Position = UDim2.new(0, 4, 1, -40)
+			nmLbl.Size = UDim2.new(1, -248, 0, 28)
+			nmLbl.Position = UDim2.new(0, 92, 0, 10)
 			nmLbl.BackgroundTransparency = 1
 			nmLbl.FontFace = Constants.GAME_FONT
-			nmLbl.Text = u.Name
+			nmLbl.Text = string.format("%s  Lv.%d", u.Name, inst.Level or 1)
 			nmLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+			nmLbl.TextXAlignment = Enum.TextXAlignment.Left
 			nmLbl.TextScaled = true
-			nmLbl.ZIndex = 11
-			nmLbl.Parent = card
-			textOutline(nmLbl, 1.8)
+			nmLbl.ZIndex = 10
+			nmLbl.Parent = row
+			textOutline(nmLbl, 2.2)
 
-			local priceLbl = Instance.new("TextLabel")
-			priceLbl.Size = UDim2.new(1, -8, 0, 20)
-			priceLbl.Position = UDim2.new(0, 4, 1, -22)
-			priceLbl.BackgroundTransparency = 1
-			priceLbl.FontFace = Constants.GAME_FONT
-			priceLbl.Text = "+$" .. Constants.FormatNumber(sellPrice)
-			priceLbl.TextColor3 = Color3.fromRGB(132, 255, 138)
-			priceLbl.TextScaled = true
-			priceLbl.ZIndex = 11
-			priceLbl.Parent = card
-			textOutline(priceLbl, 2.0)
+			local subLbl = Instance.new("TextLabel")
+			subLbl.Size = UDim2.new(1, -248, 0, 18)
+			subLbl.Position = UDim2.new(0, 92, 0, 38)
+			subLbl.BackgroundTransparency = 1
+			subLbl.FontFace = Constants.GAME_FONT
+			subLbl.Text = if tDef then string.format("%s  -  %s", string.upper(u.Rarity), tDef.Name) else string.upper(u.Rarity)
+			subLbl.TextColor3 = if tDef then tDef.Color else rarCol
+			subLbl.TextXAlignment = Enum.TextXAlignment.Left
+			subLbl.TextScaled = true
+			subLbl.ZIndex = 10
+			subLbl.Parent = row
+			textOutline(subLbl, 1.8)
 
-			-- Bright Gold Checkmark Badge when selected!
-			local check = Instance.new("Frame")
-			check.AnchorPoint = Vector2.new(1, 0)
-			check.Size = UDim2.fromOffset(26, 26)
-			check.Position = UDim2.new(1, -4, 0, 4)
-			check.BackgroundColor3 = Color3.fromRGB(255, 218, 48)
-			check.Visible = false
-			check.ZIndex = 13
-			check.Parent = card
-			corner(check, 13)
-			stroke(check, Color3.fromRGB(14, 18, 24), 2.4)
-			local ckLbl = Instance.new("TextLabel")
-			ckLbl.Size = UDim2.fromScale(1, 1)
-			ckLbl.BackgroundTransparency = 1
-			ckLbl.FontFace = Constants.GAME_FONT
-			ckLbl.Text = "OK"
-			ckLbl.TextColor3 = Color3.fromRGB(16, 22, 16)
-			ckLbl.TextScaled = true
-			ckLbl.ZIndex = 14
-			ckLbl.Parent = check
+			local valLbl = Instance.new("TextLabel")
+			valLbl.Size = UDim2.new(1, -248, 0, 22)
+			valLbl.Position = UDim2.new(0, 92, 0, 60)
+			valLbl.BackgroundTransparency = 1
+			valLbl.FontFace = Constants.GAME_FONT
+			valLbl.Text = "+$" .. Constants.FormatNumber(sellPrice)
+			valLbl.TextColor3 = Color3.fromRGB(132, 255, 138)
+			valLbl.TextXAlignment = Enum.TextXAlignment.Left
+			valLbl.TextScaled = true
+			valLbl.ZIndex = 10
+			valLbl.Parent = row
+			textOutline(valLbl, 2.0)
 
-			cardMeta[inst.InstanceId] = {
-				Stroke = cStroke,
-				Check = check,
-				BaseCol = rarCol,
-				Price = sellPrice,
-			}
+			-- Right Direct "Sell" Button (EXACTLY SKETCH 3!)
+			local sBtn = Instance.new("TextButton")
+			sBtn.AnchorPoint = Vector2.new(1, 0.5)
+			sBtn.Size = UDim2.fromOffset(136, 48)
+			sBtn.Position = UDim2.new(1, -12, 0.5, 0)
+			sBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+			sBtn.Text = ""
+			sBtn.AutoButtonColor = true
+			sBtn.ClipsDescendants = true
+			sBtn.ZIndex = 10
+			sBtn.Parent = row
+			corner(sBtn, 10)
+			stroke(sBtn, Color3.fromRGB(14, 18, 24), 2.8)
+			setGradient(sBtn, Color3.fromRGB(98, 242, 112), Color3.fromRGB(36, 176, 52))
+			addStudOverlay(sBtn, 14, 0.78, 10)
 
-			card.MouseButton1Click:Connect(function()
-				SoundController.PlayClick()
-				selectedIds[inst.InstanceId] = not selectedIds[inst.InstanceId]
-				refreshSummary()
+			local sLbl = Instance.new("TextLabel")
+			sLbl.Size = UDim2.new(1, -10, 1, -6)
+			sLbl.Position = UDim2.fromOffset(5, 3)
+			sLbl.BackgroundTransparency = 1
+			sLbl.FontFace = Constants.GAME_FONT
+			sLbl.Text = "Sell"
+			sLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+			sLbl.TextScaled = true
+			sLbl.ZIndex = 11
+			sLbl.Parent = sBtn
+			textOutline(sLbl, 2.4)
+
+			local instId = inst.InstanceId
+			sBtn.MouseButton1Click:Connect(function()
+				SoundController.PlayBuyMoney()
+				opts.OnAction("SellUnits", { instId })
 			end)
 		end
 
-		refreshSummary()
+		if #allBackpackIds > 0 then
+			summaryLbl.Text = string.format("%d Hero%s  (Total: $%s)", #allBackpackIds, if #allBackpackIds > 1 then "es" else "", Constants.FormatNumber(allBackpackTotalGold))
+			setGradient(sellAllBtn, Color3.fromRGB(255, 108, 72), Color3.fromRGB(214, 44, 44))
+		else
+			summaryLbl.Text = "0 Backpack Heroes"
+			setGradient(sellAllBtn, Color3.fromRGB(128, 134, 152), Color3.fromRGB(82, 88, 104))
+		end
 	end
 
 	return {

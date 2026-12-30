@@ -246,113 +246,291 @@ function Helm.BuildOpenRobloxianHead(ctx: RigContext, pal: RarityPalette, faceSt
 	end
 end
 
--- Sculpted Open-Face Headgear Library (all built with CSG, Cylinders, Wedges matching every portrait!)
+-- Sculpted Open-Face Headgear & Anime Hair Library (properly oversized over 5.9-wide Robloxian Head -> ZERO head poke-through!)
 function Helm.BuildOpenHeadgear(
 	ctx: RigContext,
 	pal: RarityPalette,
-	style: ("IronCap" | "KettleHelm" | "BandanaCap" | "FeatheredCap" | "ArmoredHood" | "HornedHood" | "WingedSallet" | "PointedWitchHat" | "PointedWizardHat" | "HornedWizardHat"),
+	style: ("IronCap" | "KettleHelm" | "BandanaCap" | "FeatheredCap" | "ArmoredHood" | "HornedHood" | "WingedSallet" | "PointedWitchHat" | "PointedWizardHat" | "HornedWizardHat" | "GojoHair" | "ZoroHair" | "GokuHair" | "GutsHair" | "UsoppHair" | "GigachadHair"),
 	hasHalo: boolean?
 )
 	local head = ctx.Head
 	if style == "IronCap" or style == "WingedSallet" then
+		-- Properly oversized dome (7.4 x 5.8 x 7.6) completely enveloping Robloxian Head top!
 		local dome = Instance.new("Part")
 		dome.Shape = Enum.PartType.Ball
-		dome.Size = Vector3.new(6.3, 4.5, 6.5)
-		dome.CFrame = CFrame.new(0, 20.25, 0.15)
+		dome.Size = Vector3.new(7.4, 5.8, 7.6)
+		dome.CFrame = CFrame.new(0, 20.45, 0.15)
 		local cut = Instance.new("Part")
-		cut.Size = Vector3.new(8.2, 4.2, 8.2)
-		cut.CFrame = CFrame.new(0, 17.80, 0.15)
+		cut.Size = Vector3.new(9.4, 4.6, 9.4)
+		cut.CFrame = CFrame.new(0, 17.65, 0.15)
 		ctx:CSGSubtract(head, "SalletDomeCSG", dome, { cut }, pal.Base, false, true)
-		ctx:Cylinder(head, "SalletRim", 0.52, 6.45, 6.45, CFrame.new(0, 20.02, 0) * CFrame.Angles(0, 0, math.rad(90)), pal.Accent, false, false)
-		ctx:Wedge(head, "SalletBrow", Vector3.new(4.2, 0.82, 1.75), CFrame.new(0, 20.15, -3.20), pal.Accent, false, false)
-		ctx:Block(head, "SalletRidge", Vector3.new(1.05, 0.88, 5.2), CFrame.new(0, 22.12, 0.15), pal.Accent, false, false)
+		ctx:Cylinder(head, "SalletRim", 0.58, 7.45, 7.45, CFrame.new(0, 20.12, 0.08) * CFrame.Angles(0, 0, math.rad(90)), pal.Accent, false, false)
+		ctx:Wedge(head, "SalletBrow", Vector3.new(4.8, 0.90, 1.95), CFrame.new(0, 20.32, -3.55), pal.Accent, false, false)
+		ctx:Block(head, "SalletRidge", Vector3.new(1.15, 0.96, 5.8), CFrame.new(0, 23.15, 0.15), pal.Accent, false, false)
 		for _, s in ipairs({ -1, 1 }) do
-			ctx:Block(head, "SalletCheek_" .. s, Vector3.new(0.70, 2.65, 2.35), CFrame.new(s * 2.95, 18.25, -0.30), pal.Base, false, false)
-			ctx:Block(head, "SalletCheekTrim_" .. s, Vector3.new(0.76, 0.32, 2.45), CFrame.new(s * 2.98, 17.0, -0.30), pal.Accent, false, false)
+			ctx:Block(head, "SalletCheek_" .. s, Vector3.new(0.82, 2.85, 2.65), CFrame.new(s * 3.35, 18.45, -0.25), pal.Base, false, false)
+			ctx:Block(head, "SalletCheekTrim_" .. s, Vector3.new(0.88, 0.34, 2.75), CFrame.new(s * 3.38, 17.10, -0.25), pal.Accent, false, false)
 			if style == "WingedSallet" then
-				ctx:PointedSpike(head, "SalletWingA_" .. s, 0.90, 3.75, 0.40, CFrame.new(s * 3.22, 20.35, 0.35) * CFrame.Angles(math.rad(-24), math.rad(s * 16), math.rad(-s * 18)), pal.Accent, false)
-				ctx:PointedSpike(head, "SalletWingB_" .. s, 0.76, 2.85, 0.36, CFrame.new(s * 3.22, 19.45, 0.88) * CFrame.Angles(math.rad(-42), math.rad(s * 16), math.rad(-s * 22)), pal.Base, false, false)
+				ctx:PointedSpike(head, "SalletWingA_" .. s, 0.95, 3.95, 0.42, CFrame.new(s * 3.65, 20.85, 0.35) * CFrame.Angles(math.rad(-24), math.rad(s * 16), math.rad(-s * 18)), pal.Accent, false)
+				ctx:PointedSpike(head, "SalletWingB_" .. s, 0.80, 3.05, 0.38, CFrame.new(s * 3.65, 19.95, 0.88) * CFrame.Angles(math.rad(-42), math.rad(s * 16), math.rad(-s * 22)), pal.Base, false, false)
 			end
 		end
 		if pal.Tier >= 4 then
-			ctx:Block(head, "SalletGem", Vector3.new(0.84, 0.84, 0.48), CFrame.new(0, 21.02, -3.12) * CFrame.Angles(0, 0, math.rad(45)), pal.Neon, true, false)
+			ctx:Block(head, "SalletGem", Vector3.new(0.90, 0.90, 0.52), CFrame.new(0, 21.45, -3.52) * CFrame.Angles(0, 0, math.rad(45)), pal.Neon, true, false)
 		end
 	elseif style == "KettleHelm" then
-		ctx:Cylinder(head, "KettleBrim", 0.52, 8.4, 8.4, CFrame.new(0, 20.0, 0) * CFrame.Angles(0, 0, math.rad(90)), pal.Base, false, true)
-		ctx:Cylinder(head, "KettleBrimEdge", 0.35, 8.65, 8.65, CFrame.new(0, 19.88, 0) * CFrame.Angles(0, 0, math.rad(90)), pal.Accent, false, false)
+		ctx:Cylinder(head, "KettleBrim", 0.55, 9.2, 9.2, CFrame.new(0, 20.22, 0) * CFrame.Angles(0, 0, math.rad(90)), pal.Base, false, true)
+		ctx:Cylinder(head, "KettleBrimEdge", 0.36, 9.45, 9.45, CFrame.new(0, 20.10, 0) * CFrame.Angles(0, 0, math.rad(90)), pal.Accent, false, false)
 		local dome = Instance.new("Part")
 		dome.Shape = Enum.PartType.Ball
-		dome.Size = Vector3.new(6.2, 4.6, 6.2)
-		dome.CFrame = CFrame.new(0, 20.45, 0)
+		dome.Size = Vector3.new(7.4, 5.8, 7.4)
+		dome.CFrame = CFrame.new(0, 20.65, 0)
 		local cut = Instance.new("Part")
-		cut.Size = Vector3.new(8, 4, 8)
-		cut.CFrame = CFrame.new(0, 18.2, 0)
+		cut.Size = Vector3.new(9.2, 4.6, 9.2)
+		cut.CFrame = CFrame.new(0, 17.95, 0)
 		ctx:CSGSubtract(head, "KettleDomeCSG", dome, { cut }, pal.Base, false, true)
-		ctx:Block(head, "KettleCrest", Vector3.new(0.85, 0.65, 5.4), CFrame.new(0, 22.55, 0), pal.Accent, false, false)
+		ctx:Block(head, "KettleCrest", Vector3.new(0.95, 0.72, 6.0), CFrame.new(0, 23.35, 0), pal.Accent, false, false)
 	elseif style == "BandanaCap" or style == "FeatheredCap" then
 		local cap = Instance.new("Part")
 		cap.Shape = Enum.PartType.Ball
-		cap.Size = Vector3.new(6.1, 4.2, 6.4)
-		cap.CFrame = CFrame.new(0, 20.25, 0.1)
+		cap.Size = Vector3.new(7.3, 5.5, 7.5)
+		cap.CFrame = CFrame.new(0, 20.55, 0.1)
 		local cut = Instance.new("Part")
-		cut.Size = Vector3.new(8, 4, 8)
-		cut.CFrame = CFrame.new(0, 18.0, 0.1)
+		cut.Size = Vector3.new(9.2, 4.6, 9.2)
+		cut.CFrame = CFrame.new(0, 17.85, 0.1)
 		ctx:CSGSubtract(head, "CapDomeCSG", cap, { cut }, pal.Base, false, true)
-		ctx:Cylinder(head, "CapBand", 0.72, 6.25, 6.25, CFrame.new(0, 20.15, 0) * CFrame.Angles(0, 0, math.rad(90)), pal.Accent, false, false)
+		ctx:Cylinder(head, "CapBand", 0.78, 7.35, 7.35, CFrame.new(0, 20.30, 0.08) * CFrame.Angles(0, 0, math.rad(90)), pal.Accent, false, false)
 		if style == "FeatheredCap" then
-			ctx:Wedge(head, "RobinCapPeak", Vector3.new(4.4, 1.55, 3.8), CFrame.new(0, 21.85, -0.65), pal.Base, false, false)
-			ctx:PointedSpike(head, "CapFeather", 1.05, 4.15, 0.36, CFrame.new(-3.25, 20.8, 0.45) * CFrame.Angles(math.rad(-20), math.rad(-14), math.rad(28)), pal.Accent, false)
+			ctx:Wedge(head, "RobinCapPeak", Vector3.new(4.8, 1.65, 4.2), CFrame.new(0, 22.35, -0.65), pal.Base, false, false)
+			ctx:PointedSpike(head, "CapFeather", 1.05, 4.25, 0.38, CFrame.new(-3.65, 21.1, 0.45) * CFrame.Angles(math.rad(-20), math.rad(-14), math.rad(28)), pal.Accent, false)
 		end
 	elseif style == "ArmoredHood" or style == "HornedHood" then
 		local hoodBall = Instance.new("Part")
 		hoodBall.Shape = Enum.PartType.Ball
-		hoodBall.Size = Vector3.new(6.8, 6.4, 7.2)
-		hoodBall.CFrame = CFrame.new(0, 18.85, 0.45)
+		hoodBall.Size = Vector3.new(7.6, 7.0, 8.0)
+		hoodBall.CFrame = CFrame.new(0, 19.05, 0.45)
 		local hoodFaceCut = Instance.new("Part")
-		hoodFaceCut.Size = Vector3.new(5.1, 4.9, 5.5)
-		hoodFaceCut.CFrame = CFrame.new(0, 18.30, -2.55)
+		hoodFaceCut.Size = Vector3.new(5.4, 5.1, 5.8)
+		hoodFaceCut.CFrame = CFrame.new(0, 18.30, -2.75)
 		local hoodBotCut = Instance.new("Part")
-		hoodBotCut.Size = Vector3.new(8.5, 4.0, 8.5)
+		hoodBotCut.Size = Vector3.new(9.2, 4.2, 9.2)
 		hoodBotCut.CFrame = CFrame.new(0, 14.25, 0.45)
 		ctx:CSGSubtract(head, "ArmoredHoodCSG", hoodBall, { hoodFaceCut, hoodBotCut }, pal.Base, false, true)
-		ctx:Wedge(head, "HoodPeakFront", Vector3.new(5.2, 1.55, 2.75), CFrame.new(0, 21.85, -2.35), pal.Base, false, false)
-		ctx:Block(head, "HoodGoldBrow", Vector3.new(6.15, 0.55, 0.85), CFrame.new(0, 20.85, -3.05), pal.Accent, false, false)
+		ctx:Wedge(head, "HoodPeakFront", Vector3.new(5.6, 1.65, 2.95), CFrame.new(0, 22.35, -2.45), pal.Base, false, false)
+		ctx:Block(head, "HoodGoldBrow", Vector3.new(6.65, 0.58, 0.90), CFrame.new(0, 21.15, -3.25), pal.Accent, false, false)
 		for _, s in ipairs({ -1, 1 }) do
-			ctx:Block(head, "HoodArmorCheek_" .. s, Vector3.new(0.75, 5.1, 2.35), CFrame.new(s * 2.95, 18.45, -1.65), pal.Base, false, false)
-			ctx:Block(head, "HoodGoldBorder_" .. s, Vector3.new(0.40, 5.1, 0.48), CFrame.new(s * 3.15, 18.45, -2.75), pal.Accent, false, false)
+			ctx:Block(head, "HoodArmorCheek_" .. s, Vector3.new(0.85, 5.2, 2.55), CFrame.new(s * 3.25, 18.55, -1.75), pal.Base, false, false)
+			ctx:Block(head, "HoodGoldBorder_" .. s, Vector3.new(0.42, 5.2, 0.50), CFrame.new(s * 3.45, 18.55, -2.92), pal.Accent, false, false)
 		end
-		ctx:Wedge(head, "HoodBackTail", Vector3.new(4.6, 2.6, 3.2), CFrame.new(0, 19.8, 4.05) * CFrame.Angles(math.rad(-26), math.rad(180), 0), pal.Base, false, false)
+		ctx:Wedge(head, "HoodBackTail", Vector3.new(4.8, 2.8, 3.4), CFrame.new(0, 20.0, 4.35) * CFrame.Angles(math.rad(-26), math.rad(180), 0), pal.Base, false, false)
 		if style == "HornedHood" then
 			for _, s in ipairs({ -1, 1 }) do
-				ctx:Cylinder(head, "HoodHorn1_" .. s, 1.55, 1.15, 1.15, CFrame.new(s * 3.25, 21.1, -0.3) * CFrame.Angles(math.rad(10), 0, math.rad(90 - s * 42)), pal.Dark, false, false)
-				ctx:PointedSpike(head, "HoodHornTip_" .. s, 0.92, 2.45, 0.92, CFrame.new(s * 4.05, 21.75, -0.45) * CFrame.Angles(math.rad(14), 0, math.rad(-s * 24)), pal.Neon, pal.Tier >= 6)
+				ctx:Cylinder(head, "HoodHorn1_" .. s, 1.55, 1.15, 1.15, CFrame.new(s * 3.55, 21.4, -0.3) * CFrame.Angles(math.rad(10), 0, math.rad(90 - s * 42)), pal.Dark, false, false)
+				ctx:PointedSpike(head, "HoodHornTip_" .. s, 0.92, 2.45, 0.92, CFrame.new(s * 4.35, 22.05, -0.45) * CFrame.Angles(math.rad(14), 0, math.rad(-s * 24)), pal.Neon, pal.Tier >= 6)
 			end
 		elseif pal.Tier >= 3 then
-			ctx:PointedSpike(head, "HoodFeather", 1.05, 4.25, 0.38, CFrame.new(-3.40, 20.5, 0.35) * CFrame.Angles(math.rad(-22), math.rad(-15), math.rad(28)), pal.Accent, false)
+			ctx:PointedSpike(head, "HoodFeather", 1.05, 4.25, 0.38, CFrame.new(-3.75, 20.8, 0.35) * CFrame.Angles(math.rad(-22), math.rad(-15), math.rad(28)), pal.Accent, false)
 		end
 	elseif style == "PointedWitchHat" or style == "PointedWizardHat" or style == "HornedWizardHat" then
 		-- Iconic Sculpted Classic-Stud Pointed Witch / Wizard Hat (Brim + Gold Buckle Band + Multi-Tier Bent Cone!)
-		local hatY = 20.45
-		ctx:Cylinder(head, "MageHatBrim", 0.50, 11.4, 11.4, CFrame.new(0, hatY, 0.1) * CFrame.Angles(math.rad(-4), 0, math.rad(90)), pal.Base, false, true)
-		ctx:Cylinder(head, "MageHatBrimGold", 0.34, 11.65, 11.65, CFrame.new(0, hatY - 0.08, 0.1) * CFrame.Angles(math.rad(-4), 0, math.rad(90)), pal.Accent, false, false)
-		ctx:Cylinder(head, "MageHatBand", 0.85, 6.45, 6.45, CFrame.new(0, hatY + 0.65, 0.1) * CFrame.Angles(0, 0, math.rad(90)), pal.Dark, false, false)
-		ctx:Block(head, "MageHatBuckle", Vector3.new(1.55, 1.05, 0.52), CFrame.new(0, hatY + 0.72, -3.15), pal.Accent, false, false)
-		ctx:Block(head, "MageHatBuckleGem", Vector3.new(0.75, 0.75, 0.62), CFrame.new(0, hatY + 0.72, -3.22) * CFrame.Angles(0, 0, math.rad(45)), pal.Neon, pal.Tier >= 4, false)
-		-- 3 Bent Tapered Cone Tiers + Pointed Bent Tip!
-		ctx:Cylinder(head, "MageCone1", 1.75, 5.5, 5.5, CFrame.new(0, hatY + 1.85, 0.25) * CFrame.Angles(math.rad(-8), 0, math.rad(90)), pal.Base, false, true)
-		ctx:Cylinder(head, "MageCone2", 1.75, 3.8, 3.8, CFrame.new(0.25, hatY + 3.25, 0.65) * CFrame.Angles(math.rad(-18), 0, math.rad(82)), pal.Base, false, true)
-		ctx:PointedSpike(head, "MageConeTip", 2.95, 2.85, 2.95, CFrame.new(0.65, hatY + 4.15, 1.25) * CFrame.Angles(math.rad(-28), 0, math.rad(-16)), pal.Accent, false)
+		local hatY = 20.65
+		ctx:Cylinder(head, "MageHatBrim", 0.52, 11.8, 11.8, CFrame.new(0, hatY, 0.1) * CFrame.Angles(math.rad(-4), 0, math.rad(90)), pal.Base, false, true)
+		ctx:Cylinder(head, "MageHatBrimGold", 0.34, 12.05, 12.05, CFrame.new(0, hatY - 0.08, 0.1) * CFrame.Angles(math.rad(-4), 0, math.rad(90)), pal.Accent, false, false)
+		ctx:Cylinder(head, "MageHatBand", 0.90, 7.15, 7.15, CFrame.new(0, hatY + 0.65, 0.1) * CFrame.Angles(0, 0, math.rad(90)), pal.Dark, false, false)
+		ctx:Block(head, "MageHatBuckle", Vector3.new(1.65, 1.08, 0.55), CFrame.new(0, hatY + 0.72, -3.52), pal.Accent, false, false)
+		ctx:Block(head, "MageHatBuckleGem", Vector3.new(0.78, 0.78, 0.64), CFrame.new(0, hatY + 0.72, -3.58) * CFrame.Angles(0, 0, math.rad(45)), pal.Neon, pal.Tier >= 4, false)
+		ctx:Cylinder(head, "MageCone1", 1.85, 5.9, 5.9, CFrame.new(0, hatY + 1.92, 0.25) * CFrame.Angles(math.rad(-8), 0, math.rad(90)), pal.Base, false, true)
+		ctx:Cylinder(head, "MageCone2", 1.85, 4.1, 4.1, CFrame.new(0.25, hatY + 3.35, 0.65) * CFrame.Angles(math.rad(-18), 0, math.rad(82)), pal.Base, false, true)
+		ctx:PointedSpike(head, "MageConeTip", 3.05, 2.95, 3.05, CFrame.new(0.65, hatY + 4.30, 1.25) * CFrame.Angles(math.rad(-28), 0, math.rad(-16)), pal.Accent, false)
 		if style == "HornedWizardHat" then
 			for _, s in ipairs({ -1, 1 }) do
-				ctx:Cylinder(head, "WizHorn1_" .. s, 1.55, 1.15, 1.15, CFrame.new(s * 3.15, hatY + 1.35, -0.3) * CFrame.Angles(math.rad(10), 0, math.rad(90 - s * 45)), pal.Dark, false, false)
-				ctx:PointedSpike(head, "WizHornTip_" .. s, 0.92, 2.45, 0.92, CFrame.new(s * 3.95, hatY + 2.05, -0.45) * CFrame.Angles(math.rad(14), 0, math.rad(-s * 22)), pal.Neon, true)
+				ctx:Cylinder(head, "WizHorn1_" .. s, 1.55, 1.15, 1.15, CFrame.new(s * 3.45, hatY + 1.45, -0.3) * CFrame.Angles(math.rad(10), 0, math.rad(90 - s * 45)), pal.Dark, false, false)
+				ctx:PointedSpike(head, "WizHornTip_" .. s, 0.92, 2.45, 0.92, CFrame.new(s * 4.25, hatY + 2.15, -0.45) * CFrame.Angles(math.rad(14), 0, math.rad(-s * 22)), pal.Neon, true)
 			end
+		end
+
+	elseif style == "GojoHair" then
+		-- Iconic Satoru Gojo: Sleek Black Blindfold + Tall Fluffy Spiky White Anime Hair!
+		local whiteHair = Color3.fromRGB(246, 248, 255)
+		local shadeWhite = Color3.fromRGB(224, 232, 248)
+		-- Sleek Black Blindfold wrapped cleanly across eyes!
+		ctx:Cylinder(head, "GojoBlindfold", 1.45, 6.28, 6.28, CFrame.new(0, 19.05, 0) * CFrame.Angles(0, 0, math.rad(90)), Color3.fromRGB(16, 18, 24), false, false)
+		-- Full Hair Volume Base
+		ctx:Block(head, "GojoHairCrown", Vector3.new(6.6, 2.2, 6.6), CFrame.new(0, 21.35, 0.25), whiteHair, false, false)
+		ctx:Block(head, "GojoHairBack", Vector3.new(6.4, 4.4, 2.0), CFrame.new(0, 19.25, 2.65), shadeWhite, false, false)
+		for _, s in ipairs({ -1, 1 }) do
+			ctx:Block(head, "GojoHairSide_" .. s, Vector3.new(1.25, 2.8, 3.6), CFrame.new(s * 3.15, 20.15, 0.65), shadeWhite, false, false)
+		end
+		-- 12 Dramatic Upward & Outward Spiky White Anime Hair Tufts!
+		local spikes = {
+			{ x =  0.0, y = 23.6, z = -1.6, w = 1.65, h = 3.2, p = -18, r =  0 },
+			{ x = -1.7, y = 23.4, z = -1.3, w = 1.55, h = 2.9, p = -14, r =  22 },
+			{ x =  1.7, y = 23.4, z = -1.3, w = 1.55, h = 2.9, p = -14, r = -22 },
+			{ x = -3.0, y = 22.6, z = -0.3, w = 1.45, h = 2.7, p =  -4, r =  38 },
+			{ x =  3.0, y = 22.6, z = -0.3, w = 1.45, h = 2.7, p =  -4, r = -38 },
+			{ x =  0.0, y = 24.0, z =  0.2, w = 1.85, h = 3.5, p =   4, r =  0 },
+			{ x = -1.8, y = 23.7, z =  0.8, w = 1.65, h = 3.1, p =  12, r =  26 },
+			{ x =  1.8, y = 23.7, z =  0.8, w = 1.65, h = 3.1, p =  12, r = -26 },
+			{ x =  0.0, y = 23.2, z =  2.1, w = 1.75, h = 2.8, p =  28, r =  0 },
+			{ x = -2.4, y = 22.4, z =  2.1, w = 1.50, h = 2.5, p =  26, r =  34 },
+			{ x =  2.4, y = 22.4, z =  2.1, w = 1.50, h = 2.5, p =  26, r = -34 },
+		}
+		for i, sp in ipairs(spikes) do
+			ctx:PointedSpike(head, "GojoSpike_" .. i, sp.w, sp.h, sp.w, CFrame.new(sp.x, sp.y, sp.z) * CFrame.Angles(math.rad(sp.p), 0, math.rad(sp.r)), if i % 2 == 0 then shadeWhite else whiteHair, false)
+		end
+
+	elseif style == "ZoroHair" then
+		-- Iconic Roronoa Zoro: Short Spiky Emerald-Green Marimo Anime Hair!
+		local green = Color3.fromRGB(64, 184, 82)
+		local darkGreen = Color3.fromRGB(42, 138, 58)
+		ctx:Block(head, "ZoroCrown", Vector3.new(6.6, 2.0, 6.6), CFrame.new(0, 21.15, 0.25), green, false, false)
+		ctx:Block(head, "ZoroBack", Vector3.new(6.4, 3.8, 1.8), CFrame.new(0, 19.35, 2.65), darkGreen, false, false)
+		for _, s in ipairs({ -1, 1 }) do
+			ctx:Block(head, "ZoroSide_" .. s, Vector3.new(1.15, 2.8, 3.4), CFrame.new(s * 3.15, 19.85, 0.65), darkGreen, false, false)
+		end
+		-- Short dense green anime spikes sweeping slightly forward across brow & crown!
+		local spikes = {
+			{ x =  0.0, y = 21.2, z = -3.1, w = 1.35, h = 1.9, p = -112, r =  0 },
+			{ x = -1.6, y = 21.3, z = -2.9, w = 1.30, h = 1.8, p = -108, r =  18 },
+			{ x =  1.6, y = 21.3, z = -2.9, w = 1.30, h = 1.8, p = -108, r = -18 },
+			{ x =  0.0, y = 22.8, z = -1.1, w = 1.75, h = 2.1, p =  -24, r =  0 },
+			{ x = -2.0, y = 22.6, z = -0.6, w = 1.60, h = 2.0, p =  -18, r =  28 },
+			{ x =  2.0, y = 22.6, z = -0.6, w = 1.60, h = 2.0, p =  -18, r = -28 },
+			{ x =  0.0, y = 22.9, z =  0.9, w = 1.85, h = 2.2, p =   14, r =  0 },
+			{ x = -2.2, y = 22.4, z =  1.4, w = 1.55, h = 1.9, p =   22, r =  32 },
+			{ x =  2.2, y = 22.4, z =  1.4, w = 1.55, h = 1.9, p =   22, r = -32 },
+			{ x =  0.0, y = 22.3, z =  2.5, w = 1.70, h = 1.9, p =   38, r =  0 },
+		}
+		for i, sp in ipairs(spikes) do
+			ctx:PointedSpike(head, "ZoroSpike_" .. i, sp.w, sp.h, sp.w, CFrame.new(sp.x, sp.y, sp.z) * CFrame.Angles(math.rad(sp.p), 0, math.rad(sp.r)), if i % 3 == 0 then darkGreen else green, false)
+		end
+
+	elseif style == "GokuHair" then
+		-- Iconic Goku: Huge Wild Jet-Black Saiyan Spiky Hair (Big signature angled side spikes + crown!)
+		local jet = Color3.fromRGB(18, 20, 26)
+		local gloss = Color3.fromRGB(34, 38, 48)
+		ctx:Block(head, "GokuBase", Vector3.new(6.7, 2.2, 6.7), CFrame.new(0, 21.25, 0.25), jet, false, false)
+		ctx:Block(head, "GokuBack", Vector3.new(6.5, 4.4, 2.2), CFrame.new(0, 19.25, 2.75), jet, false, false)
+		-- Signature HUGE dramatic Saiyan spikes jutting out left, right, top & front bangs!
+		local spikes = {
+			-- Sharp hanging forehead bangs
+			{ x = -0.9, y = 20.6, z = -3.3, w = 1.25, h = 2.4, p = -148, r =  14 },
+			{ x =  1.1, y = 20.7, z = -3.3, w = 1.20, h = 2.2, p = -152, r = -12 },
+			-- Massive RIGHT-jutting signature spikes (3 big tiers!)
+			{ x =  4.4, y = 22.4, z =  0.2, w = 1.95, h = 4.6, p =   0, r = -62 },
+			{ x =  4.6, y = 20.5, z =  0.6, w = 1.85, h = 4.2, p =   6, r = -82 },
+			{ x =  3.9, y = 18.8, z =  1.2, w = 1.65, h = 3.4, p =  14, r = -102 },
+			-- Massive LEFT-jutting signature spikes (3 big tiers!)
+			{ x = -4.3, y = 22.2, z =  0.3, w = 1.90, h = 4.3, p =   0, r =  66 },
+			{ x = -4.4, y = 20.3, z =  0.7, w = 1.80, h = 3.9, p =   6, r =  86 },
+			{ x = -3.6, y = 18.6, z =  1.3, w = 1.55, h = 3.2, p =  14, r =  104 },
+			-- Towering Top Crown Spikes
+			{ x =  0.0, y = 24.4, z =  0.0, w = 2.05, h = 4.4, p =   6, r =  -8 },
+			{ x = -1.9, y = 23.8, z =  0.4, w = 1.85, h = 3.8, p =  10, r =  28 },
+			{ x =  1.9, y = 23.9, z =  0.4, w = 1.85, h = 3.9, p =  10, r = -28 },
+		}
+		for i, sp in ipairs(spikes) do
+			ctx:PointedSpike(head, "GokuSpike_" .. i, sp.w, sp.h, sp.w, CFrame.new(sp.x, sp.y, sp.z) * CFrame.Angles(math.rad(sp.p), 0, math.rad(sp.r)), if i == 9 or i == 3 then gloss else jet, false)
+		end
+
+	elseif style == "GutsHair" then
+		-- Iconic Guts: Razor-Sharp Swept-Back Jet-Black Spiky Hair + Iconic White Streak Lock!
+		local jet = Color3.fromRGB(22, 24, 30)
+		local streak = Color3.fromRGB(238, 242, 250)
+		ctx:Block(head, "GutsCrown", Vector3.new(6.6, 2.0, 6.7), CFrame.new(0, 21.15, 0.25), jet, false, false)
+		ctx:Block(head, "GutsBack", Vector3.new(6.4, 4.0, 2.0), CFrame.new(0, 19.35, 2.65), jet, false, false)
+		for _, s in ipairs({ -1, 1 }) do
+			ctx:Block(head, "GutsSide_" .. s, Vector3.new(1.15, 2.9, 3.4), CFrame.new(s * 3.15, 19.85, 0.65), jet, false, false)
+		end
+		local spikes = {
+			{ x =  0.0, y = 23.2, z = -1.2, w = 1.55, h = 2.8, p =  24, r =   0 },
+			{ x = -1.7, y = 23.0, z = -1.0, w = 1.45, h = 2.6, p =  22, r =  18 },
+			{ x =  1.7, y = 23.0, z = -1.0, w = 1.45, h = 2.6, p =  22, r = -18 },
+			{ x =  0.0, y = 23.5, z =  0.6, w = 1.75, h = 3.1, p =  34, r =   0 },
+			{ x = -2.2, y = 22.8, z =  0.8, w = 1.55, h = 2.8, p =  30, r =  30 },
+			{ x =  2.2, y = 22.8, z =  0.8, w = 1.55, h = 2.8, p =  30, r = -30 },
+			{ x =  0.0, y = 22.6, z =  2.6, w = 1.75, h = 2.9, p =  52, r =   0 },
+			{ x = -2.0, y = 22.2, z =  2.5, w = 1.50, h = 2.6, p =  48, r =  26 },
+			{ x =  2.0, y = 22.2, z =  2.5, w = 1.50, h = 2.6, p =  48, r = -26 },
+		}
+		for i, sp in ipairs(spikes) do
+			ctx:PointedSpike(head, "GutsSpike_" .. i, sp.w, sp.h, sp.w, CFrame.new(sp.x, sp.y, sp.z) * CFrame.Angles(math.rad(sp.p), 0, math.rad(sp.r)), jet, false)
+		end
+		-- Signature Guts Berserker white front lock!
+		ctx:PointedSpike(head, "GutsWhiteStreak", 0.95, 2.35, 0.95, CFrame.new(1.15, 21.15, -3.15) * CFrame.Angles(math.rad(-135), 0, math.rad(-14)), streak, false)
+
+	elseif style == "UsoppHair" then
+		-- Iconic Usopp: Fluffy Curly/Kribo Black Hair Tied Back in Ponytail ("Kribo Kekuncir") + Sniper Goggles Bandana!
+		local curlyBlack = Color3.fromRGB(22, 20, 22)
+		local bandanaCol = Color3.fromRGB(118, 138, 62)
+		local goggleGold = Color3.fromRGB(246, 202, 54)
+		local goggleGlass = Color3.fromRGB(92, 232, 255)
+		-- Fluffy curly/kribo clusters around head!
+		local puffs = {
+			{ x =  0.0, y = 22.0, z =  0.2, s = 3.8 },
+			{ x = -2.3, y = 21.4, z = -0.5, s = 3.2 },
+			{ x =  2.3, y = 21.4, z = -0.5, s = 3.2 },
+			{ x = -3.0, y = 19.6, z =  0.6, s = 3.1 },
+			{ x =  3.0, y = 19.6, z =  0.6, s = 3.1 },
+			{ x = -2.4, y = 21.2, z =  1.8, s = 3.3 },
+			{ x =  2.4, y = 21.2, z =  1.8, s = 3.3 },
+			{ x =  0.0, y = 21.5, z =  2.3, s = 3.6 },
+			{ x =  0.0, y = 19.5, z =  2.8, s = 3.4 },
+			{ x = -1.6, y = 22.4, z =  1.0, s = 2.9 },
+			{ x =  1.6, y = 22.4, z =  1.0, s = 2.9 },
+		}
+		for i, pf in ipairs(puffs) do
+			local b = Instance.new("Part")
+			b.Name = "UsoppCurl_" .. i
+			b.Shape = Enum.PartType.Ball
+			b.Size = Vector3.new(pf.s, pf.s, pf.s)
+			b.CFrame = CFrame.new(pf.x, pf.y, pf.z)
+			b.Color = curlyBlack
+			b.Material = Enum.Material.SmoothPlastic
+			b.Anchored = true; b.CanCollide = false; b.CanTouch = false; b.Massless = true
+			b.Parent = ctx.Model
+			ctx:Register(head, b)
+		end
+		-- Tied Ponytail ("Kekuncir") at the back with yellow tie band!
+		ctx:Cylinder(head, "UsoppTie", 0.55, 2.25, 2.25, CFrame.new(0, 19.1, 4.15) * CFrame.Angles(math.rad(90), 0, 0), goggleGold, false, false)
+		for i, pt in ipairs({
+			{ y = 18.7, z = 5.1, s = 2.6 },
+			{ y = 17.6, z = 5.8, s = 2.9 },
+			{ y = 16.4, z = 6.1, s = 2.5 },
+			{ y = 17.9, z = 5.0, s = 2.2 },
+		}) do
+			local pb = Instance.new("Part")
+			pb.Name = "UsoppPonytail_" .. i
+			pb.Shape = Enum.PartType.Ball
+			pb.Size = Vector3.new(pt.s, pt.s, pt.s)
+			pb.CFrame = CFrame.new(0, pt.y, pt.z)
+			pb.Color = curlyBlack
+			pb.Material = Enum.Material.SmoothPlastic
+			pb.Anchored = true; pb.CanCollide = false; pb.CanTouch = false; pb.Massless = true
+			pb.Parent = ctx.Model
+			ctx:Register(head, pb)
+		end
+		-- Olive Bandana + Twin Golden Sniper Goggles on forehead!
+		ctx:Cylinder(head, "UsoppBandana", 0.92, 6.48, 6.48, CFrame.new(0, 20.55, 0) * CFrame.Angles(0, 0, math.rad(90)), bandanaCol, false, false)
+		for _, s in ipairs({ -1, 1 }) do
+			ctx:Cylinder(head, "GoggleRim_" .. s, 0.75, 1.65, 1.65, CFrame.new(s * 1.12, 20.68, -3.22) * CFrame.Angles(0, math.rad(90), 0), goggleGold, false, false)
+			ctx:Cylinder(head, "GoggleLens_" .. s, 0.82, 1.25, 1.25, CFrame.new(s * 1.12, 20.68, -3.26) * CFrame.Angles(0, math.rad(90), 0), goggleGlass, true, false)
+		end
+
+	elseif style == "GigachadHair" then
+		-- Sculpted Sleek Dark Swept-Back Gigachad Hair (no condom cap!)
+		local chadDark = Color3.fromRGB(24, 22, 24)
+		ctx:Block(head, "ChadCrown", Vector3.new(6.6, 2.2, 6.8), CFrame.new(0, 21.35, 0.35), chadDark, false, false)
+		ctx:Wedge(head, "ChadPompadour", Vector3.new(6.2, 1.8, 4.4), CFrame.new(0, 22.85, -0.45) * CFrame.Angles(0, math.rad(180), 0), chadDark, false, false)
+		ctx:Block(head, "ChadBack", Vector3.new(6.4, 4.2, 1.8), CFrame.new(0, 19.35, 2.75), chadDark, false, false)
+		for _, s in ipairs({ -1, 1 }) do
+			ctx:Block(head, "ChadSide_" .. s, Vector3.new(1.1, 3.0, 3.6), CFrame.new(s * 3.15, 19.95, 0.65), chadDark, false, false)
 		end
 	end
 
-	-- Optional Floating CSG Head Halo Ring (for Secret Void Reaver / Abyss Witch!)
+	-- Optional Floating CSG Head Halo Ring (for Secret Void Reaver / Abyss Witch / Galactic!)
 	if hasHalo then
-		local hCF = CFrame.new(0, 23.6, 0)
+		local hCF = CFrame.new(0, 24.4, 0)
 		local ho = Instance.new("Part"); ho.Shape = Enum.PartType.Cylinder; ho.Size = Vector3.new(0.32, 5.8, 5.8); ho.CFrame = hCF * CFrame.Angles(0, 0, math.rad(90))
 		local hc = Instance.new("Part"); hc.Shape = Enum.PartType.Cylinder; hc.Size = Vector3.new(1.0, 4.9, 4.9); hc.CFrame = hCF * CFrame.Angles(0, 0, math.rad(90))
 		ctx:CSGSubtract(head, "HeadFloatHaloCSG", ho, { hc }, pal.Neon, true, false)

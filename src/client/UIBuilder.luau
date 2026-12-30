@@ -12,6 +12,7 @@ local Constants = require(Shared:WaitForChild("Constants"))
 local Leaders = require(Shared:WaitForChild("Leaders"))
 local Traits = require(Shared:WaitForChild("Traits"))
 local Units = require(Shared:WaitForChild("Units"))
+local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 local SprintController = require(script.Parent:WaitForChild("SprintController"))
 local RewardsAndOfflineUI = require(script.Parent:WaitForChild("RewardsAndOfflineUI"))
@@ -3306,10 +3307,17 @@ function UIBuilder.Create(callbacks: {
 						corner(tile, 12)
 						borderStroke(tile, if isEquippedW then Color3.fromRGB(255, 212, 72) else Color3.fromRGB(162, 134, 96), if isEquippedW then 3.2 else 2.5)
 
-						local wImg = Instance.new("ImageLabel")
-						wImg.Size = UDim2.new(1, -16, 0, 52); wImg.Position = UDim2.new(0, 8, 0, 8)
-						wImg.BackgroundTransparency = 1; wImg.Image = wDef.Icon; wImg.ScaleType = Enum.ScaleType.Fit
-						wImg.ZIndex = 9; wImg.Parent = tile
+						local wWrap = Instance.new("Frame")
+						wWrap.Size = UDim2.new(1, -14, 0, 56); wWrap.Position = UDim2.new(0, 7, 0, 6)
+						wWrap.BackgroundTransparency = 1; wWrap.ZIndex = 9; wWrap.Parent = tile
+						if wDef.Shape == "Fist" then
+							local wImg = Instance.new("ImageLabel")
+							wImg.Size = UDim2.fromScale(1, 1); wImg.BackgroundTransparency = 1
+							wImg.Image = wDef.Icon; wImg.ScaleType = Enum.ScaleType.Fit
+							wImg.ZIndex = 9; wImg.Parent = wWrap
+						else
+							WeaponModels.MountViewport(wWrap, wId, 9)
+						end
 
 						local nm = Instance.new("TextLabel")
 						nm.Size = UDim2.new(1, -8, 0, 20); nm.Position = UDim2.new(0, 4, 1, -24)
@@ -3547,14 +3555,25 @@ function UIBuilder.Create(callbacks: {
 					slotStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 					slotStroke.Parent = slot
 
-					local wIco = Instance.new("ImageLabel")
-					wIco.Size = UDim2.fromOffset(36, 36)
-					wIco.Position = UDim2.new(0.5, -18, 0, 6)
-					wIco.BackgroundTransparency = 1
-					wIco.Image = weaponDef.Icon
-					wIco.ScaleType = Enum.ScaleType.Fit
-					wIco.ZIndex = 3
-					wIco.Parent = slot
+					local wSlotWrap = Instance.new("Frame")
+					wSlotWrap.Size = UDim2.fromOffset(44, 42)
+					wSlotWrap.Position = UDim2.new(0.5, -22, 0, 3)
+					wSlotWrap.BackgroundTransparency = 1
+					wSlotWrap.ZIndex = 3
+					wSlotWrap.Parent = slot
+
+					if weaponDef.Shape == "Fist" then
+						local wIco = Instance.new("ImageLabel")
+						wIco.Size = UDim2.fromOffset(36, 36)
+						wIco.Position = UDim2.new(0.5, -18, 0.5, -18)
+						wIco.BackgroundTransparency = 1
+						wIco.Image = weaponDef.Icon
+						wIco.ScaleType = Enum.ScaleType.Fit
+						wIco.ZIndex = 3
+						wIco.Parent = wSlotWrap
+					else
+						WeaponModels.MountViewport(wSlotWrap, weaponId, 3)
+					end
 
 					local nm = Instance.new("TextLabel")
 					nm.Size = UDim2.new(1, -6, 0, 18)

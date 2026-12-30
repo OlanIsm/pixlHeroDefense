@@ -10,9 +10,11 @@ local UserInputService = game:GetService("UserInputService")
 local Workspace = game:GetService("Workspace")
 
 local Shared = ReplicatedStorage:WaitForChild("Shared")
+local Constants = require(Shared:WaitForChild("Constants"))
 local HeroModels = require(Shared:WaitForChild("HeroModels"))
 local Traits = require(Shared:WaitForChild("Traits"))
 local Units = require(Shared:WaitForChild("Units"))
+local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
@@ -577,7 +579,8 @@ local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 	heldModel = hero
 end
 
--- Attach a crisp 3D Classic-Stud Weapon (Sword / Greatsword / Battleaxe / Scythe) to the player's Right Hand when Slot 1 is equipped!
+-- Attach a crisp 3D Classic-Stud Weapon (Sword / Greatsword / Battleaxe / Scythe) directly into the player's Right Hand!
+-- Positioned cleanly at hand.CFrame * holdC0 BEFORE welding with WeldConstraints (100% bulletproof on modern R15 AnimationConstraint & R6!)
 local function attachHeldWeaponToAvatar(weaponId: string)
 	clearHeldVisual()
 	local wDef = Constants.WEAPONS[weaponId]
@@ -588,73 +591,63 @@ local function attachHeldWeaponToAvatar(weaponId: string)
 	if not hand or not hand:IsA("BasePart") then return end
 
 	local isR15 = (hand.Name == "RightHand")
-	local mdl = Instance.new("Model")
+	local mdl = WeaponModels.Build(weaponId)
+	if not mdl or not mdl.PrimaryPart then return end
 	mdl.Name = "AvatarHeldWeapon"
-	mdl:SetAttribute("WeaponId", weaponId)
+
+	-- Play native ToolNone hold animation so right arm stays naturally raised holding the blade out in front!
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local animator = if hum then hum:FindFirstChildOfClass("Animator") else nil
+	if hum and not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = hum
+	end
+	if animator then
+		local anim = Instance.new("Animation")
+		anim.AnimationId = if isR15 then R15_TOOL_HOLD_ANIM else R6_TOOL_HOLD_ANIM
+		local ok, track = pcall(function()
+			return (animator :: Animator):LoadAnimation(anim)
+		end)
+		anim:Destroy()
+		if ok and track then
+			track.Priority = Enum.AnimationPriority.Action
+			track.Looped = true
+			track:Play(0.08)
+			heldAnimTrack = track
+		end
+	end
+
+	-- Position the ENTIRE weapon cleanly at the player's hand BEFORE welding so zero offset or void fall can ever happen!
+	local grip = mdl.PrimaryPart
+	local holdC0 = if isR15
+		then CFrame.new(0, -0.18, -0.12) * CFrame.Angles(math.rad(-82), 0, 0)
+		else CFrame.new(0, -0.95, -0.18) * CFrame.Angles(math.rad(-82), 0, 0)
+	local targetGripCF = hand.CFrame * holdC0
+	mdl:PivotTo(targetGripCF)
 
 	local parts: { BasePart } = {}
-	local function addWPart(name: string, sz: Vector3, cf: CFrame, col: Color3, mat: Enum.Material?, shape: Enum.PartType?): Part
-		local p = Instance.new("Part")
-		p.Name = name
-		if shape then p.Shape = shape end
-		p.Size = sz
-		p.CFrame = cf
-		p.Color = col
-		p.Material = mat or Enum.Material.Plastic
-		if p.Material == Enum.Material.Plastic then
-			p.TopSurface = Enum.SurfaceType.Studs
-			p.BottomSurface = Enum.SurfaceType.Inlet
-		end
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.Massless = true
-		p.CastShadow = false
-		p.Parent = mdl
-		table.insert(parts, p)
-		return p
-	end
-
-	local grip = addWPart("Grip", Vector3.new(0.24, 1.05, 0.24), CFrame.new(0, 0, 0), Color3.fromRGB(72, 46, 28))
-	addWPart("Pommel", Vector3.new(0.36, 0.36, 0.36), CFrame.new(0, -0.58, 0), wDef.Accent, Enum.Material.Neon, Enum.PartType.Ball)
-
-	if wDef.Shape == "Axe" then
-		addWPart("Shaft", Vector3.new(0.22, 3.2, 0.22), CFrame.new(0, 1.6, 0), Color3.fromRGB(88, 62, 42))
-		addWPart("AxeHead", Vector3.new(0.26, 1.35, 1.55), CFrame.new(0, 2.75, -0.42), wDef.Color)
-		addWPart("AxeEdge", Vector3.new(0.14, 1.48, 0.38), CFrame.new(0, 2.75, -1.16), wDef.Accent, Enum.Material.Neon)
-	elseif wDef.Shape == "Scythe" then
-		addWPart("Shaft", Vector3.new(0.20, 4.4, 0.20), CFrame.new(0, 2.1, 0), wDef.Color)
-		addWPart("ScytheBlade1", Vector3.new(0.18, 0.72, 2.45), CFrame.new(0, 4.05, -1.18) * CFrame.Angles(math.rad(-14), 0, 0), wDef.Accent, Enum.Material.Neon)
-		addWPart("ScytheTip", Vector3.new(0.14, 0.45, 1.25), CFrame.new(0, 3.55, -2.35) * CFrame.Angles(math.rad(-42), 0, 0), wDef.Accent, Enum.Material.Neon)
-	else
-		local isGreat = (wDef.Shape == "Greatsword")
-		local bLen = if isGreat then 3.9 else 2.85
-		local bWid = if isGreat then 0.62 else 0.42
-		addWPart("Guard", Vector3.new(0.32, 0.24, bWid * 2.4), CFrame.new(0, 0.56, 0), wDef.Accent)
-		addWPart("Blade", Vector3.new(0.18, bLen, bWid), CFrame.new(0, 0.66 + bLen * 0.5, 0), wDef.Color)
-		addWPart("BladeGlow", Vector3.new(0.22, bLen * 0.88, bWid * 0.32), CFrame.new(0, 0.66 + bLen * 0.5, 0), wDef.Accent, Enum.Material.Neon)
-	end
-
-	mdl.PrimaryPart = grip
-	for _, p in ipairs(parts) do
-		if p ~= grip then
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = grip
-			w.Part1 = p
-			w.Parent = p
+	for _, d in ipairs(mdl:GetDescendants()) do
+		if d:IsA("BasePart") then
+			d.CanCollide = false
+			d.CanQuery = false
+			d.CanTouch = false
+			d.Massless = true
+			d.CastShadow = false
+			table.insert(parts, d)
+			if d ~= grip then
+				local w = Instance.new("WeldConstraint")
+				w.Part0 = grip
+				w.Part1 = d
+				w.Parent = d
+			end
 		end
 	end
 
-	local joint = Instance.new("Motor6D")
-	joint.Name = "WeaponHandJoint"
-	joint.Part0 = hand
-	joint.Part1 = grip
-	joint.C0 = if isR15
-		then CFrame.new(0, -0.15, -0.18) * CFrame.Angles(math.rad(-90), 0, 0)
-		else CFrame.new(0, -1.0, -0.22) * CFrame.Angles(math.rad(-90), 0, 0)
-	joint.C1 = CFrame.identity
-	joint.Parent = grip
+	local handWeld = Instance.new("WeldConstraint")
+	handWeld.Name = "WeaponHandWeld"
+	handWeld.Part0 = hand
+	handWeld.Part1 = grip
+	handWeld.Parent = grip
 
 	mdl.Parent = char
 	for _, p in ipairs(parts) do

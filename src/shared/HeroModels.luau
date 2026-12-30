@@ -26,7 +26,7 @@ type HeroProfileSpec = {
 	ClosedHelm: boolean?,
 	HelmHasCrown: boolean?,
 	HelmCrest: ("Plume" | "SideWings" | "Horns" | "HeavyFortress" | "None")?,
-	OpenHeadgear: ("IronCap" | "KettleHelm" | "BandanaCap" | "FeatheredCap" | "ArmoredHood" | "HornedHood" | "WingedSallet" | "PointedWitchHat" | "PointedWizardHat" | "HornedWizardHat")?,
+	OpenHeadgear: ("IronCap" | "KettleHelm" | "BandanaCap" | "FeatheredCap" | "ArmoredHood" | "HornedHood" | "WingedSallet" | "PointedWitchHat" | "PointedWizardHat" | "HornedWizardHat" | "GojoHair" | "ZoroHair" | "GokuHair" | "GutsHair" | "UsoppHair" | "GigachadHair")?,
 	Face: HeroKit.FaceStyle?,
 	HairCol: Color3?,
 	HeadHalo: boolean?,
@@ -491,25 +491,25 @@ local HERO_PROFILES: { [string]: HeroProfileSpec } = {
 	gigachad_sigma = {
 		Role = "Tank", Anim = "Swing",
 		PaletteOverride = { Base = Color3.fromRGB(248, 196, 42), Dark = Color3.fromRGB(198, 38, 38), Accent = Color3.fromRGB(255, 232, 96), Neon = Color3.fromRGB(255, 238, 128) },
-		OpenHeadgear = "BandanaCap", Face = "Neutral", HairCol = Color3.fromRGB(28, 24, 22),
+		OpenHeadgear = "GigachadHair", Face = "Neutral", HairCol = Color3.fromRGB(24, 22, 24),
 		ShoulderLayers = 3, ShoulderOrnament = "HeavyRidge",
 		Weapon = "Warhammer", Offhand = "TowerShield", BackStyle = "ShortCape",
 	},
 
 	-- ========================================================================
-	-- ANIME (7) — Iconic Shonen & Isekai Champions in Signature Gear (Tier 11)
+	-- ANIME (7) — Iconic Shonen & Isekai Champions in Signature Gear & Anime Hair! (Tier 11)
 	-- ========================================================================
 	usopp_archer = {
 		Role = "Archer", Anim = "Shoot",
 		PaletteOverride = { Base = Color3.fromRGB(112, 146, 66), Dark = Color3.fromRGB(94, 64, 38), Accent = Color3.fromRGB(246, 204, 58), Neon = Color3.fromRGB(122, 255, 112) },
-		OpenHeadgear = "BandanaCap", Face = "Neutral", HairCol = Color3.fromRGB(24, 22, 20),
+		OpenHeadgear = "UsoppHair", Face = "Neutral", HairCol = Color3.fromRGB(22, 20, 22),
 		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
 		Weapon = "Bow", Offhand = "None", BackStyle = "QuiverCape",
 	},
 	guts_bow = {
 		Role = "Crossbow", Anim = "Shoot",
 		PaletteOverride = { Base = Color3.fromRGB(46, 50, 58), Dark = Color3.fromRGB(20, 22, 28), Accent = Color3.fromRGB(146, 154, 168), Neon = Color3.fromRGB(255, 68, 68) },
-		OpenHeadgear = "BandanaCap", Face = "Neutral", HairCol = Color3.fromRGB(22, 22, 26),
+		OpenHeadgear = "GutsHair", Face = "Neutral", HairCol = Color3.fromRGB(22, 24, 30),
 		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
 		Weapon = "Crossbow", Offhand = "None", BackStyle = "ShortCape",
 	},
@@ -530,21 +530,21 @@ local HERO_PROFILES: { [string]: HeroProfileSpec } = {
 	zoro_swordsman = {
 		Role = "KnightGS", Anim = "Swing",
 		PaletteOverride = { Base = Color3.fromRGB(46, 138, 78), Dark = Color3.fromRGB(24, 58, 44), Accent = Color3.fromRGB(236, 198, 74), Neon = Color3.fromRGB(112, 255, 156) },
-		OpenHeadgear = "BandanaCap", Face = "Neutral", HairCol = Color3.fromRGB(78, 196, 92),
+		OpenHeadgear = "ZoroHair", Face = "Neutral", HairCol = Color3.fromRGB(64, 184, 82),
 		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
 		Weapon = "Greatsword", Offhand = "None", BackStyle = "SunWings",
 	},
 	goku_tank = {
 		Role = "Tank", Anim = "Swing",
 		PaletteOverride = { Base = Color3.fromRGB(246, 118, 28), Dark = Color3.fromRGB(36, 78, 188), Accent = Color3.fromRGB(255, 218, 62), Neon = Color3.fromRGB(255, 238, 108) },
-		OpenHeadgear = "BandanaCap", Face = "Neutral", HairCol = Color3.fromRGB(18, 18, 22),
+		OpenHeadgear = "GokuHair", Face = "Neutral", HairCol = Color3.fromRGB(18, 20, 26),
 		ShoulderLayers = 3, ShoulderOrnament = "HeavyRidge",
 		Weapon = "Warhammer", Offhand = "TowerShield", BackStyle = "SolarHalo",
 	},
 	gojo_wizard = {
 		Role = "Wizard", Anim = "Cast",
 		PaletteOverride = { Base = Color3.fromRGB(32, 34, 54), Dark = Color3.fromRGB(16, 18, 28), Accent = Color3.fromRGB(168, 112, 255), Neon = Color3.fromRGB(132, 212, 255) },
-		OpenHeadgear = "BandanaCap", Face = "Neutral", HairCol = Color3.fromRGB(246, 248, 255), HeadHalo = true,
+		OpenHeadgear = "GojoHair", Face = "Neutral", HairCol = Color3.fromRGB(246, 248, 255), HeadHalo = true,
 		ShoulderLayers = 3, ShoulderOrnament = "None",
 		Weapon = "OrbStaff", Offhand = "None", BackStyle = "HaloAndWings",
 	},
