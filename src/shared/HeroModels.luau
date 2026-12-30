@@ -396,6 +396,158 @@ local HERO_PROFILES: { [string]: HeroProfileSpec } = {
 	halo_ranger      = { Role = "Crossbow", Anim = "Shoot" },
 	dawn_enchantress = { Role = "Witch",    Anim = "Cast"  },
 	celestial_magus  = { Role = "Wizard",   Anim = "Cast"  },
+
+	-- ========================================================================
+	-- GALACTIC (7) — Deep Nebula Indigo, Starlight Violet & Pulsar Cyan (Tier 9)
+	-- ========================================================================
+	pulsar_archer = {
+		Role = "Archer", Anim = "Shoot",
+		OpenHeadgear = "ArmoredHood", Face = "Neutral", HeadHalo = true,
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Bow", Offhand = "None", BackStyle = "QuiverCape",
+	},
+	comet_striker = {
+		Role = "Crossbow", Anim = "Shoot",
+		OpenHeadgear = "WingedSallet", Face = "Neutral", HeadHalo = true,
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Crossbow", Offhand = "None", BackStyle = "QuiverCape",
+	},
+	nebula_knight = {
+		Role = "KnightSS", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = true, HelmCrest = "Plume", HeadHalo = true,
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Sword", Offhand = "KiteShield", BackStyle = "SolarHalo",
+	},
+	supernova_sorceress = {
+		Role = "Witch", Anim = "Cast",
+		OpenHeadgear = "PointedWitchHat", Face = "Feminine", HairCol = Color3.fromRGB(36, 24, 52), HeadHalo = true,
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "StarWand", Offhand = "PotionFlask", PotionCol = Color3.fromRGB(132, 224, 255), BackStyle = "HaloAndWings",
+	},
+	quasar_sage = {
+		Role = "Wizard", Anim = "Cast",
+		OpenHeadgear = "PointedWizardHat", Face = "WhiteBeard",
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "SageStaff", Offhand = "None", BackStyle = "DharmaWheel",
+	},
+	black_hole_guardian = {
+		Role = "Tank", Anim = "Swing",
+		ClosedHelm = true, HelmHasCrown = true, HelmCrest = "SideWings", HeadHalo = true,
+		ShoulderLayers = 3, ShoulderOrnament = "HeavyRidge",
+		Weapon = "Warhammer", Offhand = "TowerShield", BackStyle = "SolarHalo",
+	},
+	starforged_blade = {
+		Role = "KnightGS", Anim = "Swing",
+		OpenHeadgear = "WingedSallet", Face = "Neutral", HeadHalo = true,
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Greatsword", Offhand = "None", BackStyle = "HaloAndWings",
+	},
+
+	-- ========================================================================
+	-- BRAINROT (7) — Chaotic Meme Legends in Bold Custom Palettes (Tier 10)
+	-- ========================================================================
+	tralala_jester = {
+		Role = "KnightSS", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(232, 68, 84), Dark = Color3.fromRGB(46, 162, 178), Accent = Color3.fromRGB(255, 212, 62), Neon = Color3.fromRGB(92, 238, 255) },
+		OpenHeadgear = "WingedSallet", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Sword", Offhand = "KiteShield", BackStyle = "ShortCape",
+	},
+	skibidi_plunger = {
+		Role = "Crossbow", Anim = "Shoot",
+		PaletteOverride = { Base = Color3.fromRGB(236, 240, 248), Dark = Color3.fromRGB(128, 136, 152), Accent = Color3.fromRGB(228, 58, 54), Neon = Color3.fromRGB(255, 88, 88) },
+		OpenHeadgear = "KettleHelm", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Crossbow", Offhand = "None", BackStyle = "ShortCape",
+	},
+	sigma_rizzler = {
+		Role = "Archer", Anim = "Shoot",
+		PaletteOverride = { Base = Color3.fromRGB(26, 28, 38), Dark = Color3.fromRGB(14, 16, 22), Accent = Color3.fromRGB(255, 212, 62), Neon = Color3.fromRGB(255, 232, 102) },
+		OpenHeadgear = "ArmoredHood", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Bow", Offhand = "None", BackStyle = "QuiverCape",
+	},
+	cappuccina_witch = {
+		Role = "Witch", Anim = "Cast",
+		PaletteOverride = { Base = Color3.fromRGB(244, 234, 214), Dark = Color3.fromRGB(138, 84, 48), Accent = Color3.fromRGB(238, 184, 72), Neon = Color3.fromRGB(255, 236, 178) },
+		OpenHeadgear = "PointedWitchHat", Face = "Feminine", HairCol = Color3.fromRGB(98, 58, 34),
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "StarWand", Offhand = "PotionFlask", PotionCol = Color3.fromRGB(168, 108, 58), BackStyle = "ShortCape",
+	},
+	tung_tung_knight = {
+		Role = "KnightSS", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(156, 104, 58), Dark = Color3.fromRGB(88, 54, 30), Accent = Color3.fromRGB(246, 198, 68), Neon = Color3.fromRGB(255, 212, 92) },
+		OpenHeadgear = "KettleHelm", Face = "Neutral",
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Sword", Offhand = "RoundShield", BackStyle = "ShortCape",
+	},
+	ohio_rizzard = {
+		Role = "Wizard", Anim = "Cast",
+		PaletteOverride = { Base = Color3.fromRGB(128, 52, 218), Dark = Color3.fromRGB(58, 24, 118), Accent = Color3.fromRGB(255, 212, 56), Neon = Color3.fromRGB(118, 238, 255) },
+		OpenHeadgear = "PointedWizardHat", Face = "WhiteBeard",
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "SageStaff", Offhand = "None", BackStyle = "DharmaWheel",
+	},
+	gigachad_sigma = {
+		Role = "Tank", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(248, 196, 42), Dark = Color3.fromRGB(198, 38, 38), Accent = Color3.fromRGB(255, 232, 96), Neon = Color3.fromRGB(255, 238, 128) },
+		OpenHeadgear = "BandanaCap", Face = "Neutral", HairCol = Color3.fromRGB(28, 24, 22),
+		ShoulderLayers = 3, ShoulderOrnament = "HeavyRidge",
+		Weapon = "Warhammer", Offhand = "TowerShield", BackStyle = "ShortCape",
+	},
+
+	-- ========================================================================
+	-- ANIME (7) — Iconic Shonen & Isekai Champions in Signature Gear (Tier 11)
+	-- ========================================================================
+	usopp_archer = {
+		Role = "Archer", Anim = "Shoot",
+		PaletteOverride = { Base = Color3.fromRGB(112, 146, 66), Dark = Color3.fromRGB(94, 64, 38), Accent = Color3.fromRGB(246, 204, 58), Neon = Color3.fromRGB(122, 255, 112) },
+		OpenHeadgear = "BandanaCap", Face = "Neutral", HairCol = Color3.fromRGB(24, 22, 20),
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Bow", Offhand = "None", BackStyle = "QuiverCape",
+	},
+	guts_bow = {
+		Role = "Crossbow", Anim = "Shoot",
+		PaletteOverride = { Base = Color3.fromRGB(46, 50, 58), Dark = Color3.fromRGB(20, 22, 28), Accent = Color3.fromRGB(146, 154, 168), Neon = Color3.fromRGB(255, 68, 68) },
+		OpenHeadgear = "BandanaCap", Face = "Neutral", HairCol = Color3.fromRGB(22, 22, 26),
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Crossbow", Offhand = "None", BackStyle = "ShortCape",
+	},
+	saber_knight = {
+		Role = "KnightSS", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(218, 226, 240), Dark = Color3.fromRGB(42, 84, 196), Accent = Color3.fromRGB(255, 212, 62), Neon = Color3.fromRGB(255, 236, 118) },
+		OpenHeadgear = "WingedSallet", Face = "Feminine", HairCol = Color3.fromRGB(248, 216, 86),
+		ShoulderLayers = 3, ShoulderOrnament = "WingFins",
+		Weapon = "Sword", Offhand = "KiteShield", BackStyle = "SolarHalo",
+	},
+	megumin_witch = {
+		Role = "Witch", Anim = "Cast",
+		PaletteOverride = { Base = Color3.fromRGB(196, 42, 46), Dark = Color3.fromRGB(56, 28, 24), Accent = Color3.fromRGB(255, 198, 52), Neon = Color3.fromRGB(255, 128, 36) },
+		OpenHeadgear = "PointedWitchHat", Face = "Feminine", HairCol = Color3.fromRGB(72, 40, 32),
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "OrbStaff", Offhand = "None", BackStyle = "ShortCape",
+	},
+	zoro_swordsman = {
+		Role = "KnightGS", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(46, 138, 78), Dark = Color3.fromRGB(24, 58, 44), Accent = Color3.fromRGB(236, 198, 74), Neon = Color3.fromRGB(112, 255, 156) },
+		OpenHeadgear = "BandanaCap", Face = "Neutral", HairCol = Color3.fromRGB(78, 196, 92),
+		ShoulderLayers = 3, ShoulderOrnament = "TwinSpikes",
+		Weapon = "Greatsword", Offhand = "None", BackStyle = "SunWings",
+	},
+	goku_tank = {
+		Role = "Tank", Anim = "Swing",
+		PaletteOverride = { Base = Color3.fromRGB(246, 118, 28), Dark = Color3.fromRGB(36, 78, 188), Accent = Color3.fromRGB(255, 218, 62), Neon = Color3.fromRGB(255, 238, 108) },
+		OpenHeadgear = "BandanaCap", Face = "Neutral", HairCol = Color3.fromRGB(18, 18, 22),
+		ShoulderLayers = 3, ShoulderOrnament = "HeavyRidge",
+		Weapon = "Warhammer", Offhand = "TowerShield", BackStyle = "SolarHalo",
+	},
+	gojo_wizard = {
+		Role = "Wizard", Anim = "Cast",
+		PaletteOverride = { Base = Color3.fromRGB(32, 34, 54), Dark = Color3.fromRGB(16, 18, 28), Accent = Color3.fromRGB(168, 112, 255), Neon = Color3.fromRGB(132, 212, 255) },
+		OpenHeadgear = "BandanaCap", Face = "Neutral", HairCol = Color3.fromRGB(246, 248, 255), HeadHalo = true,
+		ShoulderLayers = 3, ShoulderOrnament = "None",
+		Weapon = "OrbStaff", Offhand = "None", BackStyle = "HaloAndWings",
+	},
 }
 
 function HeroModels.GetAttackAnimType(unitId: string): AttackAnimType

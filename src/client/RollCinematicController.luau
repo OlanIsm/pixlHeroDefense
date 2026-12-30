@@ -897,14 +897,14 @@ function RollCinematicController.PlayWorldOnlyFx(_plotId: number, slotModel: Mod
 	fxFolder.Name = "RollCinematicWorldFx_" .. rarity
 	fxFolder.Parent = Workspace
 
-	if rarity == "Mythic" then
+	if rarity == "Mythic" or rarity == "Galactic" then
 		spawnMythicSkyBeamFx(fxFolder, anchor.CFrame, nil)
 		Debris:AddItem(fxFolder, 6.2)
-	elseif rarity == "Secret" then
+	elseif rarity == "Secret" or rarity == "Brainrot" then
 		local partSmoke = spawnSecretSmokeFx(fxFolder, anchor.CFrame, nil)
 		task.delay(3.8, partSmoke)
 		Debris:AddItem(fxFolder, 6.6)
-	elseif rarity == "Divine" then
+	elseif rarity == "Divine" or rarity == "Anime" then
 		local gate = spawnDivineHeavenGateFx(fxFolder, anchor.CFrame)
 		task.delay(1.8, gate.OpenDoors)
 		task.delay(4.2, gate.BurstAscension)
@@ -946,7 +946,8 @@ function RollCinematicController.Play(
 	end
 
 	local rarity = def.Rarity
-	if rarity ~= "Mythic" and rarity ~= "Secret" and rarity ~= "Divine" then
+	local rank = Units.RarityRank[rarity] or 1
+	if rank < 6 then
 		onRevealMoment()
 		return
 	end
@@ -992,7 +993,28 @@ function RollCinematicController.Play(
 	-- ============================================================
 	-- BUILD ANAMORPHIC MOVIE LETTERBOX & TYPOGRAPHY OVERLAY GUI!
 	-- ============================================================
-	local theme = if rarity == "Divine" then {
+	local theme = if rarity == "Anime" then {
+		Primary = Color3.fromRGB(92, 234, 255),
+		Secondary = Color3.fromRGB(255, 112, 168),
+		Glow = Color3.fromRGB(255, 224, 96),
+		Flash = Color3.fromRGB(230, 252, 255),
+		Suspense = "AN ANIME LEGEND ENTERS THE ARENA...",
+		Badge = "NEW ANIME HERO",
+	} elseif rarity == "Brainrot" then {
+		Primary = Color3.fromRGB(255, 226, 68),
+		Secondary = Color3.fromRGB(122, 255, 132),
+		Glow = Color3.fromRGB(255, 76, 178),
+		Flash = Color3.fromRGB(255, 248, 198),
+		Suspense = "MAXIMUM BRAINROT DETECTED...",
+		Badge = "NEW BRAINROT HERO",
+	} elseif rarity == "Galactic" then {
+		Primary = Color3.fromRGB(142, 236, 255),
+		Secondary = Color3.fromRGB(196, 132, 255),
+		Glow = Color3.fromRGB(92, 132, 255),
+		Flash = Color3.fromRGB(214, 238, 255),
+		Suspense = "THE GALAXY BENDS TO YOUR CALL...",
+		Badge = "NEW GALACTIC HERO",
+	} elseif rarity == "Divine" then {
 		Primary = Color3.fromRGB(255, 238, 138),
 		Secondary = Color3.fromRGB(255, 255, 255),
 		Glow = Color3.fromRGB(255, 212, 74),
@@ -1303,7 +1325,7 @@ function RollCinematicController.Play(
 	-- ============================================================
 	-- PLAY RARITY-SPECIFIC BLOCKBUSTER SEQUENCE!
 	-- ============================================================
-	if rarity == "Mythic" then
+	if rarity == "Mythic" or rarity == "Galactic" then
 		-- Darken sky into dramatic Crimson-Indigo Storm!
 		TweenService:Create(Lighting, TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			ClockTime = 19.6,
@@ -1365,7 +1387,7 @@ function RollCinematicController.Play(
 			activeCamFov = 54 - 4 * e
 		end)
 
-	elseif rarity == "Secret" then
+	elseif rarity == "Secret" or rarity == "Brainrot" then
 		-- Eclipse the entire world into eerie Midnight Violet!
 		TweenService:Create(Lighting, TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			ClockTime = 0.5,

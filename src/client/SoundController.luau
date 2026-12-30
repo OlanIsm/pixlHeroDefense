@@ -442,7 +442,7 @@ function SoundController.PlayBuyMoney()
 end
 
 function SoundController.PlayGachaReveal(rarity: string)
-	if rarity == "Divine" or rarity == "Secret" or rarity == "Mythic" or rarity == "Legendary" then
+	if rarity == "Anime" or rarity == "Brainrot" or rarity == "Galactic" or rarity == "Divine" or rarity == "Secret" or rarity == "Mythic" or rarity == "Legendary" then
 		SoundController.PlayRollEnd(1.08)
 	elseif rarity == "Epic" then
 		SoundController.PlayRollEnd(1.04)
@@ -513,7 +513,7 @@ function SoundController.PlayCinematicBoom(pitch: number?, heavy: boolean?)
 end
 
 function SoundController.PlayCinematicReveal(rarity: string)
-	if rarity == "Divine" then
+	if rarity == "Divine" or rarity == "Anime" then
 		playReverbShot(resolveSoundId("RollEnd"), 0.55, 1.25, 5.2, 6.5)
 		playReverbShot(SOUNDS.Chime, 0.48, 1.05, 5.8, 6.5)
 		task.delay(0.14, function()
@@ -522,7 +522,7 @@ function SoundController.PlayCinematicReveal(rarity: string)
 		task.delay(0.32, function()
 			playReverbShot(SOUNDS.Chime, 0.34, 1.50, 5.5, 6.0)
 		end)
-	elseif rarity == "Secret" then
+	elseif rarity == "Secret" or rarity == "Brainrot" then
 		playReverbShot(resolveSoundId("LeverPull"), 0.50, 0.35, 4.5, 6.0)
 		playReverbShot(resolveSoundId("RollEnd"), 0.52, 0.78, 5.0, 6.0)
 		task.delay(0.18, function()

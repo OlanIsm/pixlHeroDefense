@@ -29,7 +29,7 @@ export type TraitDef = {
 
 local Traits = {}
 
-Traits.CRYSTAL_ICON = "rbxassetid://139995560098502" -- Custom uploaded Trait Reroll Crystal PNG!
+Traits.CRYSTAL_ICON = "rbxassetid://82969639251805" -- Updated custom Trait Reroll Crystal PNG!
 Traits.CRYSTAL_NAME = "Trait Crystal"
 Traits.REROLL_COST = 1
 

@@ -97,6 +97,36 @@ Palettes.ByRarity = {
 		Shadow = Color3.fromRGB(16, 14, 14),
 		Skin = Color3.fromRGB(245, 205, 48),
 	},
+	Galactic = {
+		Rarity = "Galactic",
+		Tier = 9,
+		Base = Color3.fromRGB(92, 66, 158),
+		Dark = Color3.fromRGB(32, 22, 66),
+		Accent = Color3.fromRGB(186, 132, 255),
+		Neon = Color3.fromRGB(132, 224, 255),
+		Shadow = Color3.fromRGB(12, 8, 28),
+		Skin = Color3.fromRGB(245, 205, 48),
+	},
+	Brainrot = {
+		Rarity = "Brainrot",
+		Tier = 10,
+		Base = Color3.fromRGB(242, 188, 48),
+		Dark = Color3.fromRGB(124, 46, 158),
+		Accent = Color3.fromRGB(255, 92, 186),
+		Neon = Color3.fromRGB(142, 255, 98),
+		Shadow = Color3.fromRGB(18, 12, 22),
+		Skin = Color3.fromRGB(245, 205, 48),
+	},
+	Anime = {
+		Rarity = "Anime",
+		Tier = 11,
+		Base = Color3.fromRGB(56, 124, 238),
+		Dark = Color3.fromRGB(26, 32, 58),
+		Accent = Color3.fromRGB(255, 212, 68),
+		Neon = Color3.fromRGB(255, 86, 128),
+		Shadow = Color3.fromRGB(12, 14, 24),
+		Skin = Color3.fromRGB(245, 205, 48),
+	},
 } :: { [string]: RarityPalette }
 
 function Palettes.Get(rarity: string): RarityPalette

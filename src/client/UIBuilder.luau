@@ -487,6 +487,9 @@ local CARD_GRADIENTS: { [string]: { Color3 } } = {
 	Mythic = { Units.RarityCardPalettes.Mythic.Top, Units.RarityCardPalettes.Mythic.Bottom },
 	Secret = { Units.RarityCardPalettes.Secret.Top, Units.RarityCardPalettes.Secret.Bottom },
 	Divine = { Units.RarityCardPalettes.Divine.Top, Units.RarityCardPalettes.Divine.Bottom },
+	Galactic = { Units.RarityCardPalettes.Galactic.Top, Units.RarityCardPalettes.Galactic.Bottom },
+	Brainrot = { Units.RarityCardPalettes.Brainrot.Top, Units.RarityCardPalettes.Brainrot.Bottom },
+	Anime = { Units.RarityCardPalettes.Anime.Top, Units.RarityCardPalettes.Anime.Bottom },
 }
 
 function UIBuilder.Create(callbacks: {
