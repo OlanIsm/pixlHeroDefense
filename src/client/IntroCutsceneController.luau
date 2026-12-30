@@ -1,12 +1,14 @@
 --!strict
 
 -- Silent Opening Movie Cutscene for First-Time Players (ZERO Text!)
--- Choreography:
---   Act 1 (0.0s -> 2.3s): Establishing shot of player's Plot Gate + Bridge + Sacred Tree (slow dolly push-in!)
---   Act 2 (2.3s -> 3.3s): Player's Avatar drops from the sky out-of-frame onto the stud courtyard -> THUD impact + dust -> sprawled flat on ground!
---   Act 3 (3.3s -> 6.6s): Avatar lies in pain, winces/twitches slightly, then slowly pushes up and stands upright!
---   Act 4 (6.6s -> 10.4s): Camera glides smoothly into First-Person Avatar POV -> looks Left, then Right across the empty plot -> centers forward!
---   Exit  (10.4s -> 11.0s): Movie letterbox bars slide smoothly away & hands off straight into the Strict Tutorial!
+-- Waits for LoadingScreenDone (whether player waited 100% OR clicked SKIP!) so the movie ALWAYS plays from Frame 1!
+-- Full Multi-Joint Procedural Rigging (R15 & R6, Animator stripped so 100% expressive, zero stiffness!):
+--   Act 1 (0.0s -> 2.1s): Establishing shot of player's Plot Gate + Bridge + Sacred Tree (slow dolly push-in!)
+--   Act 2 (2.1s -> 2.9s): Avatar tumbles & flails out of the sky -> THUD + bounce + "Ketiplek" ragdoll splat flat on ground!
+--   Act 3A (2.9s -> 4.6s): Lies sprawled & splayed in pain, groans/twitches, pulls arms inward to brace!
+--   Act 3B (4.6s -> 7.2s): Pushes up into crouched hands-on-ground kneel pose -> strains -> slowly rises upright!
+--   Act 4 (7.2s -> 10.9s): Camera glides smoothly into First-Person Avatar POV -> looks Left & Right across empty plot -> centers forward!
+--   Exit  (10.9s -> 11.4s): Letterbox bars slide smoothly away & hands off cleanly into the Strict Tutorial!
 
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
@@ -39,6 +41,10 @@ local function easeInQuad(t: number): number
 	return t * t
 end
 
+local function lerpNum(a: number, b: number, t: number): number
+	return a + (b - a) * t
+end
+
 local function getMyPlot(): Folder?
 	local pid = localPlayer:GetAttribute("AssignedPlotId")
 	if type(pid) ~= "number" then return nil end
@@ -61,20 +67,19 @@ local function spawnLandingImpactFx(fxFolder: Folder, floorPos: Vector3)
 	ring.CastShadow = false
 	ring.Material = Enum.Material.SmoothPlastic
 	ring.Color = Color3.fromRGB(232, 236, 245)
-	ring.Transparency = 0.25
-	ring.Size = Vector3.new(0.24, 2.2, 2.2)
+	ring.Transparency = 0.22
+	ring.Size = Vector3.new(0.24, 2.4, 2.4)
 	ring.CFrame = CFrame.new(floorPos + Vector3.new(0, 0.16, 0)) * CFrame.Angles(0, 0, math.rad(90))
 	ring.Parent = fxFolder
 
-	TweenService:Create(ring, TweenInfo.new(0.55, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-		Size = Vector3.new(0.08, 13.5, 13.5),
+	TweenService:Create(ring, TweenInfo.new(0.58, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+		Size = Vector3.new(0.08, 15.0, 15.0),
 		Transparency = 1,
 	}):Play()
-	Debris:AddItem(ring, 0.65)
+	Debris:AddItem(ring, 0.68)
 
-	-- 10 classic blocky dust puffs flying outward from the crash!
-	for i = 1, 10 do
-		local ang = (i / 10) * math.pi * 2 + (math.random() - 0.5) * 0.35
+	for i = 1, 12 do
+		local ang = (i / 12) * math.pi * 2 + (math.random() - 0.5) * 0.32
 		local puff = Instance.new("Part")
 		puff.Name = "DustPuff_" .. tostring(i)
 		puff.Anchored = true
@@ -83,26 +88,130 @@ local function spawnLandingImpactFx(fxFolder: Folder, floorPos: Vector3)
 		puff.CanTouch = false
 		puff.CastShadow = false
 		puff.Material = Enum.Material.SmoothPlastic
-		puff.Color = if i % 2 == 0 then Color3.fromRGB(224, 228, 236) else Color3.fromRGB(186, 192, 204)
-		puff.Transparency = 0.18
-		local s0 = 0.75 + math.random() * 0.45
+		puff.Color = if i % 2 == 0 then Color3.fromRGB(228, 232, 242) else Color3.fromRGB(186, 192, 206)
+		puff.Transparency = 0.16
+		local s0 = 0.8 + math.random() * 0.5
 		puff.Size = Vector3.new(s0, s0, s0)
-		puff.CFrame = CFrame.new(floorPos + Vector3.new(math.cos(ang) * 0.8, 0.45, math.sin(ang) * 0.8))
+		puff.CFrame = CFrame.new(floorPos + Vector3.new(math.cos(ang) * 0.9, 0.45, math.sin(ang) * 0.9))
 			* CFrame.Angles(math.random() * 3, math.random() * 3, math.random() * 3)
 		puff.Parent = fxFolder
 
-		local dist = 3.2 + math.random() * 2.8
-		local dest = floorPos + Vector3.new(math.cos(ang) * dist, 0.9 + math.random() * 1.4, math.sin(ang) * dist)
-		TweenService:Create(puff, TweenInfo.new(0.55 + math.random() * 0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+		local dist = 3.5 + math.random() * 3.2
+		local dest = floorPos + Vector3.new(math.cos(ang) * dist, 1.0 + math.random() * 1.5, math.sin(ang) * dist)
+		TweenService:Create(puff, TweenInfo.new(0.58 + math.random() * 0.25, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
 			CFrame = CFrame.new(dest) * CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6),
 			Size = Vector3.new(0.15, 0.15, 0.15),
 			Transparency = 1,
 		}):Play()
-		Debris:AddItem(puff, 0.95)
+		Debris:AddItem(puff, 1.0)
 	end
 end
 
--- Build a clean visual-only clone of the local player's avatar (works for BOTH R15 & R6, zero physics glitches!)
+-- Full-body Procedural Rig Pose (all angles in degrees for crystal-clear choreography!)
+type RigPose = {
+	WaistPitch: number,   -- + bends chest forward, - arches back
+	WaistYaw: number,     -- + twists chest left
+	WaistRoll: number,    -- + leans chest left
+	HeadPitch: number,    -- + looks up, - looks down
+	HeadYaw: number,      -- + turns head left, - turns right
+	HeadRoll: number,     -- + tilts head left
+	RArmPitch: number,    -- + swings right arm forward/up
+	RArmYaw: number,      -- + twists right upper arm
+	RArmRoll: number,     -- + splays right arm OUTWARD right
+	RElbow: number,       -- + bends right elbow forward
+	LArmPitch: number,    -- + swings left arm forward/up
+	LArmYaw: number,      -- + twists left upper arm
+	LArmRoll: number,     -- + splays left arm OUTWARD left
+	LElbow: number,       -- + bends left elbow forward
+	RLegPitch: number,    -- + swings right thigh forward (crouch/sit)
+	RLegRoll: number,     -- + splays right thigh OUTWARD right
+	RKnee: number,        -- + bends right knee backward (natural knee bend!)
+	LLegPitch: number,    -- + swings left thigh forward (crouch/sit)
+	LLegRoll: number,     -- + splays left thigh OUTWARD left
+	LKnee: number,        -- + bends left knee backward (natural knee bend!)
+}
+
+local POSE_NEUTRAL: RigPose = {
+	WaistPitch = 0, WaistYaw = 0, WaistRoll = 0,
+	HeadPitch = 0, HeadYaw = 0, HeadRoll = 0,
+	RArmPitch = 0, RArmYaw = 0, RArmRoll = 4, RElbow = 6,
+	LArmPitch = 0, LArmYaw = 0, LArmRoll = 4, LElbow = 6,
+	RLegPitch = 0, RLegRoll = 2, RKnee = 0,
+	LLegPitch = 0, LLegRoll = 2, LKnee = 0,
+}
+
+-- POSE 1: "KETIPLEK" SPLAT POSE (Splayed face-down on ground, arms bent opposite angles, legs splayed wide!)
+local POSE_KETIPLEK: RigPose = {
+	WaistPitch = -4, WaistYaw = 10, WaistRoll = 8,
+	HeadPitch = -14, HeadYaw = 62, HeadRoll = 16,
+	-- Right arm splayed outward right & elbow bent downward/back!
+	RArmPitch = 14, RArmYaw = -78, RArmRoll = 88, RElbow = 92,
+	-- Left arm splayed outward left & elbow bent upward/forward!
+	LArmPitch = 20, LArmYaw = 82, LArmRoll = 92, LElbow = 96,
+	-- Right leg splayed diagonally outward + knee slightly bent
+	RLegPitch = -10, RLegRoll = 36, RKnee = 28,
+	-- Left leg kicked way out to the side + bent knee (classic ragdoll splat!)
+	LLegPitch = 22, LLegRoll = 64, LKnee = 48,
+}
+
+-- POSE 2: WINCING IN PAIN (curls slightly, right arm pulls inward clutching head/shoulder, head grimaces!)
+local POSE_WINCE: RigPose = {
+	WaistPitch = 14, WaistYaw = -8, WaistRoll = -10,
+	HeadPitch = -24, HeadYaw = 34, HeadRoll = -18,
+	RArmPitch = 96, RArmYaw = -28, RArmRoll = 26, RElbow = 108,
+	LArmPitch = 54, LArmYaw = 32, LArmRoll = 62, LElbow = 68,
+	RLegPitch = 28, RLegRoll = 24, RKnee = 58,
+	LLegPitch = 44, LLegRoll = 38, LKnee = 76,
+}
+
+-- POSE 3: CROUCHED HANDS-ON-GROUND PUSH-UP (Both hands planted firmly beside bent knees, hunched forward!)
+local POSE_CROUCH_PUSHUP: RigPose = {
+	WaistPitch = 36, WaistYaw = 0, WaistRoll = 0,
+	HeadPitch = -26, HeadYaw = 4, HeadRoll = 0,
+	-- Both arms angled forward & slightly outward bracing squarely on the floor!
+	RArmPitch = 68, RArmYaw = 0, RArmRoll = 24, RElbow = 14,
+	LArmPitch = 68, LArmYaw = 0, LArmRoll = 24, LElbow = 14,
+	-- Both legs deeply crouched underneath torso!
+	RLegPitch = 104, RLegRoll = 14, RKnee = 116,
+	LLegPitch = 96, LLegRoll = 14, LKnee = 108,
+}
+
+-- POSE 4: MID-RISE STRAIN (lifting off hands, knees half-straightening, torso still hunched slightly!)
+local POSE_MID_RISE: RigPose = {
+	WaistPitch = 22, WaistYaw = -4, WaistRoll = 3,
+	HeadPitch = -14, HeadYaw = -6, HeadRoll = 0,
+	RArmPitch = 32, RArmYaw = 0, RArmRoll = 16, RElbow = 28,
+	LArmPitch = 28, LArmYaw = 0, LArmRoll = 14, LElbow = 24,
+	RLegPitch = 48, RLegRoll = 8, RKnee = 58,
+	LLegPitch = 38, LLegRoll = 8, LKnee = 46,
+}
+
+local function lerpPose(a: RigPose, b: RigPose, t: number): RigPose
+	return {
+		WaistPitch = lerpNum(a.WaistPitch, b.WaistPitch, t),
+		WaistYaw = lerpNum(a.WaistYaw, b.WaistYaw, t),
+		WaistRoll = lerpNum(a.WaistRoll, b.WaistRoll, t),
+		HeadPitch = lerpNum(a.HeadPitch, b.HeadPitch, t),
+		HeadYaw = lerpNum(a.HeadYaw, b.HeadYaw, t),
+		HeadRoll = lerpNum(a.HeadRoll, b.HeadRoll, t),
+		RArmPitch = lerpNum(a.RArmPitch, b.RArmPitch, t),
+		RArmYaw = lerpNum(a.RArmYaw, b.RArmYaw, t),
+		RArmRoll = lerpNum(a.RArmRoll, b.RArmRoll, t),
+		RElbow = lerpNum(a.RElbow, b.RElbow, t),
+		LArmPitch = lerpNum(a.LArmPitch, b.LArmPitch, t),
+		LArmYaw = lerpNum(a.LArmYaw, b.LArmYaw, t),
+		LArmRoll = lerpNum(a.LArmRoll, b.LArmRoll, t),
+		LElbow = lerpNum(a.LElbow, b.LElbow, t),
+		RLegPitch = lerpNum(a.RLegPitch, b.RLegPitch, t),
+		RLegRoll = lerpNum(a.RLegRoll, b.RLegRoll, t),
+		RKnee = lerpNum(a.RKnee, b.RKnee, t),
+		LLegPitch = lerpNum(a.LLegPitch, b.LLegPitch, t),
+		LLegRoll = lerpNum(a.LLegRoll, b.LLegRoll, t),
+		LKnee = lerpNum(a.LKnee, b.LKnee, t),
+	}
+end
+
+-- Build a clean visual-only clone of the local player's avatar (Animator stripped -> 100% responsive R15 & R6 joints!)
 local function createActorClone(realChar: Model, parent: Instance): (Model?, BasePart?, { [string]: { Motor: Motor6D, BaseC0: CFrame } }, boolean)
 	local prevArch = realChar.Archivable
 	realChar.Archivable = true
@@ -115,15 +224,19 @@ local function createActorClone(realChar: Model, parent: Instance): (Model?, Bas
 	end
 
 	cloned.Name = "IntroCutsceneActor"
-	-- Remove scripts, sounds, forcefields & disable Humanoid physics so Motor6D poses are 100% silky!
+	-- Strip scripts, Animators, sounds & disable Humanoid state machine so NOTHING overrides our Motor6D poses!
 	for _, d in ipairs(cloned:GetDescendants()) do
-		if d:IsA("BaseScript") or d:IsA("ForceField") or d:IsA("Sound") then
+		if d:IsA("BaseScript") or d:IsA("Animator") or d:IsA("ForceField") or d:IsA("Sound") then
 			d:Destroy()
 		elseif d:IsA("Humanoid") then
 			d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 			d.PlatformStand = true
 			d.AutoRotate = false
+			pcall(function()
+				(d :: any).EvaluateStateMachine = false
+			end)
 		elseif d:IsA("BasePart") then
+			d.Anchored = false
 			d.CanCollide = false
 			d.CanTouch = false
 			d.CanQuery = false
@@ -141,6 +254,7 @@ local function createActorClone(realChar: Model, parent: Instance): (Model?, Bas
 	local motors: { [string]: { Motor: Motor6D, BaseC0: CFrame } } = {}
 	for _, d in ipairs(cloned:GetDescendants()) do
 		if d:IsA("Motor6D") then
+			d.Transform = CFrame.identity
 			motors[d.Name] = { Motor = d, BaseC0 = d.C0 }
 		end
 	end
@@ -150,73 +264,39 @@ local function createActorClone(realChar: Model, parent: Instance): (Model?, Bas
 	return cloned, hrp, motors, isR15
 end
 
--- Set additive joint rotation cleanly on either R15 or R6 motor map
 local function setJoint(motors: { [string]: { Motor: Motor6D, BaseC0: CFrame } }, name: string, rotCF: CFrame)
 	local entry = motors[name]
 	if entry and entry.Motor.Parent then
+		entry.Motor.Transform = CFrame.identity
 		entry.Motor.C0 = entry.BaseC0 * rotCF
 	end
 end
 
--- Pose helper supporting both R15 and R6 rigs seamlessly!
---  * waistPitch: bend torso forward (+) / back (-)
---  * headPitch/headYaw/headRoll: head look / wince
---  * rArmPitch/lArmPitch/rArmRoll/lArmRoll: shoulder lift/splay
---  * rLegPitch/lLegPitch/kneeBend: leg kneel/sprawl
-local function applyActorPose(
-	motors: { [string]: { Motor: Motor6D, BaseC0: CFrame } },
-	isR15: boolean,
-	p: {
-		WaistPitch: number?,
-		WaistRoll: number?,
-		HeadPitch: number?,
-		HeadYaw: number?,
-		HeadRoll: number?,
-		RArmPitch: number?,
-		LArmPitch: number?,
-		RArmRoll: number?,
-		LArmRoll: number?,
-		RElbow: number?,
-		LElbow: number?,
-		RLegPitch: number?,
-		LLegPitch: number?,
-		RKnee: number?,
-		LKnee: number?,
-	}
-)
-	local wp = math.rad(p.WaistPitch or 0)
-	local wr = math.rad(p.WaistRoll or 0)
-	local hp = math.rad(p.HeadPitch or 0)
-	local hy = math.rad(p.HeadYaw or 0)
-	local hr = math.rad(p.HeadRoll or 0)
-	local rap = math.rad(p.RArmPitch or 0)
-	local lap = math.rad(p.LArmPitch or 0)
-	local rar = math.rad(p.RArmRoll or 0)
-	local lar = math.rad(p.LArmRoll or 0)
-	local relb = math.rad(p.RElbow or 0)
-	local lelb = math.rad(p.LElbow or 0)
-	local rlp = math.rad(p.RLegPitch or 0)
-	local llp = math.rad(p.LLegPitch or 0)
-	local rkn = math.rad(p.RKnee or 0)
-	local lkn = math.rad(p.LKnee or 0)
-
+-- Exact Verified Joint Axes for BOTH R15 and R6!
+local function applyActorPose(motors: { [string]: { Motor: Motor6D, BaseC0: CFrame } }, isR15: boolean, p: RigPose)
 	if isR15 then
-		setJoint(motors, "Waist", CFrame.Angles(wp, 0, wr))
-		setJoint(motors, "Neck", CFrame.Angles(hp, hy, hr))
-		setJoint(motors, "RightShoulder", CFrame.Angles(rap, 0, rar))
-		setJoint(motors, "LeftShoulder", CFrame.Angles(lap, 0, lar))
-		setJoint(motors, "RightElbow", CFrame.Angles(relb, 0, 0))
-		setJoint(motors, "LeftElbow", CFrame.Angles(lelb, 0, 0))
-		setJoint(motors, "RightHip", CFrame.Angles(rlp, 0, 0))
-		setJoint(motors, "LeftHip", CFrame.Angles(llp, 0, 0))
-		setJoint(motors, "RightKnee", CFrame.Angles(rkn, 0, 0))
-		setJoint(motors, "LeftKnee", CFrame.Angles(lkn, 0, 0))
+		-- R15 local axes: +X = Right (so -X bends torso forward, +X swings limbs forward!), +Y = Up, -Z = Forward
+		setJoint(motors, "Waist", CFrame.Angles(math.rad(-p.WaistPitch), math.rad(p.WaistYaw), math.rad(p.WaistRoll)))
+		setJoint(motors, "Neck", CFrame.Angles(math.rad(p.HeadPitch), math.rad(p.HeadYaw), math.rad(p.HeadRoll)))
+		setJoint(motors, "RightShoulder", CFrame.Angles(math.rad(p.RArmPitch), math.rad(p.RArmYaw), math.rad(p.RArmRoll)))
+		setJoint(motors, "RightElbow", CFrame.Angles(math.rad(p.RElbow), 0, 0))
+		setJoint(motors, "LeftShoulder", CFrame.Angles(math.rad(p.LArmPitch), math.rad(p.LArmYaw), math.rad(-p.LArmRoll)))
+		setJoint(motors, "LeftElbow", CFrame.Angles(math.rad(p.LElbow), 0, 0))
+		setJoint(motors, "RightHip", CFrame.Angles(math.rad(p.RLegPitch), 0, math.rad(p.RLegRoll)))
+		setJoint(motors, "RightKnee", CFrame.Angles(math.rad(-p.RKnee), 0, 0))
+		setJoint(motors, "LeftHip", CFrame.Angles(math.rad(p.LLegPitch), 0, math.rad(-p.LLegRoll)))
+		setJoint(motors, "LeftKnee", CFrame.Angles(math.rad(-p.LKnee), 0, 0))
 	else
-		setJoint(motors, "Neck", CFrame.Angles(hp, hr, hy))
-		setJoint(motors, "Right Shoulder", CFrame.Angles(0, 0, rap) * CFrame.Angles(rar, 0, 0))
-		setJoint(motors, "Left Shoulder", CFrame.Angles(0, 0, -lap) * CFrame.Angles(lar, 0, 0))
-		setJoint(motors, "Right Hip", CFrame.Angles(0, 0, rlp))
-		setJoint(motors, "Left Hip", CFrame.Angles(0, 0, -llp))
+		-- R6 Motor6D exact axes:
+		--  RootJoint BaseC0 = (-90, 180, 0) -> local +X tilts chest forward, +Z twists yaw, +Y leans side
+		--  Right Shoulder/Hip BaseC0 = (0, +90, 0) -> local +Z swings forward, -X splays outward right!
+		--  Left  Shoulder/Hip BaseC0 = (0, -90, 0) -> local -Z swings forward, -X splays outward left!
+		setJoint(motors, "RootJoint", CFrame.Angles(math.rad(p.WaistPitch), math.rad(p.WaistRoll), math.rad(p.WaistYaw)))
+		setJoint(motors, "Neck", CFrame.Angles(math.rad(-p.HeadPitch), math.rad(p.HeadRoll), math.rad(p.HeadYaw)))
+		setJoint(motors, "Right Shoulder", CFrame.Angles(math.rad(-p.RArmRoll), math.rad(p.RArmYaw * 0.4), math.rad(p.RArmPitch)))
+		setJoint(motors, "Left Shoulder", CFrame.Angles(math.rad(-p.LArmRoll), math.rad(p.LArmYaw * 0.4), math.rad(-p.LArmPitch)))
+		setJoint(motors, "Right Hip", CFrame.Angles(math.rad(-p.RLegRoll), 0, math.rad(p.RLegPitch)))
+		setJoint(motors, "Left Hip", CFrame.Angles(math.rad(-p.LLegRoll), 0, math.rad(-p.LLegPitch)))
 	end
 end
 
@@ -237,7 +317,25 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 	hasPlayedThisSession = true
 
 	task.spawn(function()
-		-- Wait cleanly for player's plot & character to be ready (up to 6s max so never hangs!)
+		local playerGui = localPlayer:WaitForChild("PlayerGui")
+
+		-- 1. WAIT FOR LOADING SCREEN TO FINISH OR BE SKIPPED!
+		-- Guarantees that even if the user clicks SKIP on the asset loading screen, the intro movie ALWAYS plays from Frame 1!
+		local tLoad0 = os.clock()
+		while os.clock() - tLoad0 < 25.0 do
+			local doneAttr = localPlayer:GetAttribute("LoadingScreenDone") == true
+			local lsGui = playerGui:FindFirstChild("RollHeroesLoadingScreen")
+			if doneAttr and not lsGui then
+				break
+			end
+			-- If no LoadingScreen exists at all (e.g. Studio without ReplicatedFirst), proceed after 0.6s grace check!
+			if not lsGui and (os.clock() - tLoad0) > 0.6 then
+				break
+			end
+			task.wait(0.05)
+		end
+
+		-- 2. Wait cleanly for player's plot & character to be ready (up to 6s max so never hangs!)
 		local plot: Folder? = nil
 		local char: Model? = nil
 		local tWait0 = os.clock()
@@ -263,10 +361,11 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 		local inward = Vector3.new(gateArch.CFrame.LookVector.X, 0, gateArch.CFrame.LookVector.Z)
 		if inward.Magnitude < 0.01 then inward = Vector3.new(0, 0, -1) else inward = inward.Unit end
 		local towardGate = -inward
+		local rightVec = Vector3.new(gateArch.CFrame.RightVector.X, 0, gateArch.CFrame.RightVector.Z)
+		if rightVec.Magnitude < 0.01 then rightVec = Vector3.new(1, 0, 0) else rightVec = rightVec.Unit end
 
 		local gateXZ = Vector3.new(gateArch.Position.X, 40.0, gateArch.Position.Z)
 		local landingXZ = gateXZ + inward * 22.0
-		-- Raycast straight down to get exact stud tile top Y!
 		local floorY = 40.0
 		local rcParams = RaycastParams.new()
 		rcParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -278,11 +377,10 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 		local landingFloor = Vector3.new(landingXZ.X, floorY, landingXZ.Z)
 		local gateGround = Vector3.new(gateArch.Position.X, floorY, gateArch.Position.Z)
 
-		-- Hide all regular HUD GUIs while the silent movie plays!
-		local playerGui = localPlayer:WaitForChild("PlayerGui")
+		-- Hide all regular HUD GUIs while the silent movie plays (never touch LoadingScreen!)
 		local hiddenGuis: { { Gui: ScreenGui, Prev: boolean } } = {}
 		for _, ch in ipairs(playerGui:GetChildren()) do
-			if ch:IsA("ScreenGui") and ch.Name ~= "IntroCutsceneGui" then
+			if ch:IsA("ScreenGui") and ch.Name ~= "IntroCutsceneGui" and ch.Name ~= "RollHeroesLoadingScreen" then
 				table.insert(hiddenGuis, { Gui = ch, Prev = ch.Enabled })
 				ch.Enabled = false
 			end
@@ -314,7 +412,6 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 		botBar.ZIndex = 10
 		botBar.Parent = cineGui
 
-		-- Smooth black fade-in curtain at frame 0 (0.35s fade-from-black so it opens like a movie!)
 		local fadeCurtain = Instance.new("Frame")
 		fadeCurtain.Size = UDim2.fromScale(1, 1)
 		fadeCurtain.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
@@ -329,11 +426,11 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 		TweenService:Create(botBar, TweenInfo.new(0.45, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
 			Position = UDim2.fromScale(0, 0.87),
 		}):Play()
-		TweenService:Create(fadeCurtain, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		TweenService:Create(fadeCurtain, TweenInfo.new(0.50, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			BackgroundTransparency = 1,
 		}):Play()
 
-		-- Freeze real character cleanly & hide it while the smooth Actor Clone performs the fall/wince/stand-up!
+		-- Freeze real character cleanly & hide it while our fully rigged Actor Clone performs the fall/ketiplek/push-up!
 		local realHrp = char:FindFirstChild("HumanoidRootPart") :: BasePart?
 		local realHum = char:FindFirstChildOfClass("Humanoid")
 		local savedWS = if realHum then realHum.WalkSpeed else 16
@@ -354,7 +451,6 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 
 		local actorClone, actorRoot, actorMotors, isR15 = createActorClone(char, fxFolder)
 
-		-- Park real character temporarily out of sight while clone acts (restored cleanly at landingFloor on exit!)
 		local savedRealTransp: { { Part: BasePart, Transp: number } } = {}
 		local savedRealDecals: { { Decal: Decal, Transp: number } } = {}
 		if realHrp then
@@ -370,50 +466,64 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 			end
 		end
 
-		-- Standing root CFrame facing INWARD into the player's plot (so standing up & turning into POV flows naturally!)
-		-- Wait: during the fall, avatar faces slightly angled toward gate/plot so it looks super natural!
+		-- Exact keyframe Root CFrames!
+		-- Note: Camera views from inside plot looking toward Gate (-inward), so facing `inward` means avatar faces TOWARD the camera while falling/pushing up,
+		-- OR facing slightly angled (`inward` + slight yaw) so both arms, legs & face look dramatic and readable!
 		local hipHeight = if realHum then realHum.HipHeight else 2.0
 		local standCenterY = floorY + hipHeight + (if actorRoot then actorRoot.Size.Y * 0.5 else 1.0)
 		local standCF = CFrame.lookAt(
 			Vector3.new(landingFloor.X, standCenterY, landingFloor.Z),
 			Vector3.new(landingFloor.X, standCenterY, landingFloor.Z) + inward
 		)
-		-- Sprawled face-down on the stud floor (pitch -88° forward so face/belly touches floor!)
-		local flatY = floorY + 0.78
+		-- Sprawled FLAT face-down on the stud floor (Ketiplek!)
+		local flatY = floorY + 0.62
 		local flatCF = CFrame.lookAt(
 			Vector3.new(landingFloor.X, flatY, landingFloor.Z),
 			Vector3.new(landingFloor.X, flatY, landingFloor.Z) + inward
-		) * CFrame.Angles(math.rad(-88), math.rad(14), math.rad(6))
+		) * CFrame.Angles(math.rad(-89), math.rad(16), math.rad(-8))
 
-		-- Hide actor high above out-of-frame at start!
+		-- Crouched Hands-on-Ground Push-Up CF (matches Image 4: torso low & leaning forward over bent legs, hands touching floor!)
+		local crouchY = floorY + 1.65
+		local crouchCF = CFrame.lookAt(
+			Vector3.new(landingFloor.X, crouchY, landingFloor.Z),
+			Vector3.new(landingFloor.X, crouchY, landingFloor.Z) + inward
+		) * CFrame.Angles(math.rad(-18), math.rad(4), 0)
+
+		-- Mid-rise CF (halfway standing up)
+		local midRiseY = floorY + (standCenterY - floorY) * 0.78
+		local midRiseCF = CFrame.lookAt(
+			Vector3.new(landingFloor.X, midRiseY, landingFloor.Z),
+			Vector3.new(landingFloor.X, midRiseY, landingFloor.Z) + inward
+		) * CFrame.Angles(math.rad(-8), 0, 0)
+
 		if actorRoot then
 			actorRoot.CFrame = standCF * CFrame.new(0, 75, 0)
 		end
 
-		-- Drive Camera at 60 FPS with subtle impact shake!
+		-- Drive Camera at 60 FPS with impact shake!
 		local savedCamType = cam.CameraType
 		local savedCamFov = cam.FieldOfView
 		cam.CameraType = Enum.CameraType.Scriptable
 
 		local activeCamCF = CFrame.lookAt(
-			gateGround + inward * 44 + Vector3.new(0, 6.4, 0),
-			gateGround + Vector3.new(0, 7.6, 0)
+			gateGround + inward * 45.0 + Vector3.new(0, 6.6, 0),
+			gateGround + Vector3.new(0, 7.8, 0)
 		)
-		local activeCamFov = 66
+		local activeCamFov = 68
 		local shakeTrauma = 0
 
 		local camConn = RunService.RenderStepped:Connect(function(dt)
 			shakeTrauma = math.max(0, shakeTrauma - dt * 2.2)
 			local mag = shakeTrauma * shakeTrauma
-			local t = os.clock() * 44
+			local t = os.clock() * 46
 			local sh = CFrame.new(
-				math.sin(t * 1.1) * mag * 0.85,
-				math.cos(t * 1.5) * mag * 0.75,
+				math.sin(t * 1.1) * mag * 0.90,
+				math.cos(t * 1.5) * mag * 0.80,
 				0
 			) * CFrame.Angles(
-				math.sin(t * 0.9) * mag * 0.02,
-				math.cos(t * 1.3) * mag * 0.02,
-				math.sin(t * 1.7) * mag * 0.026
+				math.sin(t * 0.9) * mag * 0.022,
+				math.cos(t * 1.3) * mag * 0.022,
+				math.sin(t * 1.7) * mag * 0.028
 			)
 			cam.CFrame = activeCamCF * sh
 			cam.FieldOfView = activeCamFov
@@ -431,8 +541,7 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 		end
 
 		-- ============================================================
-		-- ACT 1 (0.0s -> 2.2s): IMAGE 1 ESTABLISHING SLOW PUSH-IN!
-		-- Framing the player's Plot Gate ("Olan's Plot"), Bridge & Sacred Tree!
+		-- ACT 1 (0.0s -> 2.1s): IMAGE 1 ESTABLISHING SLOW PUSH-IN!
 		-- ============================================================
 		local camAct1Start = CFrame.lookAt(
 			gateGround + inward * 45.0 + Vector3.new(0, 6.6, 0),
@@ -443,163 +552,152 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 			gateGround + Vector3.new(0, 5.6, 0)
 		)
 
-		runSegment(2.2, function(a)
+		runSegment(2.1, function(a)
 			local e = easeInOutCubic(a)
 			activeCamCF = camAct1Start:Lerp(camAct1End, e)
 			activeCamFov = 68 - 3 * e
 		end)
 
 		-- ============================================================
-		-- ACT 2 (2.2s -> 2.85s): AVATAR DROPS FROM THE SKY OUT OF FRAME -> SLAMS FLAT ON GROUND!
+		-- ACT 2 (2.1s -> 2.75s): AVATAR TUMBLES & FLAILS OUT OF THE SKY -> KETIPLEK SPLAT!
 		-- ============================================================
 		local fallStartCF = CFrame.lookAt(
 			Vector3.new(landingFloor.X, floorY + 52, landingFloor.Z),
 			Vector3.new(landingFloor.X, floorY + 52, landingFloor.Z) + inward
-		) * CFrame.Angles(math.rad(-58), math.rad(14), math.rad(18))
+		) * CFrame.Angles(math.rad(-25), math.rad(16), math.rad(28))
 
 		local camAct2End = CFrame.lookAt(
-			gateGround + inward * 30.8 + Vector3.new(0, 4.2, 0),
-			landingFloor + Vector3.new(0, 1.4, 0)
+			landingFloor + inward * 10.5 + rightVec * 2.4 + Vector3.new(0, 5.4, 0),
+			landingFloor + Vector3.new(0, 0.9, 0)
 		)
 
-		runSegment(0.62, function(a)
-			local g = easeInQuad(a) -- Gravity acceleration!
+		runSegment(0.62, function(a, el)
+			local g = easeInQuad(a)
 			activeCamCF = camAct1End:Lerp(camAct2End, easeOutCubic(a))
 			activeCamFov = 65 - 2 * a
 			if actorRoot then
 				actorRoot.CFrame = fallStartCF:Lerp(flatCF, g)
-				applyActorPose(actorMotors, isR15, {
-					WaistPitch = -14 * (1 - g),
-					RArmPitch = 128 - 42 * g,
-					LArmPitch = 115 - 38 * g,
-					RArmRoll = 36,
-					LArmRoll = -36,
-					RLegPitch = -18 * (1 - g),
-					LLegPitch = 22 * (1 - g),
-					RKnee = -35 * (1 - g),
-					LKnee = -22 * (1 - g),
-				})
+				-- Frantic mid-air flailing blending directly into the splayed Ketiplek impact pose!
+				local flail = math.sin(el * 26)
+				local airPose: RigPose = {
+					WaistPitch = -18, WaistYaw = flail * 16, WaistRoll = flail * 14,
+					HeadPitch = 22, HeadYaw = -flail * 20, HeadRoll = flail * 12,
+					RArmPitch = 135 + flail * 28, RArmYaw = -30, RArmRoll = 62, RElbow = 35,
+					LArmPitch = 135 - flail * 28, LArmYaw = 30, LArmRoll = 62, LElbow = 35,
+					RLegPitch = 25 - flail * 38, RLegRoll = 26, RKnee = 48 + flail * 22,
+					LLegPitch = 25 + flail * 38, LLegRoll = 26, LKnee = 48 - flail * 22,
+				}
+				local blend = math.clamp((a - 0.72) / 0.28, 0, 1)
+				applyActorPose(actorMotors, isR15, lerpPose(airPose, POSE_KETIPLEK, blend))
 			end
 		end)
 
-		-- IMPACT!! Dust ring, heavy cinematic boom, camera shake!
+		-- IMPACT!! Heavy thud, dust cloud, shockwave ring + ragdoll bounce on floor!
 		SoundController.PlayCinematicBoom(0.46, true)
-		shakeTrauma = 1.15
+		shakeTrauma = 1.25
 		spawnLandingImpactFx(fxFolder, landingFloor)
 
+		-- Crisp 0.24s physical bounce rebound & lifeless splat settle ("ketiplek on the ground"!)
+		runSegment(0.24, function(a)
+			local bounceY = math.sin(a * math.pi) * 0.52 * (1 - a * 0.35)
+			local jolt = math.sin(a * math.pi)
+			if actorRoot then
+				actorRoot.CFrame = flatCF * CFrame.new(0, 0, -bounceY) * CFrame.Angles(math.rad(jolt * 8), 0, math.rad(jolt * 6))
+				local reboundPose = lerpPose(POSE_KETIPLEK, {
+					WaistPitch = -12, WaistYaw = 14, WaistRoll = 12,
+					HeadPitch = -4, HeadYaw = 68, HeadRoll = 22,
+					RArmPitch = 28, RArmYaw = -84, RArmRoll = 98, RElbow = 104,
+					LArmPitch = 32, LArmYaw = 88, LArmRoll = 102, LElbow = 108,
+					RLegPitch = -16, RLegRoll = 44, RKnee = 40,
+					LLegPitch = 28, LLegRoll = 74, LKnee = 60,
+				}, jolt * 0.65)
+				applyActorPose(actorMotors, isR15, reboundPose)
+			end
+		end)
+
 		-- ============================================================
-		-- ACT 3A (2.85s -> 4.35s): SPRAWLED ON GROUND -> WINCING IN PAIN (Kesakitan Dikit!)
+		-- ACT 3A (2.99s -> 4.65s): SPRAWLED KETIPLEK -> WINCING IN PAIN!
 		-- ============================================================
 		local camWinceEnd = CFrame.lookAt(
-			landingFloor + inward * 7.8 + Vector3.new(2.2, 2.8, 0),
+			landingFloor + inward * 8.4 + rightVec * 2.8 + Vector3.new(0, 3.8, 0),
 			landingFloor + Vector3.new(0, 1.1, 0)
 		)
 
-		-- Subtle groan/bump beat mid-wince
 		task.delay(0.55, function()
 			if isPlaying then
-				SoundController.PlayCinematicPulse(0.52, 0.16)
+				SoundController.PlayCinematicPulse(0.50, 0.18)
 			end
 		end)
 
-		runSegment(1.50, function(a, el)
+		runSegment(1.66, function(a)
 			local e = easeInOutCubic(a)
 			activeCamCF = camAct2End:Lerp(camWinceEnd, e)
 			activeCamFov = 63 - 3 * e
 
 			if actorRoot then
-				-- 0.0 -> 0.35: stunned flat on ground; 0.35 -> 1.0: subtle painful twitch/wince!
-				local winceEnv = math.clamp((a - 0.32) / 0.68, 0, 1)
-				local winceWave = math.sin(winceEnv * math.pi * 2.5) * math.sin(winceEnv * math.pi)
-				local curl = easeInOutCubic(winceEnv)
-
-				actorRoot.CFrame = flatCF
-					* CFrame.new(0, 0.08 * curl, 0)
-					* CFrame.Angles(math.rad(6 * curl + 3.5 * winceWave), math.rad(4 * winceWave), math.rad(5 * winceWave))
-
-				applyActorPose(actorMotors, isR15, {
-					WaistPitch = 14 * curl + 5 * winceWave,
-					WaistRoll = 7 * winceWave,
-					HeadPitch = -18 * curl - 8 * winceWave,
-					HeadYaw = 14 * winceWave,
-					HeadRoll = 10 * winceWave,
-					RArmPitch = 78 + 18 * curl,
-					LArmPitch = 72 + 12 * curl,
-					RArmRoll = 26 - 16 * curl,
-					LArmRoll = -26 + 12 * curl,
-					RElbow = 42 * curl,
-					LElbow = 36 * curl,
-					RLegPitch = 12 * curl,
-					LLegPitch = -10 * curl,
-					RKnee = -28 * curl,
-					LKnee = -16 * curl,
-				})
-			end
-		end)
-
-		-- ============================================================
-		-- ACT 3B (4.35s -> 6.55s): SLOWLY PUSHES OFF GROUND & STANDS UP (Bangkit Perlahan!)
-		-- ============================================================
-		-- Intermediate kneeling/push-up CF
-		local kneelCF = CFrame.lookAt(
-			Vector3.new(landingFloor.X, floorY + 1.85, landingFloor.Z),
-			Vector3.new(landingFloor.X, floorY + 1.85, landingFloor.Z) + inward
-		) * CFrame.Angles(math.rad(-34), math.rad(6), 0)
-
-		local camStandEnd = CFrame.lookAt(
-			landingFloor + inward * 6.8 + Vector3.new(1.4, 4.4, 0),
-			landingFloor + Vector3.new(0, 3.6, 0)
-		)
-
-		runSegment(2.20, function(a)
-			local e = easeInOutCubic(a)
-			activeCamCF = camWinceEnd:Lerp(camStandEnd, e)
-			activeCamFov = 60 + 2 * e
-
-			if actorRoot then
-				if a < 0.48 then
-					-- Stage 1: Push up from flat floor onto hands & knees!
-					local u = easeInOutCubic(a / 0.48)
-					actorRoot.CFrame = flatCF:Lerp(kneelCF, u)
-					applyActorPose(actorMotors, isR15, {
-						WaistPitch = 28 * u + 14 * (1 - u),
-						HeadPitch = -22 + 8 * u,
-						RArmPitch = 96 - 16 * u,
-						LArmPitch = 84 - 14 * u,
-						RArmRoll = 12,
-						LArmRoll = -12,
-						RElbow = 42 - 18 * u,
-						LElbow = 36 - 14 * u,
-						RLegPitch = 12 + 48 * u,
-						LLegPitch = -10 + 46 * u,
-						RKnee = -28 - 62 * u,
-						LKnee = -16 - 58 * u,
-					})
+				if a < 0.34 then
+					-- Beat 1: Completely knocked out flat in full Ketiplek splat (Image 3!)
+					actorRoot.CFrame = flatCF
+					applyActorPose(actorMotors, isR15, POSE_KETIPLEK)
 				else
-					-- Stage 2: Slowly lift torso upright into full standing posture, slight breath settle!
-					local u = easeInOutCubic((a - 0.48) / 0.52)
-					local inv = 1 - u
-					actorRoot.CFrame = kneelCF:Lerp(standCF, u)
-					applyActorPose(actorMotors, isR15, {
-						WaistPitch = 28 * inv,
-						HeadPitch = -14 * inv,
-						RArmPitch = 80 * inv,
-						LArmPitch = 70 * inv,
-						RArmRoll = 12 * inv,
-						LArmRoll = -12 * inv,
-						RElbow = 24 * inv,
-						LElbow = 22 * inv,
-						RLegPitch = 60 * inv,
-						LLegPitch = 36 * inv,
-						RKnee = -90 * inv,
-						LKnee = -74 * inv,
-					})
+					-- Beat 2: Groans, twitches & winces in pain!
+					local u = easeInOutCubic((a - 0.34) / 0.66)
+					local shudder = math.sin(u * math.pi * 3) * math.sin(u * math.pi)
+					actorRoot.CFrame = flatCF
+						* CFrame.new(0, 0.12 * u, 0)
+						* CFrame.Angles(math.rad(10 * u + 4 * shudder), math.rad(-6 * u + 5 * shudder), math.rad(6 * shudder))
+					local cur = lerpPose(POSE_KETIPLEK, POSE_WINCE, u)
+					cur.HeadYaw += shudder * 14
+					cur.WaistRoll += shudder * 6
+					applyActorPose(actorMotors, isR15, cur)
 				end
 			end
 		end)
 
 		-- ============================================================
-		-- ACT 4A (6.55s -> 7.45s): SEAMLESS GLIDE INTO FIRST-PERSON AVATAR POV!
+		-- ACT 3B (4.65s -> 7.25s): PUSH UP INTO CROUCHED HANDS-ON-GROUND (IMAGE 4!) -> SLOWLY STAND UP!
+		-- ============================================================
+		local camStandEnd = CFrame.lookAt(
+			landingFloor + inward * 7.2 + rightVec * 1.4 + Vector3.new(0, 4.3, 0),
+			landingFloor + Vector3.new(0, 3.5, 0)
+		)
+
+		runSegment(2.60, function(a)
+			local e = easeInOutCubic(a)
+			activeCamCF = camWinceEnd:Lerp(camStandEnd, e)
+			activeCamFov = 60 + 2 * e
+
+			if actorRoot then
+				if a < 0.38 then
+					-- Stage 1: Plant both hands on the ground & pull legs into deep crouch (EXACTLY Image 4!)
+					local u = easeInOutCubic(a / 0.38)
+					actorRoot.CFrame = flatCF:Lerp(crouchCF, u)
+					applyActorPose(actorMotors, isR15, lerpPose(POSE_WINCE, POSE_CROUCH_PUSHUP, u))
+				elseif a < 0.54 then
+					-- Stage 2: Brief shaky weight-shift beat in the Image 4 crouched hands-on-ground pose!
+					local u = (a - 0.38) / 0.16
+					local heave = math.sin(u * math.pi)
+					actorRoot.CFrame = crouchCF * CFrame.new(0, 0.16 * heave, 0) * CFrame.Angles(math.rad(4 * heave), 0, math.rad(3 * math.sin(u * math.pi * 2)))
+					local pCrouch = lerpPose(POSE_CROUCH_PUSHUP, POSE_MID_RISE, heave * 0.22)
+					applyActorPose(actorMotors, isR15, pCrouch)
+				elseif a < 0.80 then
+					-- Stage 3: Push off the floor & rise half-upright with effort!
+					local u = easeInOutCubic((a - 0.54) / 0.26)
+					actorRoot.CFrame = crouchCF:Lerp(midRiseCF, u)
+					applyActorPose(actorMotors, isR15, lerpPose(POSE_CROUCH_PUSHUP, POSE_MID_RISE, u))
+				else
+					-- Stage 4: Straighten fully upright into natural standing posture & subtle head shake!
+					local u = easeInOutCubic((a - 0.80) / 0.20)
+					actorRoot.CFrame = midRiseCF:Lerp(standCF, u)
+					local finalPose = lerpPose(POSE_MID_RISE, POSE_NEUTRAL, u)
+					finalPose.HeadYaw += math.sin(u * math.pi * 2) * 10 * (1 - u)
+					applyActorPose(actorMotors, isR15, finalPose)
+				end
+			end
+		end)
+
+		-- ============================================================
+		-- ACT 4A (7.25s -> 8.15s): SEAMLESS GLIDE INTO FIRST-PERSON AVATAR POV!
 		-- ============================================================
 		local eyePos = Vector3.new(landingFloor.X, floorY + 4.7, landingFloor.Z)
 		local povCenterCF = CFrame.lookAt(eyePos, eyePos + inward)
@@ -609,13 +707,10 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 			local e = easeInOutCubic(a)
 			activeCamCF = camStandEnd:Lerp(povCenterCF, e)
 			activeCamFov = 62 + 8 * e
-			-- Hide actor clone right as camera enters avatar's eyes so zero head clipping!
 			if a >= 0.72 and not hidClone and actorClone then
 				hidClone = true
 				for _, d in ipairs(actorClone:GetDescendants()) do
-					if d:IsA("BasePart") then
-						d.Transparency = 1
-					elseif d:IsA("Decal") then
+					if d:IsA("BasePart") or d:IsA("Decal") then
 						d.Transparency = 1
 					end
 				end
@@ -623,13 +718,12 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 		end)
 
 		-- ============================================================
-		-- ACT 4B (7.45s -> 10.65s): FIRST-PERSON POV LOOKING LEFT -> RIGHT -> CENTER AT EMPTY PLOT!
+		-- ACT 4B (8.15s -> 11.45s): FIRST-PERSON POV LOOKING LEFT -> RIGHT -> CENTER AT EMPTY PLOT!
 		-- ============================================================
 		local povLeftCF = povCenterCF * CFrame.Angles(math.rad(-4), math.rad(56), math.rad(2.5))
 		local povRightCF = povCenterCF * CFrame.Angles(math.rad(-5), math.rad(-58), math.rad(-2.5))
 		local povFinalCF = povCenterCF * CFrame.Angles(math.rad(-6), 0, 0)
 
-		-- Look slowly Left (empty Roll Machine / left side of plot)
 		runSegment(1.05, function(a)
 			local e = easeInOutCubic(a)
 			local breath = math.sin(a * math.pi) * 0.08
@@ -637,24 +731,20 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 			activeCamFov = 70
 		end)
 
-		-- Hold brief beat taking in the left side
 		runSegment(0.28, function(a)
 			activeCamCF = povLeftCF * CFrame.Angles(0, math.rad(2 * math.sin(a * math.pi)), 0)
 		end)
 
-		-- Sweep smoothly across to the Right (empty Arena / empty U-turn path)
 		runSegment(1.20, function(a)
 			local e = easeInOutCubic(a)
 			local breath = math.sin(a * math.pi) * 0.10
 			activeCamCF = povLeftCF:Lerp(povRightCF, e) * CFrame.new(0, breath, 0)
 		end)
 
-		-- Hold brief beat taking in the right side
 		runSegment(0.28, function(a)
 			activeCamCF = povRightCF * CFrame.Angles(0, math.rad(-2 * math.sin(a * math.pi)), 0)
 		end)
 
-		-- Return eyes to center forward facing the plot!
 		runSegment(0.75, function(a)
 			local e = easeInOutCubic(a)
 			activeCamCF = povRightCF:Lerp(povFinalCF, e)
@@ -670,7 +760,6 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 			fxFolder:Destroy()
 		end
 
-		-- Restore real character visibility & position cleanly facing inward into plot!
 		for _, entry in ipairs(savedRealTransp) do
 			if entry.Part and entry.Part.Parent then
 				entry.Part.Transparency = entry.Transp
@@ -694,7 +783,6 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 			realHum.AutoRotate = savedAR
 		end
 
-		-- Smoothly pull back from First-Person POV into normal third-person behind avatar before handing off!
 		local thirdPersonCF = CFrame.lookAt(
 			eyePos + towardGate * 12.0 + Vector3.new(0, 3.6, 0),
 			eyePos + inward * 6.0
@@ -717,7 +805,6 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 		cam.CameraType = savedCamType
 		cam.CFrame = thirdPersonCF
 
-		-- Re-enable regular HUD ScreenGuis (TutorialController immediately applies its strict lock before showing!)
 		for _, entry in ipairs(hiddenGuis) do
 			if entry.Gui and entry.Gui.Parent then
 				entry.Gui.Enabled = entry.Prev

@@ -515,21 +515,21 @@ local function buildTutorialGui()
 	tutorialGui = sg
 
 	-- ============================================================
-	-- CLEAN TEXT-ONLY GREEN CLASSIC-STUD FLOATING BOX
-	-- (NO character portrait, NO Skip button, positioned cleanly below Equip Best & Base!)
+	-- CLEAN TEXT-ONLY LIGHT-GREEN CLASSIC-STUD FLOATING BOX
+	-- Positioned neatly ABOVE the Navbar/Hotbar at bottom-center so it NEVER blocks center gameplay!
 	-- ============================================================
 	local wrap = Instance.new("Frame")
 	wrap.Name = "StudGuideBox"
-	wrap.AnchorPoint = Vector2.new(0.5, 0)
-	wrap.Position = UDim2.new(0.5, 0, 0, 108)
-	wrap.Size = UDim2.new(0.68, 0, 0, 82)
+	wrap.AnchorPoint = Vector2.new(0.5, 1)
+	wrap.Position = UDim2.new(0.5, 0, 1, -24)
+	wrap.Size = UDim2.new(0.62, 0, 0, 74)
 	wrap.BackgroundTransparency = 1
 	wrap.Parent = sg
 	chatWrap = wrap
 
 	local szCon = Instance.new("UISizeConstraint")
-	szCon.MinSize = Vector2.new(300, 72)
-	szCon.MaxSize = Vector2.new(500, 88)
+	szCon.MinSize = Vector2.new(290, 64)
+	szCon.MaxSize = Vector2.new(490, 80)
 	szCon.Parent = wrap
 
 	local sc = Instance.new("UIScale")
@@ -537,28 +537,28 @@ local function buildTutorialGui()
 	sc.Parent = wrap
 	chatScale = sc
 
-	-- Solid dark-green 3D stud shadow underneath
+	-- Lighter fresh-green 3D stud shadow underneath
 	local shadow = Instance.new("Frame")
 	shadow.Size = UDim2.fromScale(1, 1)
 	shadow.Position = UDim2.fromOffset(0, 5)
-	shadow.BackgroundColor3 = Color3.fromRGB(20, 96, 32)
+	shadow.BackgroundColor3 = Color3.fromRGB(48, 146, 58)
 	shadow.BorderSizePixel = 0
 	shadow.ZIndex = 1
 	shadow.Parent = wrap
 	local shC = Instance.new("UICorner"); shC.CornerRadius = UDim.new(0, 16); shC.Parent = shadow
 
-	-- Vibrant Classic-Stud Green Floating Card!
+	-- Brighter Fresh Light-Green Classic-Stud Floating Card!
 	local card = Instance.new("Frame")
 	card.Name = "Card"
 	card.Size = UDim2.fromScale(1, 1)
-	card.BackgroundColor3 = Color3.fromRGB(72, 218, 92)
+	card.BackgroundColor3 = Color3.fromRGB(118, 240, 126)
 	card.BorderSizePixel = 0
 	card.ClipsDescendants = true
 	card.ZIndex = 2
 	card.Parent = wrap
 	local cC = Instance.new("UICorner"); cC.CornerRadius = UDim.new(0, 16); cC.Parent = card
 	local cGrad = Instance.new("UIGradient")
-	cGrad.Color = ColorSequence.new(Color3.fromRGB(98, 236, 114), Color3.fromRGB(42, 174, 60))
+	cGrad.Color = ColorSequence.new(Color3.fromRGB(146, 250, 152), Color3.fromRGB(84, 218, 96))
 	cGrad.Rotation = 90
 	cGrad.Parent = card
 	local cStroke = Instance.new("UIStroke")
@@ -566,7 +566,7 @@ local function buildTutorialGui()
 	cStroke.Thickness = 4
 	cStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	cStroke.Parent = card
-	addClassicStudOverlay(card, 0.78)
+	addClassicStudOverlay(card, 0.84)
 
 	-- Clean centered Step Pill perched cleanly on top edge
 	local stepPill = Instance.new("Frame")
@@ -655,8 +655,23 @@ local function buildTutorialGui()
 	}):Play()
 end
 
+local lastGuideOffsetY = -24
+local function repositionGuideBox()
+	if not chatWrap or not chatWrap.Parent then return end
+	local showHotbar = (currentStep >= 3)
+	local showingSlot2Arrow = (currentStep == 3 and (currentActiveSlot == nil or currentActiveSlot <= 1))
+	local targetY = if showingSlot2Arrow then -174 elseif showHotbar then -96 else -24
+	if targetY ~= lastGuideOffsetY then
+		lastGuideOffsetY = targetY
+		TweenService:Create(chatWrap, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0.5, 0, 1, targetY),
+		}):Play()
+	end
+end
+
 local function updateStepPresentation()
 	if not active or completed then return end
+	repositionGuideBox()
 
 	if currentStep == 1 then
 		setDialogueText("STEP 1/5", "Follow the arrow to the Red Lever and press [E] to roll your first Hero for FREE!")
