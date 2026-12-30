@@ -477,57 +477,59 @@ local function buildFireKing(): Model
 	end
 
 	-- SWIRLING GOLDEN CIRCULAR AURA RIBBONS + SHIMMERING GOLD SPARKLES AROUND THE BACK MAGIC CIRCLE!
-	local auraR = outerR + 0.35
+	-- Note: Beam uses Attachment.Axis (+X) as its tangent direction!
+	-- At angle `ang`, circle point is (cos(ang), sin(ang)) and CCW tangent is (-sin(ang), cos(ang)) = Z-rotation (ang + 90°)!
+	local auraR = outerR + 0.25
 	local auraAtts: { Attachment } = {}
 	for q = 0, 3 do
 		local ang = q * (math.pi * 0.5)
 		local att = Instance.new("Attachment")
 		att.Name = "GoldAuraAtt_" .. q
-		att.Position = Vector3.new(math.cos(ang) * auraR, math.sin(ang) * auraR, 0.18)
-		att.Orientation = Vector3.new(0, 0, math.deg(ang) + 90)
+		att.CFrame = CFrame.new(math.cos(ang) * auraR, math.sin(ang) * auraR, 0.22) * CFrame.Angles(0, 0, ang + math.pi * 0.5)
 		att.Parent = outerRingHub
 		table.insert(auraAtts, att)
 	end
-	local curveK = auraR * 0.552 -- Exact cubic Bezier circle constant!
+	local curveK = auraR * 0.552 -- Exact cubic Bezier circle constant along +X tangent!
 	for q = 1, 4 do
 		local a0 = auraAtts[q]
 		local a1 = auraAtts[(q % 4) + 1]
-		-- Primary flowing golden energy ribbon
+		-- Primary flowing golden energy ribbon hugging the full 360° circle
 		local beam = Instance.new("Beam")
 		beam.Name = "GoldCircularAura_" .. q
 		beam.Attachment0 = a0
 		beam.Attachment1 = a1
 		beam.CurveSize0 = curveK
 		beam.CurveSize1 = -curveK
+		beam.Segments = 16
 		beam.FaceCamera = true
 		beam.LightEmission = 1
 		beam.LightInfluence = 0
-		beam.Brightness = 2.4
+		beam.Brightness = 2.6
 		beam.Texture = "rbxassetid://446111271"
 		beam.TextureMode = Enum.TextureMode.Wrap
-		beam.TextureLength = 8
+		beam.TextureLength = 7
 		beam.TextureSpeed = 2.2
-		beam.Width0 = 3.2
-		beam.Width1 = 3.2
+		beam.Width0 = 3.6
+		beam.Width1 = 3.6
 		beam.Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 240, 128)),
 			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 198, 42)),
 			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 146, 24)),
 		})
 		beam.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.25),
-			NumberSequenceKeypoint.new(0.5, 0.08),
-			NumberSequenceKeypoint.new(1, 0.25),
+			NumberSequenceKeypoint.new(0, 0.20),
+			NumberSequenceKeypoint.new(0.5, 0.05),
+			NumberSequenceKeypoint.new(1, 0.20),
 		})
 		beam.Parent = outerRingHub
 
 		-- Inner counter-flowing bright gold-white halo shimmer
 		local beam2 = beam:Clone()
 		beam2.Name = "GoldCircularHalo_" .. q
-		beam2.Width0 = 1.6
-		beam2.Width1 = 1.6
-		beam2.TextureSpeed = -3.0
-		beam2.Brightness = 3.0
+		beam2.Width0 = 1.9
+		beam2.Width1 = 1.9
+		beam2.TextureSpeed = -3.2
+		beam2.Brightness = 3.2
 		beam2.Color = ColorSequence.new(Color3.fromRGB(255, 250, 188), Color3.fromRGB(255, 214, 72))
 		beam2.Parent = outerRingHub
 
@@ -592,11 +594,11 @@ local function buildFireKing(): Model
 		end
 	end
 
-	-- 7D. ORBITING FLOATING MOLTEN EMBER CRYSTALS (Orbit smoothly via OrbitMotor!)
+	-- 7D. ORBITING FLOATING MOLTEN EMBER CRYSTALS (Start at 45° diagonals so face is 100% clear!)
 	local orbitHub = createAnimatedHub(ctx, torso, "OrbitHub", "OrbitMotor", Vector3.new(0, 14.5, 0))
 	for oi = 1, 4 do
-		local ang = (oi - 1) * (math.pi * 0.5)
-		local r = 9.2
+		local ang = (oi - 1) * (math.pi * 0.5) + math.pi * 0.25
+		local r = 9.4
 		local ox = math.cos(ang) * r
 		local oz = math.sin(ang) * r
 		local oy = 14.5 + ((oi % 2 == 0) and 2.4 or -1.4)
