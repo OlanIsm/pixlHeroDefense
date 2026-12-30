@@ -140,40 +140,40 @@ local POSE_NEUTRAL: RigPose = {
 	LLegPitch = 0, LLegRoll = 2, LKnee = 0,
 }
 
--- POSE 1: "KETIPLEK" SPLAT POSE (Splayed face-down on ground, arms bent opposite angles, legs splayed wide!)
+-- POSE 1: "KETIPLEK" SPLAT POSE (EXACT Image 3: splayed flat, right forearm bent UP, left forearm bent DOWN, left leg kicked way out!)
 local POSE_KETIPLEK: RigPose = {
-	WaistPitch = -4, WaistYaw = 10, WaistRoll = 8,
+	WaistPitch = -4, WaistYaw = 8, WaistRoll = 6,
 	HeadPitch = -14, HeadYaw = 62, HeadRoll = 16,
-	-- Right arm splayed outward right & elbow bent downward/back!
-	RArmPitch = 14, RArmYaw = -78, RArmRoll = 88, RElbow = 92,
-	-- Left arm splayed outward left & elbow bent upward/forward!
-	LArmPitch = 20, LArmYaw = 82, LArmRoll = 92, LElbow = 96,
-	-- Right leg splayed diagonally outward + knee slightly bent
-	RLegPitch = -10, RLegRoll = 36, RKnee = 28,
-	-- Left leg kicked way out to the side + bent knee (classic ragdoll splat!)
-	LLegPitch = 22, LLegRoll = 64, LKnee = 48,
+	-- Right arm splayed outward right & forearm bent UPWARD beside head!
+	RArmPitch = 0, RArmYaw = -90, RArmRoll = 88, RElbow = 95,
+	-- Left arm splayed outward left & forearm bent DOWNWARD!
+	LArmPitch = 0, LArmYaw = -90, LArmRoll = 88, LElbow = 95,
+	-- Right leg splayed diagonally back-right
+	RLegPitch = -10, RLegRoll = 38, RKnee = 32,
+	-- Left leg kicked way out to the side!
+	LLegPitch = 16, LLegRoll = 72, LKnee = 42,
 }
 
--- POSE 2: WINCING IN PAIN (curls slightly, right arm pulls inward clutching head/shoulder, head grimaces!)
+-- POSE 2: WINCING IN PAIN (curls slightly, right arm pulls inward toward head/shoulder, head grimaces!)
 local POSE_WINCE: RigPose = {
-	WaistPitch = 14, WaistYaw = -8, WaistRoll = -10,
+	WaistPitch = 16, WaistYaw = -8, WaistRoll = -10,
 	HeadPitch = -24, HeadYaw = 34, HeadRoll = -18,
-	RArmPitch = 96, RArmYaw = -28, RArmRoll = 26, RElbow = 108,
-	LArmPitch = 54, LArmYaw = 32, LArmRoll = 62, LElbow = 68,
-	RLegPitch = 28, RLegRoll = 24, RKnee = 58,
-	LLegPitch = 44, LLegRoll = 38, LKnee = 76,
+	RArmPitch = 96, RArmYaw = -24, RArmRoll = 24, RElbow = 108,
+	LArmPitch = 50, LArmYaw = 24, LArmRoll = 58, LElbow = 68,
+	RLegPitch = 30, RLegRoll = 24, RKnee = 60,
+	LLegPitch = 46, LLegRoll = 36, LKnee = 78,
 }
 
--- POSE 3: CROUCHED HANDS-ON-GROUND PUSH-UP (Both hands planted firmly beside bent knees, hunched forward!)
+-- POSE 3: CROUCHED HANDS-ON-GROUND PUSH-UP (EXACT Image 4: hands planted flush on floor outside bent knees, torso hunched low!)
 local POSE_CROUCH_PUSHUP: RigPose = {
-	WaistPitch = 36, WaistYaw = 0, WaistRoll = 0,
-	HeadPitch = -26, HeadYaw = 4, HeadRoll = 0,
-	-- Both arms angled forward & slightly outward bracing squarely on the floor!
-	RArmPitch = 68, RArmYaw = 0, RArmRoll = 24, RElbow = 14,
-	LArmPitch = 68, LArmYaw = 0, LArmRoll = 24, LElbow = 14,
+	WaistPitch = 42, WaistYaw = 0, WaistRoll = 0,
+	HeadPitch = -28, HeadYaw = 4, HeadRoll = 0,
+	-- Both arms angled downward & slightly outward bracing squarely on the floor beside the feet!
+	RArmPitch = 34, RArmYaw = 0, RArmRoll = 28, RElbow = 10,
+	LArmPitch = 34, LArmYaw = 0, LArmRoll = 28, LElbow = 10,
 	-- Both legs deeply crouched underneath torso!
-	RLegPitch = 104, RLegRoll = 14, RKnee = 116,
-	LLegPitch = 96, LLegRoll = 14, LKnee = 108,
+	RLegPitch = 106, RLegRoll = 14, RKnee = 118,
+	LLegPitch = 98, LLegRoll = 14, LKnee = 110,
 }
 
 -- POSE 4: MID-RISE STRAIN (lifting off hands, knees half-straightening, torso still hunched slightly!)
@@ -224,9 +224,9 @@ local function createActorClone(realChar: Model, parent: Instance): (Model?, Bas
 	end
 
 	cloned.Name = "IntroCutsceneActor"
-	-- Strip scripts, Animators, sounds & disable Humanoid state machine so NOTHING overrides our Motor6D poses!
+	-- Strip scripts, Animators, BallSocketConstraints & disable Humanoid state machine so NOTHING overrides our poses!
 	for _, d in ipairs(cloned:GetDescendants()) do
-		if d:IsA("BaseScript") or d:IsA("Animator") or d:IsA("ForceField") or d:IsA("Sound") then
+		if d:IsA("BaseScript") or d:IsA("Animator") or d:IsA("ForceField") or d:IsA("Sound") or d:IsA("BallSocketConstraint") then
 			d:Destroy()
 		elseif d:IsA("Humanoid") then
 			d.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
@@ -251,9 +251,24 @@ local function createActorClone(realChar: Model, parent: Instance): (Model?, Bas
 	hrp.Anchored = true
 	hrp.Transparency = 1
 
+	-- Support BOTH modern Roblox R15 AnimationConstraints (Avatar Joint Upgrade) AND classic Motor6D R15/R6 rigs!
 	local motors: { [string]: { Motor: Motor6D, BaseC0: CFrame } } = {}
 	for _, d in ipairs(cloned:GetDescendants()) do
-		if d:IsA("Motor6D") then
+		if d:IsA("AnimationConstraint") then
+			local a0 = d.Attachment0
+			local a1 = d.Attachment1
+			if a0 and a1 and a0.Parent and a1.Parent and a0.Parent:IsA("BasePart") and a1.Parent:IsA("BasePart") then
+				local m = Instance.new("Motor6D")
+				m.Name = d.Name
+				m.Part0 = a0.Parent
+				m.Part1 = a1.Parent
+				m.C0 = a0.CFrame
+				m.C1 = a1.CFrame
+				m.Parent = d.Parent
+				motors[m.Name] = { Motor = m, BaseC0 = m.C0 }
+			end
+			d:Destroy()
+		elseif d:IsA("Motor6D") then
 			d.Transform = CFrame.identity
 			motors[d.Name] = { Motor = d, BaseC0 = d.C0 }
 		end
@@ -275,16 +290,16 @@ end
 -- Exact Verified Joint Axes for BOTH R15 and R6!
 local function applyActorPose(motors: { [string]: { Motor: Motor6D, BaseC0: CFrame } }, isR15: boolean, p: RigPose)
 	if isR15 then
-		-- R15 local axes: +X = Right (so -X bends torso forward, +X swings limbs forward!), +Y = Up, -Z = Forward
+		-- R15 local axes: Splay (Z) first, then Pitch (X) & Twist (Y) so splayed arms bend forearms cleanly in floor plane!
 		setJoint(motors, "Waist", CFrame.Angles(math.rad(-p.WaistPitch), math.rad(p.WaistYaw), math.rad(p.WaistRoll)))
 		setJoint(motors, "Neck", CFrame.Angles(math.rad(p.HeadPitch), math.rad(p.HeadYaw), math.rad(p.HeadRoll)))
-		setJoint(motors, "RightShoulder", CFrame.Angles(math.rad(p.RArmPitch), math.rad(p.RArmYaw), math.rad(p.RArmRoll)))
+		setJoint(motors, "RightShoulder", CFrame.Angles(0, 0, math.rad(p.RArmRoll)) * CFrame.Angles(math.rad(p.RArmPitch), math.rad(p.RArmYaw), 0))
 		setJoint(motors, "RightElbow", CFrame.Angles(math.rad(p.RElbow), 0, 0))
-		setJoint(motors, "LeftShoulder", CFrame.Angles(math.rad(p.LArmPitch), math.rad(p.LArmYaw), math.rad(-p.LArmRoll)))
+		setJoint(motors, "LeftShoulder", CFrame.Angles(0, 0, math.rad(-p.LArmRoll)) * CFrame.Angles(math.rad(p.LArmPitch), math.rad(p.LArmYaw), 0))
 		setJoint(motors, "LeftElbow", CFrame.Angles(math.rad(p.LElbow), 0, 0))
-		setJoint(motors, "RightHip", CFrame.Angles(math.rad(p.RLegPitch), 0, math.rad(p.RLegRoll)))
+		setJoint(motors, "RightHip", CFrame.Angles(0, 0, math.rad(p.RLegRoll)) * CFrame.Angles(math.rad(p.RLegPitch), 0, 0))
 		setJoint(motors, "RightKnee", CFrame.Angles(math.rad(-p.RKnee), 0, 0))
-		setJoint(motors, "LeftHip", CFrame.Angles(math.rad(p.LLegPitch), 0, math.rad(-p.LLegRoll)))
+		setJoint(motors, "LeftHip", CFrame.Angles(0, 0, math.rad(-p.LLegRoll)) * CFrame.Angles(math.rad(p.LLegPitch), 0, 0))
 		setJoint(motors, "LeftKnee", CFrame.Angles(math.rad(-p.LKnee), 0, 0))
 	else
 		-- R6 Motor6D exact axes:
@@ -483,11 +498,11 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 		) * CFrame.Angles(math.rad(-89), math.rad(16), math.rad(-8))
 
 		-- Crouched Hands-on-Ground Push-Up CF (matches Image 4: torso low & leaning forward over bent legs, hands touching floor!)
-		local crouchY = floorY + 1.65
+		local crouchY = floorY + 1.82
 		local crouchCF = CFrame.lookAt(
 			Vector3.new(landingFloor.X, crouchY, landingFloor.Z),
 			Vector3.new(landingFloor.X, crouchY, landingFloor.Z) + inward
-		) * CFrame.Angles(math.rad(-18), math.rad(4), 0)
+		) * CFrame.Angles(math.rad(-22), math.rad(4), 0)
 
 		-- Mid-rise CF (halfway standing up)
 		local midRiseY = floorY + (standCenterY - floorY) * 0.78
