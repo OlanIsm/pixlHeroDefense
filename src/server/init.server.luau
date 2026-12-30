@@ -1035,6 +1035,8 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 
 	local offersBySlot: { [number]: RolledOffer } = {}
 	local clientPayload = {}
+	local seenNewInRoll: { [string]: boolean } = {}
+	local highestNewCinematicRank = 0
 	local _, indexLuckPct = Units.GetIndexLuckBonusPercent(profile.DiscoveredUnits)
 	local effectiveLuck = (profile.LuckLevel or 1) * (1 + indexLuckPct / 100)
 	for idx, slotIndex in ipairs(activeSlots) do
@@ -1053,6 +1055,14 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 			unit, lvl = Units.RollHeroWithLevel(effectiveLuck)
 		end
 		local price = Units.GetBuyPrice(unit.Id, lvl)
+		local isNewDiscovery = (not profile.DiscoveredUnits[unit.Id]) and (not seenNewInRoll[unit.Id])
+		if isNewDiscovery then
+			seenNewInRoll[unit.Id] = true
+			local rank = Units.RarityRank[unit.Rarity] or 1
+			if rank >= 6 and rank > highestNewCinematicRank then
+				highestNewCinematicRank = rank
+			end
+		end
 		offersBySlot[slotIndex] = {
 			SlotIndex = slotIndex,
 			UnitId = unit.Id,
@@ -1065,14 +1075,21 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 			UnitId = unit.Id,
 			Level = lvl,
 			Price = price,
+			IsNew = isNewDiscovery,
 		})
 	end
 	plotRolledOffers[pid] = offersBySlot
 	recordQuestStat(player, "Rolls", 1)
 
-	PlotRollFx:FireAllClients(pid, clientPayload)
+	-- Protect a newly rolled Mythic/Secret/Divine from accidental early re-roll during the opening act!
+	if highestNewCinematicRank >= 6 then
+		plotRollingUntil[pid] = now + totalAnimDur + 2.6
+	end
 
-	task.delay(totalAnimDur - 0.15, function()
+	PlotRollFx:FireAllClients(pid, clientPayload, player.UserId)
+
+	local promptDelay = if highestNewCinematicRank >= 6 then (totalAnimDur + 2.5) else (totalAnimDur - 0.15)
+	task.delay(promptDelay, function()
 		if plotRollToken[pid] == token and player.Parent then
 			setPlotClaimPromptsEnabled(pid, offersBySlot, true)
 		end

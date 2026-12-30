@@ -237,6 +237,8 @@ function SprintController.Start(callback: ((boolean) -> ())?)
 	-- Smooth character yaw alignment & cursor lock while Ctrl Shift Lock is active
 	RunService:BindToRenderStep("CtrlShiftLockStep", Enum.RenderPriority.Camera.Value + 1, function()
 		if not isShiftLockEffective() or GuiService.MenuIsOpen then return end
+		local cam = Workspace.CurrentCamera
+		if not cam or cam.CameraType ~= Enum.CameraType.Custom then return end
 
 		if UserInputService.MouseBehavior ~= Enum.MouseBehavior.LockCenter then
 			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
@@ -245,8 +247,7 @@ function SprintController.Start(callback: ((boolean) -> ())?)
 		local char = player.Character
 		local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 		local hum = if char then char:FindFirstChildOfClass("Humanoid") else nil
-		local cam = Workspace.CurrentCamera
-		if hrp and hrp:IsA("BasePart") and hum and hum.Health > 0 and not hum.Sit and cam then
+		if hrp and hrp:IsA("BasePart") and hum and hum.Health > 0 and not hum.Sit then
 			local look = cam.CFrame.LookVector
 			local flatLook = Vector3.new(look.X, 0, look.Z)
 			if flatLook.Magnitude > 0.001 then

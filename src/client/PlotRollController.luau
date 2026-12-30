@@ -1,6 +1,7 @@
 --!strict
 
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
@@ -13,8 +14,10 @@ local Remotes = require(Shared:WaitForChild("Remotes"))
 local Units = require(Shared:WaitForChild("Units"))
 
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
+local RollCinematicController = require(script.Parent:WaitForChild("RollCinematicController"))
 
 local PlotRollController = {}
+local localPlayer = Players.LocalPlayer
 
 local World = Workspace:WaitForChild("World")
 local LobbyIsland = World:WaitForChild("LobbyIsland")
@@ -243,7 +246,46 @@ local function animateHeroPop(hero: Model, anchor: BasePart, pivotToFeet: number
 	end)
 end
 
-local function playPlotRollSequence(plotId: number, offers: { { SlotIndex: number, UnitId: string, Level: number, Price: number } })
+type ClientRollOffer = {
+	SlotIndex: number,
+	UnitId: string,
+	Level: number,
+	Price: number,
+	IsNew: boolean?,
+}
+
+local function revealSingleSlot(displayFolder: Folder, slotModel: Model, offer: ClientRollOffer, playSound: boolean): Model?
+	local def = Units.ById[offer.UnitId] or Units.List[1]
+	local rarityColor = Units.RarityColors[def.Rarity] or DEFAULT_PAD_WHITE
+	local rank = Units.RarityRank[def.Rarity] or 1
+
+	local hero, pivotToFeet = spawnHeroOnSlot(displayFolder, slotModel, offer.SlotIndex, def.Id, false, 1.55)
+	setPadGlowColor(slotModel, rarityColor)
+	setSlotPlaque(
+		slotModel,
+		true,
+		string.format("%s Lv.%d", def.Name, offer.Level),
+		string.upper(def.Rarity),
+		string.format("%s Coins", Constants.FormatNumber(offer.Price)),
+		rarityColor,
+		Color3.fromRGB(255, 224, 72)
+	)
+
+	local anchor = slotModel:FindFirstChild("HeroAnchor")
+	if anchor and anchor:IsA("BasePart") then
+		emitRevealBurst(anchor, rarityColor, rank >= 4)
+		if hero then
+			animateHeroPop(hero, anchor, pivotToFeet)
+		end
+	end
+
+	if playSound then
+		SoundController.PlayGachaReveal(if rank >= 5 then "Legendary" elseif rank == 4 then "Epic" elseif rank == 3 then "Rare" else "Common")
+	end
+	return hero
+end
+
+local function playPlotRollSequence(plotId: number, offers: { ClientRollOffer }, rollerUserId: number?)
 	local machine = getPlotRollMachine(plotId)
 	if not machine then return end
 
@@ -310,47 +352,66 @@ local function playPlotRollSequence(plotId: number, offers: { { SlotIndex: numbe
 	if activeRollTokens[plotId] ~= token or not machine.Parent then return end
 
 	-- Suspense freeze on final heroes' black silhouettes!
+	local bestCinematicOffer: ClientRollOffer? = nil
+	local bestCinematicRank = 0
 	for _, offer in ipairs(offers) do
 		local sm = allSlots[offer.SlotIndex]
 		if sm then
 			spawnHeroOnSlot(displayFolder :: Folder, sm, offer.SlotIndex, offer.UnitId, true, 0)
 			setPadGlowColor(sm, Color3.fromRGB(255, 255, 255))
 		end
+		if offer.IsNew then
+			local def = Units.ById[offer.UnitId]
+			local rnk = if def then (Units.RarityRank[def.Rarity] or 1) else 1
+			if rnk >= 6 and rnk > bestCinematicRank then
+				bestCinematicRank = rnk
+				bestCinematicOffer = offer
+			end
+		end
 	end
 	playTickSound(1.22)
 	task.wait(0.24)
 
-	-- Phase 3: Staggered Full-Color Reveal + Rarity Crystals/Particles + Price Plaque on active slots!
+	if activeRollTokens[plotId] ~= token or not machine.Parent then return end
+
+	-- Phase 3A: NEW Mythic / Secret / Divine Blockbuster Movie Cinematic!
+	if bestCinematicOffer then
+		local cineSlot = allSlots[bestCinematicOffer.SlotIndex]
+		local cineDef = Units.ById[bestCinematicOffer.UnitId]
+		if cineSlot and cineDef then
+			if rollerUserId == localPlayer.UserId then
+				-- Reveal any non-cinematic slots quietly right away so they're ready after the movie!
+				for _, offer in ipairs(offers) do
+					if offer.SlotIndex ~= bestCinematicOffer.SlotIndex then
+						local sm = allSlots[offer.SlotIndex]
+						if sm then
+							revealSingleSlot(displayFolder :: Folder, sm, offer, false)
+						end
+					end
+				end
+
+				-- Play FULL MOVIE CUTSCENE (camera hijack + black letterbox + sky beam / smoke / heaven gate!)
+				RollCinematicController.Play(plotId, cineSlot, bestCinematicOffer, function()
+					if activeRollTokens[plotId] ~= token or not machine.Parent then
+						return nil
+					end
+					return revealSingleSlot(displayFolder :: Folder, cineSlot, bestCinematicOffer :: ClientRollOffer, false)
+				end)
+				return
+			else
+				-- Other players in the server witness the epic 3D sky beam / smoke storm / heaven gate on that plot!
+				RollCinematicController.PlayWorldOnlyFx(plotId, cineSlot, cineDef.Rarity)
+			end
+		end
+	end
+
+	-- Phase 3B: Standard Staggered Full-Color Reveal + Rarity Crystals/Particles + Price Plaque on active slots!
 	for _, offer in ipairs(offers) do
 		if activeRollTokens[plotId] ~= token or not machine.Parent then return end
 
 		local slotModel = allSlots[offer.SlotIndex]
 		if slotModel then
-			local def = Units.ById[offer.UnitId] or Units.List[1]
-			local rarityColor = Units.RarityColors[def.Rarity] or DEFAULT_PAD_WHITE
-			local rank = Units.RarityRank[def.Rarity] or 1
-
-			local hero, pivotToFeet = spawnHeroOnSlot(displayFolder :: Folder, slotModel, offer.SlotIndex, def.Id, false, 1.55)
-			setPadGlowColor(slotModel, rarityColor)
-			setSlotPlaque(
-				slotModel,
-				true,
-				string.format("%s Lv.%d", def.Name, offer.Level),
-				string.upper(def.Rarity),
-				string.format("%s Coins", Constants.FormatNumber(offer.Price)),
-				rarityColor,
-				Color3.fromRGB(255, 224, 72)
-			)
-
-			local anchor = slotModel:FindFirstChild("HeroAnchor")
-			if anchor and anchor:IsA("BasePart") then
-				emitRevealBurst(anchor, rarityColor, rank >= 4)
-				if hero then
-					animateHeroPop(hero, anchor, pivotToFeet)
-				end
-			end
-
-			SoundController.PlayGachaReveal(if rank >= 5 then "Legendary" elseif rank == 4 then "Epic" elseif rank == 3 then "Rare" else "Common")
+			revealSingleSlot(displayFolder :: Folder, slotModel, offer, true)
 			task.wait(0.16)
 		end
 	end
@@ -385,9 +446,9 @@ end
 
 function PlotRollController.Start()
 	local PlotRollFx = Remotes.Get("PlotRollFx")
-	PlotRollFx.OnClientEvent:Connect(function(plotId: number, offers: { { SlotIndex: number, UnitId: string, Level: number, Price: number } })
+	PlotRollFx.OnClientEvent:Connect(function(plotId: number, offers: { ClientRollOffer }, rollerUserId: number?)
 		if type(plotId) ~= "number" or type(offers) ~= "table" then return end
-		task.spawn(playPlotRollSequence, plotId, offers)
+		task.spawn(playPlotRollSequence, plotId, offers, rollerUserId)
 	end)
 
 	local PlotSlotClaimed = Remotes.Get("PlotSlotClaimed")

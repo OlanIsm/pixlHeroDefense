@@ -70,6 +70,7 @@ local MAX_BGM_VOLUME = 0.56 -- Comfortable ceiling so Jazz stays cozy & never dr
 local sfxEnabled = true
 local musicEnabled = true
 local musicVolumeNorm = 0.50 -- 0..1 slider (0.50 -> ~0.28 actual Sound.Volume)
+local cinematicDuckFactor = 1.0
 local lastShootSound = 0
 
 local playlist: { Sound } = {}
@@ -87,7 +88,7 @@ end
 
 local function targetBgmVolume(): number
 	if not musicEnabled then return 0 end
-	return math.clamp(musicVolumeNorm, 0, 1) * MAX_BGM_VOLUME
+	return math.clamp(musicVolumeNorm, 0, 1) * MAX_BGM_VOLUME * cinematicDuckFactor
 end
 
 local function shuffleList(list: { Sound })
@@ -230,6 +231,15 @@ function SoundController.SetMusicVolume(norm01: number)
 	end
 	if activeSound then
 		TweenService:Create(activeSound, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			Volume = targetBgmVolume(),
+		}):Play()
+	end
+end
+
+function SoundController.SetCinematicDuck(ducked: boolean)
+	cinematicDuckFactor = if ducked then 0.10 else 1.0
+	if activeSound then
+		TweenService:Create(activeSound, TweenInfo.new(if ducked then 0.35 else 0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			Volume = targetBgmVolume(),
 		}):Play()
 	end
@@ -468,6 +478,64 @@ function SoundController.PlayShoot(worldPos: Vector3?)
 	end
 	lastShootSound = now
 	playSpatialOneShot(SOUNDS.Shoot, worldPos, 0.14, 1.5 + math.random() * 0.25, 36)
+end
+
+-- ============================================================
+-- CINEMATIC LAYERED AUDIO (Reverb-drenched booms, risers & divine fanfares!)
+-- ============================================================
+local function playReverbShot(soundId: string, volume: number, pitch: number, decay: number?, lifetime: number?)
+	if not sfxEnabled or volume <= 0.002 then return end
+	pcall(function()
+		local s = Instance.new("Sound")
+		s.SoundId = soundId
+		s.Volume = volume
+		s.PlaybackSpeed = pitch
+		local rev = Instance.new("ReverbSoundEffect")
+		rev.DecayTime = decay or 2.8
+		rev.Density = 0.85
+		rev.WetLevel = -3
+		rev.DryLevel = 0
+		rev.Parent = s
+		s.Parent = SoundService
+		s:Play()
+		Debris:AddItem(s, lifetime or 5.0)
+	end)
+end
+
+function SoundController.PlayCinematicPulse(pitch: number?, volume: number?)
+	playReverbShot(resolveSoundId("RngRoll"), volume or 0.30, pitch or 0.72, 1.8, 3.2)
+end
+
+function SoundController.PlayCinematicBoom(pitch: number?, heavy: boolean?)
+	local basePitch = pitch or 0.42
+	playReverbShot(resolveSoundId("LeverPull"), if heavy then 0.52 else 0.36, basePitch, 3.6, 5.5)
+	playReverbShot(resolveSoundId("RollEnd"), if heavy then 0.34 else 0.24, basePitch * 1.15, 4.2, 5.5)
+end
+
+function SoundController.PlayCinematicReveal(rarity: string)
+	if rarity == "Divine" then
+		playReverbShot(resolveSoundId("RollEnd"), 0.55, 1.25, 5.2, 6.5)
+		playReverbShot(SOUNDS.Chime, 0.48, 1.05, 5.8, 6.5)
+		task.delay(0.14, function()
+			playReverbShot(resolveSoundId("Buy"), 0.40, 1.38, 4.8, 5.5)
+		end)
+		task.delay(0.32, function()
+			playReverbShot(SOUNDS.Chime, 0.34, 1.50, 5.5, 6.0)
+		end)
+	elseif rarity == "Secret" then
+		playReverbShot(resolveSoundId("LeverPull"), 0.50, 0.35, 4.5, 6.0)
+		playReverbShot(resolveSoundId("RollEnd"), 0.52, 0.78, 5.0, 6.0)
+		task.delay(0.18, function()
+			playReverbShot(resolveSoundId("RollEnd"), 0.42, 1.18, 4.5, 5.5)
+		end)
+	else
+		-- Mythic sky-beam reveal!
+		playReverbShot(resolveSoundId("RollEnd"), 0.54, 1.06, 4.5, 6.0)
+		playReverbShot(SOUNDS.Chime, 0.38, 0.96, 4.6, 5.8)
+		task.delay(0.16, function()
+			playReverbShot(resolveSoundId("Buy"), 0.36, 1.18, 3.8, 5.0)
+		end)
+	end
 end
 
 return SoundController
