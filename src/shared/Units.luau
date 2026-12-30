@@ -1192,20 +1192,23 @@ for _, raw in ipairs(RAW_HEROES) do
 		SplashRadius = raw.SplashRadius or 0,
 		SlowFactor = raw.SlowFactor or 0,
 		SlowDuration = raw.SlowDuration or 0,
-		UpgradeBaseCost = math.max(50, math.floor(raw.BasePrice * 0.45)),
+		UpgradeBaseCost = math.max(40, math.floor(raw.BasePrice * 0.50)),
 		Description = raw.Description,
 	}
 	table.insert(Units.List, def)
 	Units.ById[def.Id] = def
 end
 
+-- Anti-1-Hero-Solo Scaling:
+--  * Exponential upgrade cost (1.45^(L-1)) makes building a full 4-10 hero team 3x-5x better Gold/DPS than hyper-funneling 1 unit!
+--  * Tightened range growth (+0.4 studs/lvl, max +8) stops 1 unit from covering the entire zig-zag / multi-portal arena!
 function Units.GetStatsAtLevel(unitId: string, level: number)
 	local def = Units.ById[unitId] or Units.List[1]
 	local lvl = math.max(1, level)
-	local dmgMult = 1 + (lvl - 1) * 0.55
-	local rangeBonus = (lvl - 1) * 2.0
-	local cdMult = math.max(0.55, 1 - (lvl - 1) * 0.06)
-	local upgradeCost = math.floor(def.UpgradeBaseCost * (1 + (lvl - 1) * 0.75))
+	local dmgMult = 1 + (lvl - 1) * 0.35
+	local rangeBonus = math.min(8, (lvl - 1) * 0.4)
+	local cdMult = math.max(0.65, 1 - (lvl - 1) * 0.025)
+	local upgradeCost = math.floor(def.UpgradeBaseCost * (1.45 ^ (lvl - 1)) + 0.5)
 	return {
 		Damage = math.floor(def.Damage * dmgMult),
 		Range = def.Range + rangeBonus,

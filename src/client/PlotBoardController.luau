@@ -890,12 +890,12 @@ function PlotBoardController.Render(profile: any)
 	updateRowUI("BossLevel", profile.BossLevel or 1, hearts, function(n) return "Lv." .. tostring(n) end)
 	updateRowUI("GameSpeed", profile.GameSpeedLevel or 1, coins, function(n) return string.format("%.2fx", Constants.GetGameSpeedMultiplier(n, has2x)) end)
 	-- Green Right Board
-	updateRowUI("Luck", profile.LuckLevel or 1, coins, function(n) return "x" .. tostring(n) end)
+	updateRowUI("Luck", profile.LuckLevel or 1, coins, function(n) return Constants.FormatMultiplier(Constants.GetLuckMultiplier(n)) end)
 	updateRowUI("RollSlots", profile.RollSlotsLevel or 1, coins, function(n) return tostring(n) end)
 	-- Tall Blue Center Board (3 Rows!)
-	updateRowUI("Damage", profile.DamageLevel or 1, coins, function(n) return string.format("+%d%%", (n - 1) * 25) end)
-	updateRowUI("Coins", profile.CoinLevel or 1, coins, function(n) return string.format("x%.2f", Constants.GetCoinMultiplier(n)) end)
-	updateRowUI("BaseHp", profile.BaseHpLevel or 1, coins, function(n) return tostring(Constants.GetBaseMaxHp(n)) .. " HP" end)
+	updateRowUI("Damage", profile.DamageLevel or 1, coins, function(n) return Constants.FormatMultiplier(Constants.GetDamageMultiplier(n)) end)
+	updateRowUI("Coins", profile.CoinLevel or 1, coins, function(n) return Constants.FormatMultiplier(Constants.GetCoinMultiplier(n)) end)
+	updateRowUI("BaseHp", profile.BaseHpLevel or 1, coins, function(n) return Constants.FormatNumber(Constants.GetBaseMaxHp(n)) .. " HP" end)
 end
 
 -- Physical 3D Upgrade Board Juice:

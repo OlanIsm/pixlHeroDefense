@@ -49,6 +49,8 @@ export type LeaderCartDef = {
 local Leaders = {}
 
 Leaders.MAX_LEVEL = 10
+Leaders.DUPES_PER_FREE_LEVEL = 3 -- Every 3 duplicate rolls of a Leader grants a FREE +1 Level Up!
+Leaders.MAXED_DUPE_GEM_REFUND_RATIO = 0.40 -- If already Lv.10 MAX, duplicate rolls refund 40% of Cart Gem Cost!
 Leaders.PODIUM_SCALE_MULT = 2.25 -- Towering showcase scale on the Rear Leader Podium!
 
 -- Cart / Crate Icons from the unified DevJoob Simulator Icon Pack!
@@ -260,7 +262,8 @@ function Leaders.GetUpgradeGemCost(leaderId: string, currentLevel: number): numb
 	if not def then return 0 end
 	local lvl = math.clamp(math.floor(currentLevel or 1), 1, Leaders.MAX_LEVEL)
 	if lvl >= Leaders.MAX_LEVEL then return 0 end
-	return math.floor(def.UpgradeBaseGems * (1.75 ^ (lvl - 1)) + 0.5)
+	-- Smooth 1.55x/lvl Gem upgrade curve (rewarding to max Lv.10 without brutal 140x wall!)
+	return math.floor(def.UpgradeBaseGems * (1.55 ^ (lvl - 1)) + 0.5)
 end
 
 function Leaders.FormatBuffSummary(leaderId: string, level: number?): string

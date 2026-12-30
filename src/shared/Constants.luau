@@ -60,15 +60,15 @@ local Constants = {
 	VICTORY_BONUS_GEMS = 120,
 
 	-- 3 Color-Coded Upgrade Boards (Purple Left / Tall Blue Center / Green Right)
-	UPGRADE_MAX_LEVEL = 15,
+	UPGRADE_MAX_LEVEL = 25,
 	UPGRADE_MAX_BY_KIND = {
 		BossLevel = 10,   -- 10 Unique Biomes (1 Level = 1 Biome!)
-		GameSpeed = 101,  -- 1.00x -> 2.00x (+0.01x per level, x2 Gamepass multiplies on top!)
-		Luck = 15,
+		GameSpeed = 50,   -- 1.00x -> 2.00x (+0.02x per level, x2 Gamepass multiplies on top -> 4.00x!)
+		Luck = 25,        -- Exponential Luck: 1.0x -> 6,360x (reaches Secret in ~3-4h, Divine ~5h!)
 		RollSlots = 6,    -- 1 pedestal -> 6 pedestals max!
-		Damage = 15,      -- +25% damage per level
-		Coins = 15,       -- x1 -> x15 coins
-		BaseHp = 20,      -- 100 -> 1050 Base Castle HP (+50 HP per level)
+		Damage = 25,      -- Exponential Damage: 1.0x -> 257x
+		Coins = 20,       -- Exponential Coins: 1.0x -> 59.6x
+		BaseHp = 20,      -- Exponential Castle HP: 100 -> 19,500 HP
 	} :: { [string]: number },
 
 	-- On-Plot 6-Pedestal Lever Hero Roll Machine (FREE to pull; active slots scale 1..6 via RollSlots upgrade!)
@@ -84,35 +84,18 @@ local Constants = {
 	} :: { [number]: { number } },
 }
 
-local DAMAGE_COSTS = {
-	600, 1800, 5000, 14000, 38000,
-	100000, 280000, 750000, 2000000, 5500000,
-	15000000, 40000000, 110000000, 300000000,
-}
-
-local COIN_UPGRADE_COSTS = {
-	750, 2200, 6500, 18000, 50000,
-	140000, 380000, 1000000, 2800000, 7500000,
-	20000000, 55000000, 150000000, 420000000,
-}
-
-local LUCK_COSTS = {
-	1000, 3500, 12000, 40000, 130000,
-	420000, 1300000, 4200000, 13000000, 42000000,
-	130000000, 400000000, 1200000000, 3800000000,
-}
-
+-- Roll Slots: high-impact dopamine milestones (2 slots in B2, 3 in B3-B4, 4 in B5-B6, 5 in B7-B8, 6 in B9-B10)
 local ROLL_SLOT_COSTS = {
-	20000,      -- 1 -> 2 slots (20K)
-	200000,     -- 2 -> 3 slots (200K)
-	1000000,    -- 3 -> 4 slots (1M)
-	15000000,   -- 4 -> 5 slots (15M)
-	150000000,  -- 5 -> 6 slots (150M MAX)
+	10000,      -- 1 -> 2 slots (10K)
+	75000,      -- 2 -> 3 slots (75K)
+	550000,     -- 3 -> 4 slots (550K)
+	6000000,    -- 4 -> 5 slots (6M)
+	75000000,   -- 5 -> 6 slots (75M MAX)
 }
 
--- Boss Level costs Boss Hearts (grindy 10 -> 40 -> 110... rewarding biome jumps!)
+-- Boss Level costs Boss Hearts (snappy 4 -> 9 Boss clears per Biome -> reach Biome 10 in ~3.5-4.5h!)
 local BOSS_HEART_COSTS = {
-	10, 40, 110, 260, 620, 1450, 3400, 7800, 18000,
+	6, 18, 45, 105, 240, 540, 1200, 2700, 6000,
 }
 
 function Constants.GetMaxUpgradeLevel(kind: string): number
@@ -126,20 +109,52 @@ function Constants.GetUpgradeCurrency(kind: string): "Coins" | "BossHearts" | "G
 	return "Coins"
 end
 
-function Constants.GetCoinMultiplier(coinLevel: number): number
-	local lvl = math.max(1, math.floor(coinLevel or 1))
-	return 1.0 + (lvl - 1) * 0.25 -- x1.00 -> x1.25 -> x1.50 -> x1.75 ...
+-- Exponential Luck Multiplier: 1.0x -> ~6,360x at Lv.25 (pure Board + Index Luck!)
+function Constants.GetLuckMultiplier(luckLevel: number): number
+	local lvl = math.clamp(math.floor(luckLevel or 1), 1, Constants.UPGRADE_MAX_BY_KIND.Luck)
+	return 1.0 * (1.44 ^ (lvl - 1))
 end
 
+-- Exponential Damage Multiplier: 1.0x -> ~256.8x at Lv.25
+function Constants.GetDamageMultiplier(damageLevel: number): number
+	local lvl = math.clamp(math.floor(damageLevel or 1), 1, Constants.UPGRADE_MAX_BY_KIND.Damage)
+	return 1.0 * (1.26 ^ (lvl - 1))
+end
+
+-- Exponential Coin Multiplier: 1.0x -> ~59.6x at Lv.20
+function Constants.GetCoinMultiplier(coinLevel: number): number
+	local lvl = math.clamp(math.floor(coinLevel or 1), 1, Constants.UPGRADE_MAX_BY_KIND.Coins)
+	return 1.0 * (1.24 ^ (lvl - 1))
+end
+
+-- Game Speed: 1.00x -> 2.00x across 50 levels (+0.02x/lvl; x2 Gamepass multiplies on top -> 4.00x!)
 function Constants.GetGameSpeedMultiplier(level: number, has2xSpeedPass: boolean?): number
-	local lvl = math.clamp(math.floor(level or 1), 1, 101)
-	local base = 1.0 + (lvl - 1) * 0.01
+	local lvl = math.clamp(math.floor(level or 1), 1, Constants.UPGRADE_MAX_BY_KIND.GameSpeed)
+	local base = 1.0 + (lvl - 1) * 0.02
 	return if has2xSpeedPass then base * 2.0 else base
 end
 
+-- Exponential Castle HP: 100 HP -> ~19,500 HP at Lv.20 (stays relevant against Biome 5-10 leakers!)
 function Constants.GetBaseMaxHp(baseHpLevel: number): number
-	local lvl = math.max(1, math.floor(baseHpLevel or 1))
-	return Constants.BASE_STARTING_HP + (lvl - 1) * Constants.BASE_HP_PER_LEVEL
+	local lvl = math.clamp(math.floor(baseHpLevel or 1), 1, Constants.UPGRADE_MAX_BY_KIND.BaseHp)
+	return math.floor(Constants.BASE_STARTING_HP * (1.32 ^ (lvl - 1)) + 0.5)
+end
+
+-- Biome-scaled enemy Castle damage (so Base HP upgrades matter across all 10 Biomes!)
+function Constants.GetBiomeMinionCastleDamage(biomeLevel: number): number
+	local b = math.clamp(math.floor(biomeLevel or 1), 1, 10)
+	return math.floor(Constants.MINION_BASE_DAMAGE * (1.25 ^ (b - 1)) + 0.5)
+end
+
+function Constants.FormatMultiplier(mult: number): string
+	if mult >= 1000 then
+		return Constants.FormatNumber(math.floor(mult + 0.5)) .. "x"
+	elseif mult >= 100 then
+		return string.format("%.0fx", mult)
+	elseif mult >= 10 then
+		return string.format("%.1fx", mult)
+	end
+	return string.format("%.2fx", mult)
 end
 
 function Constants.GetUpgradeCost(kind: string, currentLevel: number): number
@@ -149,20 +164,23 @@ function Constants.GetUpgradeCost(kind: string, currentLevel: number): number
 		return 0
 	end
 	if kind == "BossLevel" then
-		return BOSS_HEART_COSTS[lvl] or math.floor(10 * (2.6 ^ (lvl - 1)))
+		return BOSS_HEART_COSTS[lvl] or math.floor(6 * (2.35 ^ (lvl - 1)))
 	elseif kind == "RollSlots" then
-		return ROLL_SLOT_COSTS[lvl] or 150000000
+		return ROLL_SLOT_COSTS[lvl] or 75000000
 	elseif kind == "GameSpeed" then
-		-- MOST EXPENSIVE upgrade! Starts at 50K Coins (1.00x -> 1.01x) and scales into Millions/Billions!
-		return math.floor(50000 * (1.14 ^ (lvl - 1)) + 0.5)
+		-- MOST EXPENSIVE chase upgrade! Starts 18K Coins -> scales to ~450M+
+		return math.floor(18000 * (1.23 ^ (lvl - 1)) + 0.5)
 	elseif kind == "Luck" then
-		return LUCK_COSTS[lvl] or math.floor(1000 * (3.2 ^ (lvl - 1)))
+		-- 900 -> ~3.35B across 25 levels (exponential Luck engine!)
+		return math.floor(900 * (1.88 ^ (lvl - 1)) + 0.5)
 	elseif kind == "Coins" then
-		return COIN_UPGRADE_COSTS[lvl] or math.floor(750 * (2.8 ^ (lvl - 1)))
+		-- 650 -> ~540M across 20 levels (compounding-guarded cost curve!)
+		return math.floor(650 * (2.05 ^ (lvl - 1)) + 0.5)
 	elseif kind == "BaseHp" then
-		return math.floor(800 * (2.6 ^ (lvl - 1)) + 0.5)
+		return math.floor(700 * (1.80 ^ (lvl - 1)) + 0.5)
 	end
-	return DAMAGE_COSTS[lvl] or math.floor(600 * (2.7 ^ (lvl - 1)))
+	-- Damage: 500 -> ~1.27B across 25 levels
+	return math.floor(500 * (1.85 ^ (lvl - 1)) + 0.5)
 end
 
 function Constants.GetWaveReward(bossLevel: number, coinLevel: number): number

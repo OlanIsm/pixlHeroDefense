@@ -101,7 +101,7 @@ local function computeOfflineCoins(profile: DataManager.PlayerProfile, elapsedSe
 	local biome = Biomes.Get(bossLvl)
 	local lBuffs = Leaders.GetActiveProfileBuffs(profile)
 	local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1) * lBuffs.CoinMult
-	local dmgMult = (1 + ((profile.DamageLevel or 1) - 1) * 0.25) * lBuffs.DamageMult
+	local dmgMult = Constants.GetDamageMultiplier(profile.DamageLevel or 1) * lBuffs.DamageMult
 	local speedMult = Constants.GetGameSpeedMultiplier(profile.GameSpeedLevel or 1, profile.Has2xSpeedPass)
 	local atkSpeedMult = speedMult * lBuffs.AttackSpeedMult
 
@@ -902,7 +902,7 @@ local UPGRADE_META: { [string]: { Field: string, ShortName: string, FormatVal: (
 	Luck = {
 		Field = "LuckLevel",
 		ShortName = "Luck",
-		FormatVal = function(n) return "x" .. tostring(n) end,
+		FormatVal = function(n) return Constants.FormatMultiplier(Constants.GetLuckMultiplier(n)) end,
 	},
 	RollSlots = {
 		Field = "RollSlotsLevel",
@@ -912,17 +912,17 @@ local UPGRADE_META: { [string]: { Field: string, ShortName: string, FormatVal: (
 	Damage = {
 		Field = "DamageLevel",
 		ShortName = "Damage",
-		FormatVal = function(n) return string.format("+%d%%", (n - 1) * 25) end,
+		FormatVal = function(n) return Constants.FormatMultiplier(Constants.GetDamageMultiplier(n)) end,
 	},
 	Coins = {
 		Field = "CoinLevel",
 		ShortName = "Coins",
-		FormatVal = function(n) return string.format("x%.2f", Constants.GetCoinMultiplier(n)) end,
+		FormatVal = function(n) return Constants.FormatMultiplier(Constants.GetCoinMultiplier(n)) end,
 	},
 	BaseHp = {
 		Field = "BaseHpLevel",
 		ShortName = "Base HP",
-		FormatVal = function(n) return tostring(Constants.GetBaseMaxHp(n)) .. " HP" end,
+		FormatVal = function(n) return Constants.FormatNumber(Constants.GetBaseMaxHp(n)) .. " HP" end,
 	},
 }
 
@@ -1038,7 +1038,7 @@ local function handlePullPlotLever(player: Player, targetPlotId: number?)
 	local seenNewInRoll: { [string]: boolean } = {}
 	local highestNewCinematicRank = 0
 	local _, indexLuckPct = Units.GetIndexLuckBonusPercent(profile.DiscoveredUnits)
-	local effectiveLuck = (profile.LuckLevel or 1) * (1 + indexLuckPct / 100)
+	local effectiveLuck = Constants.GetLuckMultiplier(profile.LuckLevel or 1) * (1 + indexLuckPct / 100)
 	for idx, slotIndex in ipairs(activeSlots) do
 		local unit, lvl
 		if needsFirstHero and idx == 1 then
@@ -1396,6 +1396,8 @@ local function handleBuyLeaderCart(player: Player, cartId: any, countArg: any)
 	profile.Gems -= totalCost
 	local rolledResults: { { LeaderId: string, IsNew: boolean, Level: number } } = {}
 	local bestNewId: string? = nil
+	local freeLevelUps = 0
+	local refundedGems = 0
 
 	for _ = 1, count do
 		local def = Leaders.RollFromCart(cart.Id)
@@ -1403,7 +1405,20 @@ local function handleBuyLeaderCart(player: Player, cartId: any, countArg: any)
 			local existing = profile.OwnedLeaders[def.Id]
 			local isNew = (existing == nil)
 			if existing then
-				existing.Count += 1
+				existing.Count = (existing.Count or 1) + 1
+				if (existing.Level or 1) >= Leaders.MAX_LEVEL then
+					-- Already Lv.10 MAX -> refund 40% of Cart Gem cost as Gem Dust!
+					local dust = math.max(1, math.floor(cart.GemCost * Leaders.MAXED_DUPE_GEM_REFUND_RATIO + 0.5))
+					profile.Gems += dust
+					refundedGems += dust
+				else
+					-- Every 3 duplicates triggers a FREE +1 Level Up!
+					local dupesRolled = existing.Count - 1
+					if dupesRolled > 0 and dupesRolled % Leaders.DUPES_PER_FREE_LEVEL == 0 then
+						existing.Level = math.min(Leaders.MAX_LEVEL, (existing.Level or 1) + 1)
+						freeLevelUps += 1
+					end
+				end
 			else
 				profile.OwnedLeaders[def.Id] = { Level = 1, Count = 1 }
 			end
@@ -1426,6 +1441,17 @@ local function handleBuyLeaderCart(player: Player, cartId: any, countArg: any)
 			updatePlotLeaderPodium(myPid, profile)
 			updatePlotWaveInfoBoard(myPid, profile)
 		end
+	elseif freeLevelUps > 0 then
+		local myPid = playerPlots[player.UserId]
+		if myPid then
+			updatePlotWaveInfoBoard(myPid, profile)
+		end
+	end
+
+	if freeLevelUps > 0 then
+		ToastMessage:FireClient(player, string.format("DUPE FUSION! +%d Free Leader Level!", freeLevelUps))
+	elseif refundedGems > 0 then
+		ToastMessage:FireClient(player, string.format("MAXED DUPE! +%s Gems Refunded!", Constants.FormatNumber(refundedGems)))
 	end
 
 	DataManager.UpdateLeaderstats(player)
