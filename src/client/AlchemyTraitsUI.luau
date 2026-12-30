@@ -1,8 +1,8 @@
 --!strict
 
--- Clean Translucent Classic-Stud Alchemy Traits Menu!
---  * Left: Backpack Heroes ONLY (Battle troops must be picked up first!)
---  * Center: Character (+ Placeholder before selection) -> Trait Name -> Buff Received -> Big Crystal REROLL Button!
+-- Clean 2-Column Translucent Classic-Stud Alchemy Traits Menu!
+--  * Left: Select Hero Altar — Clickable (+) slot opens Backpack Hero Picker overlay!
+--          Shows Hero Portrait + Trait Name + Buff Received + Big Crystal REROLL Button!
 --  * Right: Clustered Trait Chances with exact Tier Outlines (Grey / Green / Blue / Yellow / Animated Black-White Shing!)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -141,11 +141,11 @@ function AlchemyTraitsUI.Build(opts: {
 		return ov, g
 	end
 
-	-- Main Translucent Modal
+	-- Main Compact 2-Column Translucent Modal (Select Hero + Trait Chances)
 	local modal = Instance.new("Frame")
 	modal.Name = "AlchemyTraitsModal"
 	modal.AnchorPoint = Vector2.new(0.5, 0.5)
-	modal.Size = UDim2.fromOffset(856, 514)
+	modal.Size = UDim2.fromOffset(644, 514)
 	modal.Position = UDim2.fromScale(0.5, 0.5)
 	modal.BackgroundColor3 = Color3.fromRGB(16, 20, 30)
 	modal.BackgroundTransparency = 0.34
@@ -164,7 +164,6 @@ function AlchemyTraitsUI.Build(opts: {
 	RunService.RenderStepped:Connect(function()
 		if not modal.Visible then return end
 		local cycle = (os.clock() * 0.72) % 1.0
-		-- Smooth slash sweep (-1.2 -> +1.2) with crisp glint rhythm
 		local offsetX = -1.2 + cycle * 2.4
 		for i = #shingGradients, 1, -1 do
 			local g = shingGradients[i]
@@ -177,7 +176,7 @@ function AlchemyTraitsUI.Build(opts: {
 	end)
 
 	-- ============================================================
-	-- HEADER BAR (Magical Arcane Purple Stud Texture + Bigger Crystal Icon!)
+	-- HEADER BAR (Magical Arcane Purple Stud Texture + Big Crystal Icon!)
 	-- ============================================================
 	local header = Instance.new("Frame")
 	header.Size = UDim2.new(1, 0, 0, 60)
@@ -208,7 +207,7 @@ function AlchemyTraitsUI.Build(opts: {
 	hIcon.Parent = header
 
 	local hTitle = Instance.new("TextLabel")
-	hTitle.Size = UDim2.fromOffset(300, 40)
+	hTitle.Size = UDim2.fromOffset(260, 40)
 	hTitle.Position = UDim2.new(0, 64, 0.5, -20)
 	hTitle.BackgroundTransparency = 1
 	hTitle.FontFace = Constants.GAME_FONT
@@ -220,10 +219,10 @@ function AlchemyTraitsUI.Build(opts: {
 	hTitle.Parent = header
 	textOutline(hTitle, 3.0)
 
-	-- Crystal Balance Pill (Bigger Crystal Icon!)
+	-- Crystal Balance Pill
 	local crystalPill = Instance.new("Frame")
 	crystalPill.AnchorPoint = Vector2.new(1, 0.5)
-	crystalPill.Size = UDim2.fromOffset(158, 42)
+	crystalPill.Size = UDim2.fromOffset(146, 42)
 	crystalPill.Position = UDim2.new(1, -64, 0.5, -1)
 	crystalPill.BackgroundColor3 = Color3.fromRGB(22, 16, 38)
 	crystalPill.BackgroundTransparency = 0.22
@@ -272,85 +271,26 @@ function AlchemyTraitsUI.Build(opts: {
 	setGradient(closeBtn, Color3.fromRGB(255, 92, 92), Color3.fromRGB(204, 34, 42))
 	addStudOverlay(closeBtn, 14, 0.78, 10)
 	textOutline(closeBtn, 2.4)
+	closeBtn.MouseEnter:Connect(function()
+		SoundController.PlayHover()
+	end)
 	closeBtn.MouseButton1Click:Connect(function()
 		SoundController.PlayClose()
 		opts.OnClose()
 	end)
 
 	-- ============================================================
-	-- LEFT COLUMN: BACKPACK HERO PICKER (Battle troops must be picked up first!)
+	-- LEFT COLUMN: SELECT HERO ALTAR (Clickable (+) Slot -> Opens Backpack Picker!)
 	-- ============================================================
-	local leftPane = Instance.new("Frame")
-	leftPane.Size = UDim2.new(0, 248, 1, -76)
-	leftPane.Position = UDim2.new(0, 12, 0, 68)
-	leftPane.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
-	leftPane.BackgroundTransparency = 0.36
-	leftPane.ZIndex = 7
-	leftPane.Parent = modal
-	corner(leftPane, 12)
-	stroke(leftPane, Color3.fromRGB(54, 46, 86), 2.5)
-
-	local leftHeader = Instance.new("TextLabel")
-	leftHeader.Size = UDim2.new(1, -16, 0, 24)
-	leftHeader.Position = UDim2.new(0, 8, 0, 6)
-	leftHeader.BackgroundTransparency = 1
-	leftHeader.FontFace = Constants.GAME_FONT
-	leftHeader.Text = "Backpack Heroes"
-	leftHeader.TextColor3 = Color3.fromRGB(224, 214, 255)
-	leftHeader.TextScaled = true
-	leftHeader.ZIndex = 8
-	leftHeader.Parent = leftPane
-	textOutline(leftHeader, 2.0)
-
-	local heroScroll = Instance.new("ScrollingFrame")
-	heroScroll.Size = UDim2.new(1, -12, 1, -56)
-	heroScroll.Position = UDim2.new(0, 6, 0, 32)
-	heroScroll.BackgroundTransparency = 1
-	heroScroll.BorderSizePixel = 0
-	heroScroll.ScrollBarThickness = 5
-	heroScroll.ScrollBarImageColor3 = Color3.fromRGB(192, 118, 255)
-	heroScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	heroScroll.CanvasSize = UDim2.fromOffset(0, 0)
-	heroScroll.Active = true
-	heroScroll.ZIndex = 8
-	heroScroll.Parent = leftPane
-
-	local heroGrid = Instance.new("UIGridLayout")
-	heroGrid.CellSize = UDim2.fromOffset(106, 114)
-	heroGrid.CellPadding = UDim2.fromOffset(8, 8)
-	heroGrid.SortOrder = Enum.SortOrder.LayoutOrder
-	heroGrid.Parent = heroScroll
-
-	local heroPad = Instance.new("UIPadding")
-	heroPad.PaddingLeft = UDim.new(0, 4)
-	heroPad.PaddingTop = UDim.new(0, 4)
-	heroPad.PaddingBottom = UDim.new(0, 8)
-	heroPad.Parent = heroScroll
-
-	local pickupHintLbl = Instance.new("TextLabel")
-	pickupHintLbl.Size = UDim2.new(1, -12, 0, 18)
-	pickupHintLbl.Position = UDim2.new(0, 6, 1, -22)
-	pickupHintLbl.BackgroundTransparency = 1
-	pickupHintLbl.FontFace = Constants.GAME_FONT
-	pickupHintLbl.Text = "Pick up Battle troops to enchant!"
-	pickupHintLbl.TextColor3 = Color3.fromRGB(178, 192, 224)
-	pickupHintLbl.TextScaled = true
-	pickupHintLbl.ZIndex = 8
-	pickupHintLbl.Parent = leftPane
-	textOutline(pickupHintLbl, 1.6)
-
-	-- ============================================================
-	-- CENTER COLUMN: CLEAN ALTAR (Character/+ Placeholder + Trait + Buff + Big Reroll!)
-	-- ============================================================
-	local centerPane = Instance.new("Frame")
-	centerPane.Size = UDim2.new(0, 314, 1, -76)
-	centerPane.Position = UDim2.new(0, 268, 0, 68)
-	centerPane.BackgroundColor3 = Color3.fromRGB(18, 16, 32)
-	centerPane.BackgroundTransparency = 0.34
-	centerPane.ZIndex = 7
-	centerPane.Parent = modal
-	corner(centerPane, 12)
-	stroke(centerPane, Color3.fromRGB(134, 78, 224), 2.8)
+	local altarPane = Instance.new("Frame")
+	altarPane.Size = UDim2.new(0, 336, 1, -76)
+	altarPane.Position = UDim2.new(0, 12, 0, 68)
+	altarPane.BackgroundColor3 = Color3.fromRGB(18, 16, 32)
+	altarPane.BackgroundTransparency = 0.34
+	altarPane.ZIndex = 7
+	altarPane.Parent = modal
+	corner(altarPane, 12)
+	stroke(altarPane, Color3.fromRGB(134, 78, 224), 2.8)
 
 	local selNameLbl = Instance.new("TextLabel")
 	selNameLbl.Size = UDim2.new(1, -16, 0, 30)
@@ -361,7 +301,7 @@ function AlchemyTraitsUI.Build(opts: {
 	selNameLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	selNameLbl.TextScaled = true
 	selNameLbl.ZIndex = 8
-	selNameLbl.Parent = centerPane
+	selNameLbl.Parent = altarPane
 	textOutline(selNameLbl, 2.4)
 
 	local selSubLbl = Instance.new("TextLabel")
@@ -369,39 +309,42 @@ function AlchemyTraitsUI.Build(opts: {
 	selSubLbl.Position = UDim2.new(0, 8, 0, 40)
 	selSubLbl.BackgroundTransparency = 1
 	selSubLbl.FontFace = Constants.GAME_FONT
-	selSubLbl.Text = "Pick a hero from your Backpack!"
+	selSubLbl.Text = "Click (+) to pick a hero from Backpack!"
 	selSubLbl.TextColor3 = Color3.fromRGB(186, 198, 224)
 	selSubLbl.TextScaled = true
 	selSubLbl.ZIndex = 8
-	selSubLbl.Parent = centerPane
+	selSubLbl.Parent = altarPane
 	textOutline(selSubLbl, 1.8)
 
-	-- Big Centered Hero Portrait Card (OR crisp "+" Placeholder when no hero is selected!)
-	local portCard = Instance.new("Frame")
-	portCard.AnchorPoint = Vector2.new(0.5, 0)
-	portCard.Size = UDim2.fromOffset(162, 162)
-	portCard.Position = UDim2.new(0.5, 0, 0, 68)
-	portCard.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	portCard.ClipsDescendants = true
-	portCard.ZIndex = 8
-	portCard.Parent = centerPane
-	corner(portCard, 16)
-	local portStroke = stroke(portCard, Color3.fromRGB(122, 134, 164), 3.6)
-	setGradient(portCard, Color3.fromRGB(46, 52, 72), Color3.fromRGB(24, 28, 42))
-	addStudOverlay(portCard, 16, 0.80, 16)
+	-- Clickable Centered Hero Slot Button (shows "+" before selection, or Hero Portrait + tap-to-swap!)
+	local portBtn = Instance.new("TextButton")
+	portBtn.Name = "SelectHeroSlotBtn"
+	portBtn.AnchorPoint = Vector2.new(0.5, 0)
+	portBtn.Size = UDim2.fromOffset(166, 166)
+	portBtn.Position = UDim2.new(0.5, 0, 0, 66)
+	portBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	portBtn.Text = ""
+	portBtn.AutoButtonColor = false
+	portBtn.ClipsDescendants = true
+	portBtn.ZIndex = 8
+	portBtn.Parent = altarPane
+	corner(portBtn, 16)
+	local portStroke = stroke(portBtn, Color3.fromRGB(134, 148, 182), 3.6)
+	setGradient(portBtn, Color3.fromRGB(46, 52, 72), Color3.fromRGB(24, 28, 42))
+	addStudOverlay(portBtn, 16, 0.80, 16)
 
 	local portScale = Instance.new("UIScale")
 	portScale.Scale = 1
-	portScale.Parent = portCard
+	portScale.Parent = portBtn
 
 	local portImg = Instance.new("ImageLabel")
-	portImg.Size = UDim2.new(1, -12, 1, -12)
-	portImg.Position = UDim2.new(0, 6, 0, 6)
+	portImg.Size = UDim2.new(1, -14, 1, -24)
+	portImg.Position = UDim2.new(0, 7, 0, 4)
 	portImg.BackgroundTransparency = 1
 	portImg.Image = ""
 	portImg.ScaleType = Enum.ScaleType.Fit
 	portImg.ZIndex = 9
-	portImg.Parent = portCard
+	portImg.Parent = portBtn
 
 	-- Big crisp "+" Placeholder shown when NO hero is selected!
 	local plusPlaceholder = Instance.new("TextLabel")
@@ -410,14 +353,40 @@ function AlchemyTraitsUI.Build(opts: {
 	plusPlaceholder.BackgroundTransparency = 1
 	plusPlaceholder.FontFace = Constants.GAME_FONT
 	plusPlaceholder.Text = "+"
-	plusPlaceholder.TextColor3 = Color3.fromRGB(178, 192, 224)
-	plusPlaceholder.TextTransparency = 0.15
+	plusPlaceholder.TextColor3 = Color3.fromRGB(198, 212, 245)
+	plusPlaceholder.TextTransparency = 0.08
 	plusPlaceholder.TextScaled = true
 	plusPlaceholder.ZIndex = 10
-	plusPlaceholder.Parent = portCard
-	textOutline(plusPlaceholder, 3.2)
+	plusPlaceholder.Parent = portBtn
+	textOutline(plusPlaceholder, 3.4)
 
-	-- Current Trait & Buff Badge (ONLY Trait Name + Buff Received — NO Hero Stats box!)
+	-- Subtle bottom pill when a hero IS selected so player knows tapping again swaps hero!
+	local swapHint = Instance.new("TextLabel")
+	swapHint.Name = "SwapHint"
+	swapHint.AnchorPoint = Vector2.new(0.5, 1)
+	swapHint.Size = UDim2.new(1, -14, 0, 20)
+	swapHint.Position = UDim2.new(0.5, 0, 1, -4)
+	swapHint.BackgroundColor3 = Color3.fromRGB(12, 14, 24)
+	swapHint.BackgroundTransparency = 0.35
+	swapHint.FontFace = Constants.GAME_FONT
+	swapHint.Text = "CLICK TO CHANGE"
+	swapHint.TextColor3 = Color3.fromRGB(224, 232, 255)
+	swapHint.TextScaled = true
+	swapHint.Visible = false
+	swapHint.ZIndex = 11
+	swapHint.Parent = portBtn
+	corner(swapHint, 6)
+	textOutline(swapHint, 1.6)
+
+	portBtn.MouseEnter:Connect(function()
+		SoundController.PlayHover()
+		TweenService:Create(portScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.04 }):Play()
+	end)
+	portBtn.MouseLeave:Connect(function()
+		TweenService:Create(portScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+	end)
+
+	-- Current Trait & Buff Badge (ONLY Trait Name + Buff Received!)
 	local traitBadge = Instance.new("Frame")
 	traitBadge.AnchorPoint = Vector2.new(0.5, 0)
 	traitBadge.Size = UDim2.new(1, -24, 0, 92)
@@ -425,7 +394,7 @@ function AlchemyTraitsUI.Build(opts: {
 	traitBadge.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	traitBadge.ClipsDescendants = true
 	traitBadge.ZIndex = 8
-	traitBadge.Parent = centerPane
+	traitBadge.Parent = altarPane
 	corner(traitBadge, 12)
 	local traitBadgeStroke = stroke(traitBadge, Color3.fromRGB(68, 76, 98), 3.4)
 	local traitStrokeShing = attachShingOutline(traitBadgeStroke)
@@ -458,14 +427,14 @@ function AlchemyTraitsUI.Build(opts: {
 	traitDescLbl.Position = UDim2.new(0, 8, 0, 48)
 	traitDescLbl.BackgroundTransparency = 1
 	traitDescLbl.FontFace = Constants.GAME_FONT
-	traitDescLbl.Text = "Select a hero & reroll to get a Trait!"
+	traitDescLbl.Text = "Click (+) to pick a hero!"
 	traitDescLbl.TextColor3 = Color3.fromRGB(235, 242, 255)
 	traitDescLbl.TextScaled = true
 	traitDescLbl.ZIndex = 10
 	traitDescLbl.Parent = traitBadge
 	textOutline(traitDescLbl, 2.0)
 
-	-- Big Purple Stud REROLL Button with MUCH BIGGER Trait Crystal Icon (52x52)!
+	-- Big Purple Stud REROLL Button with BIG 54x54 Trait Crystal Icon!
 	local rerollBtn = Instance.new("TextButton")
 	rerollBtn.Name = "RerollTraitBtn"
 	rerollBtn.Size = UDim2.new(1, -24, 0, 66)
@@ -475,7 +444,7 @@ function AlchemyTraitsUI.Build(opts: {
 	rerollBtn.AutoButtonColor = true
 	rerollBtn.ClipsDescendants = true
 	rerollBtn.ZIndex = 9
-	rerollBtn.Parent = centerPane
+	rerollBtn.Parent = altarPane
 	corner(rerollBtn, 14)
 	stroke(rerollBtn, Color3.fromRGB(24, 14, 42), 3.8)
 	setGradient(rerollBtn, Color3.fromRGB(204, 104, 255), Color3.fromRGB(118, 42, 224))
@@ -484,6 +453,10 @@ function AlchemyTraitsUI.Build(opts: {
 	local rrScale = Instance.new("UIScale")
 	rrScale.Scale = 1
 	rrScale.Parent = rerollBtn
+
+	rerollBtn.MouseEnter:Connect(function()
+		SoundController.PlayHover()
+	end)
 
 	local rrContent = Instance.new("Frame")
 	rrContent.Size = UDim2.fromScale(1, 1)
@@ -508,10 +481,10 @@ function AlchemyTraitsUI.Build(opts: {
 	rrIcon.Parent = rrContent
 
 	local rrText = Instance.new("TextLabel")
-	rrText.Size = UDim2.fromOffset(180, 42)
+	rrText.Size = UDim2.fromOffset(186, 42)
 	rrText.BackgroundTransparency = 1
 	rrText.FontFace = Constants.GAME_FONT
-	rrText.Text = "REROLL  (1)"
+	rrText.Text = "SELECT HERO"
 	rrText.TextColor3 = Color3.fromRGB(255, 255, 255)
 	rrText.TextScaled = true
 	rrText.LayoutOrder = 2
@@ -523,8 +496,8 @@ function AlchemyTraitsUI.Build(opts: {
 	-- RIGHT COLUMN: CLUSTERED TRAIT CHANCES (Exact Tier Outlines + Secret Black-White Shing!)
 	-- ============================================================
 	local rightPane = Instance.new("Frame")
-	rightPane.Size = UDim2.new(0, 254, 1, -76)
-	rightPane.Position = UDim2.new(1, -266, 0, 68)
+	rightPane.Size = UDim2.new(0, 276, 1, -76)
+	rightPane.Position = UDim2.new(1, -288, 0, 68)
 	rightPane.BackgroundColor3 = Color3.fromRGB(14, 18, 28)
 	rightPane.BackgroundTransparency = 0.36
 	rightPane.ZIndex = 7
@@ -631,7 +604,171 @@ function AlchemyTraitsUI.Build(opts: {
 	end
 
 	-- ============================================================
-	-- LIVE STATE & RENDER LOGIC (Backpack Heroes Only + "+" Placeholder!)
+	-- POPUP BACKPACK HERO PICKER OVERLAY (Opens ONLY when player clicks (+) / hero slot!)
+	-- ============================================================
+	local pickerOverlay = Instance.new("TextButton")
+	pickerOverlay.Name = "BackpackPickerOverlay"
+	pickerOverlay.Size = UDim2.fromScale(1, 1)
+	pickerOverlay.BackgroundColor3 = Color3.fromRGB(8, 10, 18)
+	pickerOverlay.BackgroundTransparency = 0.28
+	pickerOverlay.Text = ""
+	pickerOverlay.AutoButtonColor = false
+	pickerOverlay.Visible = false
+	pickerOverlay.ZIndex = 20
+	pickerOverlay.Parent = modal
+	corner(pickerOverlay, 16)
+
+	local pickerBox = Instance.new("Frame")
+	pickerBox.Name = "PickerPanel"
+	pickerBox.AnchorPoint = Vector2.new(0.5, 0.5)
+	pickerBox.Size = UDim2.fromOffset(586, 434)
+	pickerBox.Position = UDim2.fromScale(0.5, 0.5)
+	pickerBox.BackgroundColor3 = Color3.fromRGB(16, 20, 32)
+	pickerBox.BackgroundTransparency = 0.14
+	pickerBox.ZIndex = 21
+	pickerBox.Parent = pickerOverlay
+	corner(pickerBox, 14)
+	stroke(pickerBox, Color3.fromRGB(166, 94, 255), 3.6)
+
+	local pickerScale = Instance.new("UIScale")
+	pickerScale.Scale = 1
+	pickerScale.Parent = pickerBox
+
+	local pHeader = Instance.new("Frame")
+	pHeader.Size = UDim2.new(1, 0, 0, 50)
+	pHeader.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	pHeader.BorderSizePixel = 0
+	pHeader.ClipsDescendants = true
+	pHeader.ZIndex = 22
+	pHeader.Parent = pickerBox
+	corner(pHeader, 12)
+	setGradient(pHeader, Color3.fromRGB(168, 78, 245), Color3.fromRGB(98, 34, 188))
+	addStudOverlay(pHeader, 16, 0.78, 12)
+
+	local pHeadDiv = Instance.new("Frame")
+	pHeadDiv.Size = UDim2.new(1, 0, 0, 3)
+	pHeadDiv.Position = UDim2.new(0, 0, 1, -3)
+	pHeadDiv.BackgroundColor3 = Color3.fromRGB(12, 14, 22)
+	pHeadDiv.BorderSizePixel = 0
+	pHeadDiv.ZIndex = 23
+	pHeadDiv.Parent = pHeader
+
+	local pTitle = Instance.new("TextLabel")
+	pTitle.Size = UDim2.new(1, -64, 0, 32)
+	pTitle.Position = UDim2.new(0, 14, 0.5, -16)
+	pTitle.BackgroundTransparency = 1
+	pTitle.FontFace = Constants.GAME_FONT
+	pTitle.Text = "Select Backpack Hero"
+	pTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+	pTitle.TextXAlignment = Enum.TextXAlignment.Left
+	pTitle.TextScaled = true
+	pTitle.ZIndex = 23
+	pTitle.Parent = pHeader
+	textOutline(pTitle, 2.4)
+
+	local pCloseBtn = Instance.new("TextButton")
+	pCloseBtn.AnchorPoint = Vector2.new(1, 0.5)
+	pCloseBtn.Size = UDim2.fromOffset(36, 36)
+	pCloseBtn.Position = UDim2.new(1, -8, 0.5, -1)
+	pCloseBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	pCloseBtn.FontFace = Constants.GAME_FONT
+	pCloseBtn.Text = "X"
+	pCloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+	pCloseBtn.TextScaled = true
+	pCloseBtn.ZIndex = 24
+	pCloseBtn.Parent = pHeader
+	corner(pCloseBtn, 9)
+	stroke(pCloseBtn, Color3.fromRGB(16, 18, 26), 2.6)
+	setGradient(pCloseBtn, Color3.fromRGB(255, 92, 92), Color3.fromRGB(204, 34, 42))
+	addStudOverlay(pCloseBtn, 14, 0.78, 9)
+	textOutline(pCloseBtn, 2.0)
+
+	local pickerScroll = Instance.new("ScrollingFrame")
+	pickerScroll.Size = UDim2.new(1, -16, 1, -84)
+	pickerScroll.Position = UDim2.new(0, 8, 0, 56)
+	pickerScroll.BackgroundTransparency = 1
+	pickerScroll.BorderSizePixel = 0
+	pickerScroll.ScrollBarThickness = 6
+	pickerScroll.ScrollBarImageColor3 = Color3.fromRGB(192, 118, 255)
+	pickerScroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	pickerScroll.CanvasSize = UDim2.fromOffset(0, 0)
+	pickerScroll.Active = true
+	pickerScroll.ZIndex = 22
+	pickerScroll.Parent = pickerBox
+
+	local pickerGrid = Instance.new("UIGridLayout")
+	pickerGrid.CellSize = UDim2.fromOffset(128, 136)
+	pickerGrid.CellPadding = UDim2.fromOffset(10, 10)
+	pickerGrid.SortOrder = Enum.SortOrder.LayoutOrder
+	pickerGrid.Parent = pickerScroll
+
+	local pickerPad = Instance.new("UIPadding")
+	pickerPad.PaddingLeft = UDim.new(0, 6)
+	pickerPad.PaddingTop = UDim.new(0, 6)
+	pickerPad.PaddingBottom = UDim.new(0, 10)
+	pickerPad.Parent = pickerScroll
+
+	local pickerEmptyLbl = Instance.new("TextLabel")
+	pickerEmptyLbl.AnchorPoint = Vector2.new(0.5, 0.5)
+	pickerEmptyLbl.Size = UDim2.new(0.85, 0, 0, 72)
+	pickerEmptyLbl.Position = UDim2.fromScale(0.5, 0.52)
+	pickerEmptyLbl.BackgroundTransparency = 1
+	pickerEmptyLbl.FontFace = Constants.GAME_FONT
+	pickerEmptyLbl.Text = "Your Backpack is empty!\nPick up a Battle hero first to enchant."
+	pickerEmptyLbl.TextColor3 = Color3.fromRGB(204, 214, 240)
+	pickerEmptyLbl.TextWrapped = true
+	pickerEmptyLbl.TextScaled = true
+	pickerEmptyLbl.Visible = false
+	pickerEmptyLbl.ZIndex = 24
+	pickerEmptyLbl.Parent = pickerBox
+	textOutline(pickerEmptyLbl, 2.2)
+
+	local pickerFooterHint = Instance.new("TextLabel")
+	pickerFooterHint.Size = UDim2.new(1, -16, 0, 20)
+	pickerFooterHint.Position = UDim2.new(0, 8, 1, -24)
+	pickerFooterHint.BackgroundTransparency = 1
+	pickerFooterHint.FontFace = Constants.GAME_FONT
+	pickerFooterHint.Text = "Only Backpack heroes can be enchanted (pick up Battle troops first!)"
+	pickerFooterHint.TextColor3 = Color3.fromRGB(178, 192, 224)
+	pickerFooterHint.TextScaled = true
+	pickerFooterHint.ZIndex = 23
+	pickerFooterHint.Parent = pickerBox
+	textOutline(pickerFooterHint, 1.6)
+
+	local function closePicker()
+		pickerOverlay.Visible = false
+	end
+
+	local function openPicker()
+		SoundController.PlayModalOpen()
+		pickerOverlay.Visible = true
+		pickerScale.Scale = 0.90
+		TweenService:Create(pickerScale, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+			Scale = 1.0,
+		}):Play()
+	end
+
+	pCloseBtn.MouseEnter:Connect(function()
+		SoundController.PlayHover()
+	end)
+	pCloseBtn.MouseButton1Click:Connect(function()
+		SoundController.PlayClose()
+		closePicker()
+	end)
+	pickerOverlay.MouseButton1Click:Connect(function()
+		SoundController.PlayClose()
+		closePicker()
+	end)
+
+	-- Auto-close picker when main Alchemy modal is hidden
+	modal:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not modal.Visible then
+			pickerOverlay.Visible = false
+		end
+	end)
+
+	-- ============================================================
+	-- LIVE STATE & RENDER LOGIC (Backpack Heroes Only + Clickable "+" Slot!)
 	-- ============================================================
 	local lastProfile: any = nil
 	local selectedHeroId: string? = nil
@@ -650,6 +787,15 @@ function AlchemyTraitsUI.Build(opts: {
 				})
 			end
 		end
+		table.sort(list, function(a, b)
+			local ua = Units.ById[a.UnitId]
+			local ub = Units.ById[b.UnitId]
+			local ra = if ua then (Units.RarityRank[ua.Rarity] or 1) else 1
+			local rb = if ub then (Units.RarityRank[ub.Rarity] or 1) else 1
+			if ra ~= rb then return ra > rb end
+			if a.Level ~= b.Level then return a.Level > b.Level end
+			return a.UnitId < b.UnitId
+		end)
 		return list
 	end
 
@@ -663,19 +809,20 @@ function AlchemyTraitsUI.Build(opts: {
 			local hasBackpackHeroes = lastProfile and #(lastProfile.InventoryUnits or {}) > 0
 			selNameLbl.Text = "Select Hero"
 			selSubLbl.Text = if hasBackpackHeroes
-				then "Click a hero on the left to enchant!"
+				then "Click (+) to pick a hero from Backpack!"
 				elseif hasBattleHeroes then "Pick up a Battle hero first to enchant!"
 				else "Roll & buy a hero first!"
 			selSubLbl.TextColor3 = Color3.fromRGB(186, 198, 224)
 
 			portImg.Image = ""
 			plusPlaceholder.Visible = true
-			setGradient(portCard, Color3.fromRGB(44, 50, 70), Color3.fromRGB(22, 26, 40))
-			portStroke.Color = Color3.fromRGB(118, 130, 160)
+			swapHint.Visible = false
+			setGradient(portBtn, Color3.fromRGB(44, 50, 70), Color3.fromRGB(22, 26, 40))
+			portStroke.Color = Color3.fromRGB(134, 148, 182)
 
 			traitNameLbl.Text = "NO HERO SELECTED"
 			traitNameLbl.TextColor3 = Color3.fromRGB(178, 188, 212)
-			traitDescLbl.Text = "Select a Backpack hero (+)"
+			traitDescLbl.Text = "Click (+) above to choose a hero!"
 			traitBadgeStroke.Color = Color3.fromRGB(68, 76, 98)
 			traitStrokeShing.Enabled = false
 			badgeGlossFrame.Visible = false
@@ -698,7 +845,8 @@ function AlchemyTraitsUI.Build(opts: {
 
 		portImg.Image = u.Icon
 		plusPlaceholder.Visible = false
-		setGradient(portCard, pal.Top, pal.Bottom)
+		swapHint.Visible = true
+		setGradient(portBtn, pal.Top, pal.Bottom)
 		portStroke.Color = Units.RarityColors[u.Rarity] or Color3.fromRGB(255, 255, 255)
 
 		if tDef then
@@ -737,10 +885,16 @@ function AlchemyTraitsUI.Build(opts: {
 		end
 	end
 
+	-- Clicking (+) slot OR Hero Portrait opens the Backpack Picker!
+	portBtn.MouseButton1Click:Connect(function()
+		openPicker()
+	end)
+
 	rerollBtn.MouseButton1Click:Connect(function()
 		if rerollingBusy then return end
 		if not selectedHeroId then
-			SoundController.PlayError()
+			-- Conveniently open the Backpack Picker if they press SELECT HERO!
+			openPicker()
 			return
 		end
 		local crystals = if lastProfile then (lastProfile.TraitCrystals or 0) else 0
@@ -775,9 +929,11 @@ function AlchemyTraitsUI.Build(opts: {
 		if newKey == lastListKey then return end
 		lastListKey = newKey
 
-		for _, ch in ipairs(heroScroll:GetChildren()) do
+		for _, ch in ipairs(pickerScroll:GetChildren()) do
 			if ch:IsA("GuiObject") then ch:Destroy() end
 		end
+
+		pickerEmptyLbl.Visible = (#backpackHeroes == 0)
 
 		local selectedCandidate: CandidateHero? = nil
 		for idx, h in ipairs(backpackHeroes) do
@@ -793,53 +949,57 @@ function AlchemyTraitsUI.Build(opts: {
 			card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 			card.Text = ""
 			card.ClipsDescendants = true
-			card.ZIndex = 9
-			card.Parent = heroScroll
-			corner(card, 10)
+			card.ZIndex = 23
+			card.Parent = pickerScroll
+			corner(card, 12)
 			setGradient(card, pal.Top, pal.Bottom)
-			addStudOverlay(card, 14, 0.82, 10)
+			addStudOverlay(card, 14, 0.82, 12)
 			local isSel = (h.Id == selectedHeroId)
-			local cardStroke = stroke(card, if isSel then Color3.fromRGB(255, 255, 255) elseif tDef then tDef.Color else Units.RarityColors[u.Rarity], if isSel then 3.6 else 2.4)
+			local cardStroke = stroke(card, if isSel then Color3.fromRGB(255, 255, 255) elseif tDef then tDef.Color else Units.RarityColors[u.Rarity], if isSel then 3.8 else 2.6)
 			if not isSel and tDef and tDef.IsSecretShing then
 				attachShingOutline(cardStroke)
 			end
 
 			local img = Instance.new("ImageLabel")
-			img.Size = UDim2.new(1, -12, 0, 68)
-			img.Position = UDim2.new(0, 6, 0, 18)
+			img.Size = UDim2.new(1, -14, 0, 82)
+			img.Position = UDim2.new(0, 7, 0, 20)
 			img.BackgroundTransparency = 1
 			img.Image = u.Icon
 			img.ScaleType = Enum.ScaleType.Fit
-			img.ZIndex = 10
+			img.ZIndex = 24
 			img.Parent = card
 
 			local topTag = Instance.new("TextLabel")
-			topTag.Size = UDim2.new(1, -8, 0, 16)
-			topTag.Position = UDim2.new(0, 4, 0, 2)
+			topTag.Size = UDim2.new(1, -10, 0, 18)
+			topTag.Position = UDim2.new(0, 5, 0, 3)
 			topTag.BackgroundTransparency = 1
 			topTag.FontFace = Constants.GAME_FONT
 			topTag.Text = "Lv." .. tostring(h.Level)
 			topTag.TextColor3 = Color3.fromRGB(255, 234, 112)
 			topTag.TextScaled = true
-			topTag.ZIndex = 11
+			topTag.ZIndex = 25
 			topTag.Parent = card
 			textOutline(topTag, 1.8)
 
 			local botTag = Instance.new("TextLabel")
-			botTag.Size = UDim2.new(1, -6, 0, 22)
-			botTag.Position = UDim2.new(0, 3, 1, -24)
+			botTag.Size = UDim2.new(1, -8, 0, 26)
+			botTag.Position = UDim2.new(0, 4, 1, -28)
 			botTag.BackgroundTransparency = 1
 			botTag.FontFace = Constants.GAME_FONT
 			botTag.Text = if tDef then tDef.Name else u.Name
 			botTag.TextColor3 = if tDef then tDef.Color else Color3.fromRGB(255, 255, 255)
 			botTag.TextScaled = true
-			botTag.ZIndex = 11
+			botTag.ZIndex = 25
 			botTag.Parent = card
 			textOutline(botTag, 2.0)
 
+			card.MouseEnter:Connect(function()
+				SoundController.PlayHover()
+			end)
 			card.MouseButton1Click:Connect(function()
 				SoundController.PlayClick()
 				selectedHeroId = h.Id
+				closePicker()
 				lastListKey = "__RESELECT__"
 				render(lastProfile)
 			end)
