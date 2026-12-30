@@ -18,6 +18,7 @@ local Constants = require(Shared:WaitForChild("Constants"))
 local Units = require(Shared:WaitForChild("Units"))
 
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
+local FxController = require(script.Parent:WaitForChild("FxController"))
 
 local RollCinematicController = {}
 
@@ -184,6 +185,17 @@ local function computeTopDown34Camera(anchorCF: CFrame, angleOffsetDeg: number?,
 	local rotated = anchorCF * CFrame.Angles(0, yaw, 0)
 	local camPos = (rotated * CFrame.new(0, h, -d)).Position
 	return CFrame.lookAt(camPos, heroMid)
+end
+
+-- Crisp Head-to-Body Hero Close-Up framing full character (head to boots + raised sword!)
+local function computeHeadToBodyCloseUp(anchorCF: CFrame, angleOffsetDeg: number?, dist: number?, height: number?): CFrame
+	local yaw = math.rad(angleOffsetDeg or 0)
+	local d = dist or 6.4
+	local h = height or 2.85
+	local heroCenter = anchorCF.Position + Vector3.new(0, 2.75, 0)
+	local rotated = anchorCF * CFrame.Angles(0, yaw, 0)
+	local camPos = (rotated * CFrame.new(0, h, -d)).Position
+	return CFrame.lookAt(camPos, heroCenter)
 end
 
 -- ============================================================
@@ -606,27 +618,27 @@ local function spawnDivineHeavenGateFx(fxFolder: Folder, anchorCF: CFrame): { Op
 	local gateHaloCF = archCenter * CFrame.new(0, 12.2, 0)
 	local gateHalo = makeRing(fxFolder, gateHaloCF, 9.5, 0.85, BRIGHT_GOLD, 28)
 
-	-- Blinding Swirling Portal Core inside the Archway!
+	-- Blinding Swirling Portal Core inside the Archway (warm soft glow so hero stays 100% crisp & visible!)
 	local portalCore = makePart({
 		Name = "HeavenPortalCore",
 		Size = Vector3.new(11.4, 21.5, 0.8),
-		CFrame = gateBaseCF * CFrame.new(0, 11.8, 0.65),
-		Color = Color3.fromRGB(255, 253, 238),
+		CFrame = gateBaseCF * CFrame.new(0, 11.8, 0.85),
+		Color = Color3.fromRGB(255, 244, 206),
 		Material = Enum.Material.Neon,
-		Transparency = 0.08,
+		Transparency = 0.22,
 		Parent = gateModel,
 	})
 	local portalLight = Instance.new("PointLight")
-	portalLight.Color = Color3.fromRGB(255, 238, 172)
-	portalLight.Brightness = 5
-	portalLight.Range = 55
+	portalLight.Color = Color3.fromRGB(255, 232, 168)
+	portalLight.Brightness = 2.4
+	portalLight.Range = 42
 	portalLight.Parent = portalCore
 
 	-- Swirling golden sparkle + white cloud particles around the Heaven Gate!
 	local cloudPart = makePart({
 		Name = "HeavenClouds",
 		Size = Vector3.new(28, 2, 12),
-		CFrame = gateBaseCF * CFrame.new(0, 1.2, -1),
+		CFrame = gateBaseCF * CFrame.new(0, 1.2, 1.2),
 		Color = MARBLE,
 		Transparency = 1,
 		Parent = gateModel,
@@ -636,41 +648,41 @@ local function spawnDivineHeavenGateFx(fxFolder: Folder, anchorCF: CFrame): { Op
 	clouds.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 240, 192))
 	clouds.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.25, 0.35),
-		NumberSequenceKeypoint.new(0.8, 0.55),
+		NumberSequenceKeypoint.new(0.25, 0.48),
+		NumberSequenceKeypoint.new(0.8, 0.68),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	clouds.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 6), NumberSequenceKeypoint.new(1, 14) })
-	clouds.Lifetime = NumberRange.new(2.0, 3.5)
-	clouds.Speed = NumberRange.new(2, 6)
+	clouds.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 5), NumberSequenceKeypoint.new(1, 12) })
+	clouds.Lifetime = NumberRange.new(1.8, 3.0)
+	clouds.Speed = NumberRange.new(2, 5)
 	clouds.SpreadAngle = Vector2.new(60, 20)
-	clouds.Rate = 22
+	clouds.Rate = 18
 	clouds.Parent = cloudPart
-	clouds:Emit(24)
+	clouds:Emit(18)
 
 	local feathers = Instance.new("ParticleEmitter")
 	feathers.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 224, 118))
-	feathers.LightEmission = 1
-	feathers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.9), NumberSequenceKeypoint.new(1, 0) })
-	feathers.Lifetime = NumberRange.new(1.5, 3.0)
-	feathers.Speed = NumberRange.new(6, 16)
+	feathers.LightEmission = 0.85
+	feathers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.75), NumberSequenceKeypoint.new(1, 0) })
+	feathers.Lifetime = NumberRange.new(1.5, 2.8)
+	feathers.Speed = NumberRange.new(6, 15)
 	feathers.SpreadAngle = Vector2.new(75, 75)
-	feathers.Rate = 45
+	feathers.Rate = 34
 	feathers.Parent = portalCore
 
-	-- High Celestial God-Ray Pillars descending from the sky onto the plot!
+	-- High Celestial God-Ray Pillars framing the OUTER perimeter around the Heaven Gate (NEVER blocking the hero!)
 	local skyShafts: { Part } = {}
-	for i = 1, 5 do
-		local ang = (i / 5) * math.pi * 2
-		local off = if i == 1 then Vector3.zero else Vector3.new(math.cos(ang) * 14, 0, math.sin(ang) * 14)
+	for i = 1, 6 do
+		local ang = (i / 6) * math.pi * 2 + 0.35
+		local off = Vector3.new(math.cos(ang) * 20, 0, math.sin(ang) * 20)
 		local shaft = makePart({
 			Name = "GodRayShaft",
 			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(290, if i == 1 then 18 else 7, if i == 1 then 18 else 7),
+			Size = Vector3.new(290, 7.5, 7.5),
 			CFrame = CFrame.new(anchorCF.Position + off + Vector3.new(0, 145, 0)) * CFrame.Angles(0, 0, math.rad(90)),
 			Color = if i % 2 == 0 then SKY_BLUE else BRIGHT_GOLD,
 			Material = Enum.Material.Neon,
-			Transparency = if i == 1 then 0.62 else 0.78,
+			Transparency = 0.76,
 			Parent = fxFolder,
 		})
 		table.insert(skyShafts, shaft)
@@ -715,27 +727,28 @@ local function spawnDivineHeavenGateFx(fxFolder: Folder, anchorCF: CFrame): { Op
 	return {
 		OpenDoors = function()
 			if not gateModel.Parent then return end
-			-- Brighten portal glow as the doors swing open!
-			TweenService:Create(portalLight, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Brightness = 14,
-				Range = 90,
+			-- Gentle warm glow boost as doors open (never washes out the hero!)
+			TweenService:Create(portalLight, TweenInfo.new(0.9, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Brightness = 3.8,
+				Range = 54,
 			}):Play()
 
-			-- Volumetric golden light rays bursting outward through the opening doors!
+			-- Brief golden light burst as doors crack open, then fades completely clear before hero walks out!
 			local lightSpill = makePart({
 				Name = "PortalLightSpill",
-				Size = Vector3.new(2, 17, 1.5),
-				CFrame = gateBaseCF * CFrame.new(0, 10.2, -1.2),
+				Size = Vector3.new(2, 16, 1.2),
+				CFrame = gateBaseCF * CFrame.new(0, 10.2, -0.6),
 				Color = BRIGHT_GOLD,
 				Material = Enum.Material.Neon,
-				Transparency = 0.45,
+				Transparency = 0.55,
 				Parent = gateModel,
 			})
-			TweenService:Create(lightSpill, TweenInfo.new(1.25, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
-				Size = Vector3.new(14, 19, 18),
-				CFrame = gateBaseCF * CFrame.new(0, 10.2, -9.5),
-				Transparency = 0.84,
+			TweenService:Create(lightSpill, TweenInfo.new(0.95, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
+				Size = Vector3.new(11, 18, 10),
+				CFrame = gateBaseCF * CFrame.new(0, 10.2, -5.0),
+				Transparency = 1,
 			}):Play()
+			Debris:AddItem(lightSpill, 1.1)
 
 			-- Physically swing BOTH giant doors wide open outward (0° -> 114°)!
 			task.spawn(function()
@@ -759,17 +772,28 @@ local function spawnDivineHeavenGateFx(fxFolder: Folder, anchorCF: CFrame): { Op
 
 		BurstAscension = function()
 			if not fxFolder.Parent then return end
+			-- Soften portal backdrop right at reveal so the Divine Hero pops crisply in full color!
+			if portalCore.Parent then
+				TweenService:Create(portalCore, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Transparency = 0.58,
+				}):Play()
+			end
+			if portalLight.Parent then
+				TweenService:Create(portalLight, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Brightness = 2.0,
+				}):Play()
+			end
 			expandShockwaveRing(fxFolder, CFrame.new(anchorCF.Position + Vector3.new(0, 1.8, 0)), 3, 98, BRIGHT_GOLD, 1.0, 2.5)
 			task.delay(0.12, function()
 				if fxFolder.Parent then
 					expandShockwaveRing(fxFolder, CFrame.new(anchorCF.Position + Vector3.new(0, 3.0, 0)), 3, 128, Color3.fromRGB(255, 255, 255), 1.25, 2.2)
 				end
 			end)
-			feathers:Emit(110)
+			feathers:Emit(80)
 			for _, shaft in ipairs(skyShafts) do
 				if shaft.Parent then
 					TweenService:Create(shaft, TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-						Transparency = 0.25,
+						Transparency = 0.58,
 					}):Play()
 				end
 			end
@@ -980,7 +1004,7 @@ function RollCinematicController.Play(
 	botTrim.ZIndex = 11
 	botTrim.Parent = botBar
 
-	-- Suspense Subtitle inside the Bottom Bar (before reveal!)
+	-- Suspense Subtitle inside the Bottom Bar (typed out like a movie caption!)
 	local suspenseLbl = Instance.new("TextLabel")
 	suspenseLbl.Name = "SuspenseText"
 	suspenseLbl.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -989,8 +1013,9 @@ function RollCinematicController.Play(
 	suspenseLbl.BackgroundTransparency = 1
 	suspenseLbl.FontFace = Constants.GAME_FONT
 	suspenseLbl.Text = theme.Suspense
+	suspenseLbl.MaxVisibleGraphemes = 0
 	suspenseLbl.TextColor3 = theme.Primary
-	suspenseLbl.TextTransparency = 1
+	suspenseLbl.TextTransparency = 0
 	suspenseLbl.TextScaled = true
 	suspenseLbl.ZIndex = 12
 	suspenseLbl.Parent = botBar
@@ -1022,6 +1047,7 @@ function RollCinematicController.Play(
 	heroLineLbl.BackgroundTransparency = 1
 	heroLineLbl.FontFace = Constants.GAME_FONT
 	heroLineLbl.Text = string.format("%s  •  %s", theme.Badge, string.upper(def.Name))
+	heroLineLbl.MaxVisibleGraphemes = 0
 	heroLineLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	heroLineLbl.TextScaled = true
 	heroLineLbl.ZIndex = 14
@@ -1038,6 +1064,7 @@ function RollCinematicController.Play(
 	rarityTitleLbl.BackgroundTransparency = 1
 	rarityTitleLbl.FontFace = Constants.GAME_FONT
 	rarityTitleLbl.Text = string.upper(rarity)
+	rarityTitleLbl.MaxVisibleGraphemes = 0
 	rarityTitleLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	rarityTitleLbl.TextScaled = true
 	rarityTitleLbl.ZIndex = 15
@@ -1064,6 +1091,7 @@ function RollCinematicController.Play(
 	chanceLbl.BackgroundTransparency = 1
 	chanceLbl.FontFace = Constants.GAME_FONT
 	chanceLbl.Text = formatShortChance(def.OneIn)
+	chanceLbl.MaxVisibleGraphemes = 0
 	chanceLbl.TextColor3 = theme.Secondary
 	chanceLbl.TextScaled = true
 	chanceLbl.ZIndex = 15
@@ -1074,44 +1102,37 @@ function RollCinematicController.Play(
 	chStroke.Thickness = 2.8
 	chStroke.Parent = chanceLbl
 
-	-- Subtle SKIP button in bottom-right of bottom letterbox (appears after 2.4s)
-	local skipRequested = false
-	local skipBtn = Instance.new("TextButton")
-	skipBtn.Name = "SkipCinematicBtn"
-	skipBtn.AnchorPoint = Vector2.new(1, 0.5)
-	skipBtn.Size = UDim2.fromOffset(92, 32)
-	skipBtn.Position = UDim2.new(1, -18, 0.5, 0)
-	skipBtn.BackgroundColor3 = Color3.fromRGB(28, 30, 40)
-	skipBtn.BackgroundTransparency = 0.45
-	skipBtn.FontFace = Constants.GAME_FONT
-	skipBtn.Text = "SKIP >>"
-	skipBtn.TextColor3 = Color3.fromRGB(220, 226, 240)
-	skipBtn.TextScaled = true
-	skipBtn.Visible = false
-	skipBtn.ZIndex = 18
-	skipBtn.Parent = botBar
-	local skCorner = Instance.new("UICorner")
-	skCorner.CornerRadius = UDim.new(0, 8)
-	skCorner.Parent = skipBtn
-	local skStroke = Instance.new("UIStroke")
-	skStroke.Color = Color3.fromRGB(255, 255, 255)
-	skStroke.Transparency = 0.6
-	skStroke.Thickness = 1.6
-	skStroke.Parent = skipBtn
-	skipBtn.MouseButton1Click:Connect(function()
-		skipRequested = true
-	end)
+	-- Crisp Movie Typewriter helper (reveals letter-by-letter with subtle mechanical ticks!)
+	local function runTypewriter(lbl: TextLabel, charDelay: number, withTick: boolean?)
+		task.spawn(function()
+			local total = utf8.len(lbl.Text) or #lbl.Text
+			lbl.MaxVisibleGraphemes = 0
+			for i = 1, total do
+				if not lbl.Parent or not isPlayingCinematic then break end
+				lbl.MaxVisibleGraphemes = i
+				if withTick and i % 2 == 1 then
+					SoundController.PlayCinematicPulse(1.42 + (i % 4) * 0.05, 0.09)
+				end
+				task.wait(charDelay)
+			end
+			if lbl.Parent then
+				lbl.MaxVisibleGraphemes = -1
+			end
+		end)
+	end
 
-	-- Slide Movie Letterbox Bars IN smoothly!
+	-- Slide Movie Letterbox Bars IN smoothly & type out suspense movie caption!
 	TweenService:Create(topBar, TweenInfo.new(0.45, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
 		Position = UDim2.fromScale(0, 0),
 	}):Play()
 	TweenService:Create(botBar, TweenInfo.new(0.45, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
 		Position = UDim2.fromScale(0, 0.79),
 	}):Play()
-	TweenService:Create(suspenseLbl, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		TextTransparency = 0,
-	}):Play()
+	task.delay(0.28, function()
+		if suspenseLbl.Parent and suspenseLbl.Visible then
+			runTypewriter(suspenseLbl, 0.042, true)
+		end
+	end)
 
 	-- Helper: Screen Flash + Camera Trauma Shake!
 	local shakeTrauma = 0
@@ -1122,7 +1143,7 @@ function RollCinematicController.Play(
 	local function triggerFlash(color: Color3?, peakTransp: number?, fadeOutSec: number?)
 		flashFrame.BackgroundColor3 = color or theme.Flash
 		flashFrame.BackgroundTransparency = peakTransp or 0.04
-		TweenService:Create(flashFrame, TweenInfo.new(fadeOutSec or 0.70, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+		TweenService:Create(flashFrame, TweenInfo.new(fadeOutSec or 0.65, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
 			BackgroundTransparency = 1,
 		}):Play()
 	end
@@ -1130,10 +1151,22 @@ function RollCinematicController.Play(
 	local function slamRevealBanner()
 		suspenseLbl.Visible = false
 		revealBox.Visible = true
-		revealScale.Scale = 2.15
-		TweenService:Create(revealScale, TweenInfo.new(0.36, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+		revealScale.Scale = 1.35
+		TweenService:Create(revealScale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			Scale = 1.0,
 		}):Play()
+		-- Typewriter reveal: Hero Name -> Huge Rarity Title -> 1/X Chance!
+		runTypewriter(rarityTitleLbl, 0.055, true)
+		task.delay(0.18, function()
+			if heroLineLbl.Parent then
+				runTypewriter(heroLineLbl, 0.028, false)
+			end
+		end)
+		task.delay(0.42, function()
+			if chanceLbl.Parent then
+				runTypewriter(chanceLbl, 0.055, true)
+			end
+		end)
 	end
 
 	-- Camera state driven smoothly at 60 FPS!
@@ -1162,10 +1195,10 @@ function RollCinematicController.Play(
 		end)
 	end
 
-	-- Helper to wait with frame-accurate camera lerp & early skip support!
+	-- Helper to wait with frame-accurate camera lerp!
 	local function runCameraSegment(duration: number, updateFn: (alpha: number, elapsed: number) -> ())
 		local t0 = os.clock()
-		while not skipRequested do
+		while true do
 			local el = os.clock() - t0
 			local a = math.clamp(el / duration, 0, 1)
 			updateFn(a, el)
@@ -1174,20 +1207,15 @@ function RollCinematicController.Play(
 		end
 	end
 
-	-- Track whether hero has been revealed (so even if user hits SKIP, reveal ALWAYS runs!)
+	-- Track whether hero has been revealed & return the revealed 3D Hero model!
 	local didReveal = false
+	local revealedHeroModel: Model? = nil
 	local function ensureReveal(): Model?
-		if didReveal then return nil end
+		if didReveal then return revealedHeroModel end
 		didReveal = true
-		return onRevealMoment()
+		revealedHeroModel = onRevealMoment()
+		return revealedHeroModel
 	end
-
-	-- Show Skip button after 2.4s
-	task.delay(2.4, function()
-		if skipBtn.Parent and isPlayingCinematic then
-			skipBtn.Visible = true
-		end
-	end)
 
 	-- Enhance existing silhouette's rim highlight color to match rarity!
 	local displayFolder = slotModel.Parent and slotModel.Parent.Parent and slotModel.Parent.Parent:FindFirstChild("RollDisplay")
@@ -1203,6 +1231,8 @@ function RollCinematicController.Play(
 	local wideStartCF, wideEndCF = computeWideMapCamera(anchorCF)
 	local tdStartCF = computeTopDown34Camera(anchorCF, 28, 11.4, 7.6)
 	local tdEndCF = computeTopDown34Camera(anchorCF, -12, 8.8, 5.8)
+	local closeStartCF = computeHeadToBodyCloseUp(anchorCF, -14, 7.2, 3.25)
+	local closeEndCF = computeHeadToBodyCloseUp(anchorCF, 12, 6.1, 2.75)
 
 	-- ============================================================
 	-- PLAY RARITY-SPECIFIC BLOCKBUSTER SEQUENCE!
@@ -1218,7 +1248,7 @@ function RollCinematicController.Play(
 			Contrast = 0.22,
 			Saturation = 0.25,
 		}):Play()
-		TweenService:Create(cineBloom, TweenInfo.new(0.9), { Intensity = 1.35, Size = 42 }):Play()
+		TweenService:Create(cineBloom, TweenInfo.new(0.9), { Intensity = 1.05, Size = 36, Threshold = 0.92 }):Play()
 
 		-- ACT 1 (0.0s -> 2.55s): Wide Aerial Map Shot + Sky-Shattering Crimson-Gold Light Beam!
 		SoundController.PlayCinematicPulse(0.62, 0.34)
@@ -1235,57 +1265,52 @@ function RollCinematicController.Play(
 		end)
 
 		-- ACT 2 (2.55s -> 4.55s): Cut to Top-Down 3/4 Silhouette Shot! Rising heartbeat & orbit!
-		if not skipRequested then
-			task.spawn(function()
-				local beats = { 0.0, 0.55, 1.02, 1.40, 1.70 }
-				for i, delayT in ipairs(beats) do
-					task.delay(delayT, function()
-						if isPlayingCinematic and not didReveal and not skipRequested then
-							SoundController.PlayCinematicPulse(0.82 + i * 0.13, 0.30)
-							addShake(0.18 + i * 0.06)
-						end
-					end)
-				end
-			end)
+		task.spawn(function()
+			local beats = { 0.0, 0.55, 1.02, 1.40, 1.70 }
+			for i, delayT in ipairs(beats) do
+				task.delay(delayT, function()
+					if isPlayingCinematic and not didReveal then
+						SoundController.PlayCinematicPulse(0.82 + i * 0.13, 0.30)
+						addShake(0.18 + i * 0.06)
+					end
+				end)
+			end
+		end)
 
-			runCameraSegment(2.00, function(a)
-				local e = easeInOutCubic(a)
-				activeCamCF = tdStartCF:Lerp(tdEndCF, e)
-				activeCamFov = 54 - 7 * e
-			end)
-		end
+		runCameraSegment(2.00, function(a)
+			local e = easeInOutCubic(a)
+			activeCamCF = tdStartCF:Lerp(tdEndCF, e)
+			activeCamFov = 54 - 7 * e
+		end)
 
-		-- ACT 3 (4.55s -> 7.25s): EXPLOSIVE REVEAL!
-		ensureReveal()
-		if not skipRequested then
-			SoundController.PlayCinematicReveal("Mythic")
-			triggerFlash(Color3.fromRGB(255, 244, 232), 0.02, 0.85)
-			addShake(1.35)
-			slamRevealBanner()
-			expandShockwaveRing(fxFolder, CFrame.new(anchorCF.Position + Vector3.new(0, 1.2, 0)), 1.5, 42, Color3.fromRGB(255, 84, 114), 0.9, 1.4)
+		-- ACT 3 (4.55s -> 7.65s): EXPLOSIVE REVEAL + HEAD-TO-BODY CLOSE-UP + RAISE SWORD POSE!
+		local heroModel = ensureReveal()
+		FxController.PlayHeroVictoryRaise(heroModel, 2.3, theme.Primary)
+		SoundController.PlayCinematicReveal("Mythic")
+		triggerFlash(Color3.fromRGB(255, 244, 232), 0.06, 0.55)
+		addShake(1.30)
+		slamRevealBanner()
+		expandShockwaveRing(fxFolder, CFrame.new(anchorCF.Position + Vector3.new(0, 1.2, 0)), 1.5, 42, Color3.fromRGB(255, 84, 114), 0.9, 1.4)
 
-			local revStartCF = computeTopDown34Camera(anchorCF, -14, 9.6, 4.6)
-			local revEndCF = computeTopDown34Camera(anchorCF, 18, 11.2, 5.2)
-			runCameraSegment(2.70, function(a)
-				local e = easeOutCubic(a)
-				activeCamCF = revStartCF:Lerp(revEndCF, e)
-				activeCamFov = 58 + 5 * e
-			end)
-		end
+		runCameraSegment(3.10, function(a)
+			local e = easeOutCubic(a)
+			activeCamCF = closeStartCF:Lerp(closeEndCF, e)
+			activeCamFov = 50 - 4 * e
+		end)
 
 	elseif rarity == "Secret" then
 		-- Eclipse the entire world into eerie Midnight Violet!
 		TweenService:Create(Lighting, TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
 			ClockTime = 0.5,
-			Brightness = 0.85,
-			Ambient = Color3.fromRGB(48, 28, 76),
+			Brightness = 0.95,
+			Ambient = Color3.fromRGB(58, 38, 86),
 		}):Play()
 		TweenService:Create(cc, TweenInfo.new(0.85), {
 			TintColor = Color3.fromRGB(196, 168, 255),
-			Contrast = 0.34,
-			Saturation = -0.18,
+			Contrast = 0.30,
+			Saturation = -0.14,
 		}):Play()
-		TweenService:Create(cineBloom, TweenInfo.new(0.9), { Intensity = 1.45, Size = 46 }):Play()
+		TweenService:Create(cineBloom, TweenInfo.new(0.9), { Intensity = 1.05, Size = 38, Threshold = 0.92 }):Play()
 
 		-- ACT 1 (0.0s -> 2.65s): Wide Aerial Map Shot as Abyssal Smoke engulfs the ENTIRE plot!
 		SoundController.PlayCinematicBoom(0.32, false)
@@ -1303,78 +1328,75 @@ function RollCinematicController.Play(
 
 		-- ACT 2 (2.65s -> 4.85s): Cut into Top-Down 3/4 inside the swirling smoke + glowing piercing eyes!
 		local glintEyes: { Part } = {}
-		if not skipRequested then
-			local eyeBase = anchorCF * CFrame.new(0, 4.15, -0.55)
-			for _, side in ipairs({ -0.28, 0.28 }) do
-				local eye = makePart({
-					Name = "SecretGlintEye",
-					Shape = Enum.PartType.Ball,
-					Size = Vector3.new(0.24, 0.14, 0.14),
-					CFrame = eyeBase * CFrame.new(side, 0, 0),
-					Color = Color3.fromRGB(236, 186, 255),
-					Material = Enum.Material.Neon,
-					Parent = fxFolder,
-				})
-				table.insert(glintEyes, eye)
-			end
-
-			task.spawn(function()
-				local beats = { 0.0, 0.62, 1.15, 1.56, 1.88 }
-				for i, delayT in ipairs(beats) do
-					task.delay(delayT, function()
-						if isPlayingCinematic and not didReveal and not skipRequested then
-							SoundController.PlayCinematicPulse(0.60 + i * 0.12, 0.34)
-							addShake(0.22 + i * 0.08)
-						end
-					end)
-				end
-			end)
-
-			runCameraSegment(2.20, function(a)
-				local e = easeInOutCubic(a)
-				activeCamCF = tdStartCF:Lerp(tdEndCF, e)
-				activeCamFov = 54 - 8 * e
-			end)
+		local eyeBase = anchorCF * CFrame.new(0, 4.15, -0.55)
+		for _, side in ipairs({ -0.28, 0.28 }) do
+			local eye = makePart({
+				Name = "SecretGlintEye",
+				Shape = Enum.PartType.Ball,
+				Size = Vector3.new(0.24, 0.14, 0.14),
+				CFrame = eyeBase * CFrame.new(side, 0, 0),
+				Color = Color3.fromRGB(236, 186, 255),
+				Material = Enum.Material.Neon,
+				Parent = fxFolder,
+			})
+			table.insert(glintEyes, eye)
 		end
+
+		task.spawn(function()
+			local beats = { 0.0, 0.62, 1.15, 1.56, 1.88 }
+			for i, delayT in ipairs(beats) do
+				task.delay(delayT, function()
+					if isPlayingCinematic and not didReveal then
+						SoundController.PlayCinematicPulse(0.60 + i * 0.12, 0.34)
+						addShake(0.22 + i * 0.08)
+					end
+				end)
+			end
+		end)
+
+		runCameraSegment(2.20, function(a)
+			local e = easeInOutCubic(a)
+			activeCamCF = tdStartCF:Lerp(tdEndCF, e)
+			activeCamFov = 54 - 8 * e
+		end)
 
 		for _, eye in ipairs(glintEyes) do
 			if eye.Parent then eye:Destroy() end
 		end
 
-		-- ACT 3 (4.85s -> 7.65s): SMOKE SHATTER REVEAL!
+		-- ACT 3 (4.85s -> 8.05s): SMOKE SHATTER REVEAL + HEAD-TO-BODY CLOSE-UP + RAISE SWORD POSE!
+		-- Brighten slightly on reveal so the Secret Hero's dark armor & face are 100% crisp!
+		TweenService:Create(Lighting, TweenInfo.new(0.45), { Brightness = 1.85, Ambient = Color3.fromRGB(110, 92, 140) }):Play()
 		partTheSmoke()
-		ensureReveal()
-		if not skipRequested then
-			SoundController.PlayCinematicReveal("Secret")
-			triggerFlash(Color3.fromRGB(224, 178, 255), 0.02, 0.90)
-			addShake(1.45)
-			slamRevealBanner()
+		local heroModel = ensureReveal()
+		FxController.PlayHeroVictoryRaise(heroModel, 2.4, theme.Primary)
+		SoundController.PlayCinematicReveal("Secret")
+		triggerFlash(Color3.fromRGB(224, 178, 255), 0.08, 0.55)
+		addShake(1.38)
+		slamRevealBanner()
 
-			local revStartCF = computeTopDown34Camera(anchorCF, -16, 9.8, 4.4)
-			local revEndCF = computeTopDown34Camera(anchorCF, 20, 11.4, 5.4)
-			runCameraSegment(2.80, function(a)
-				local e = easeOutCubic(a)
-				activeCamCF = revStartCF:Lerp(revEndCF, e)
-				activeCamFov = 58 + 5 * e
-			end)
-		end
+		runCameraSegment(3.20, function(a)
+			local e = easeOutCubic(a)
+			activeCamCF = closeStartCF:Lerp(closeEndCF, e)
+			activeCamFov = 50 - 4 * e
+		end)
 
 	else
 		-- ============================================================
-		-- DIVINE: THE OPENING GATES OF HEAVEN!
+		-- DIVINE: THE OPENING GATES OF HEAVEN! (Warm Golden Dawn — Zero Whiteout!)
 		-- ============================================================
 		TweenService:Create(Lighting, TweenInfo.new(0.95, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			ClockTime = 13.5,
-			Brightness = 3.4,
-			Ambient = Color3.fromRGB(215, 198, 165),
+			ClockTime = 14.5,
+			Brightness = 2.55,
+			Ambient = Color3.fromRGB(178, 168, 150),
 		}):Play()
 		TweenService:Create(cc, TweenInfo.new(0.95), {
-			TintColor = Color3.fromRGB(255, 246, 218),
-			Contrast = 0.16,
-			Saturation = 0.22,
-			Brightness = 0.08,
+			TintColor = Color3.fromRGB(255, 246, 224),
+			Contrast = 0.14,
+			Saturation = 0.18,
+			Brightness = 0.02,
 		}):Play()
-		TweenService:Create(cineBloom, TweenInfo.new(0.95), { Intensity = 1.65, Size = 52, Threshold = 0.72 }):Play()
+		TweenService:Create(cineBloom, TweenInfo.new(0.95), { Intensity = 0.78, Size = 30, Threshold = 0.96 }):Play()
 
 		local heavenGate = spawnDivineHeavenGateFx(fxFolder, anchorCF)
 
@@ -1382,14 +1404,13 @@ function RollCinematicController.Play(
 		local silRestCF: CFrame? = nil
 		if existingSilhouette and existingSilhouette:IsA("Model") then
 			silRestCF = existingSilhouette:GetPivot()
-			-- Tuck 4.5 studs back inside the portal (+Z in anchor local space = behind the hero!)
 			existingSilhouette:PivotTo(silRestCF * CFrame.new(0, 0.8, 4.6))
 		end
 
 		-- ACT 1 (0.0s -> 2.35s): Wide Aerial Map Shot bathed in Golden God-Rays!
 		SoundController.PlayCinematicBoom(0.58, false)
 		addShake(0.65)
-		triggerFlash(Color3.fromRGB(255, 248, 214), 0.35, 0.65)
+		triggerFlash(Color3.fromRGB(255, 248, 214), 0.35, 0.55)
 
 		runCameraSegment(2.35, function(a)
 			local e = easeInOutCubic(a)
@@ -1398,62 +1419,54 @@ function RollCinematicController.Play(
 		end)
 
 		-- ACT 2 (2.35s -> 5.45s): Monumental Top-Down 3/4 View of the Heaven Gate -> DOORS SWING OPEN -> Divine Silhouette emerges!
-		if not skipRequested then
-			local gateCamStart = computeTopDown34Camera(anchorCF, 18, 18.5, 8.2)
-			local gateCamMid = computeTopDown34Camera(anchorCF, -8, 13.8, 6.2)
-			local gateCamClose = computeTopDown34Camera(anchorCF, -16, 10.2, 5.2)
+		local gateCamStart = computeTopDown34Camera(anchorCF, 18, 18.5, 8.2)
+		local gateCamMid = computeTopDown34Camera(anchorCF, -8, 13.8, 6.2)
+		local gateCamClose = computeTopDown34Camera(anchorCF, -14, 9.6, 4.8)
 
-			-- Brief suspense beat looking at the closed golden doors, then SWING THEM WIDE OPEN!
-			task.delay(0.35, function()
-				if not isPlayingCinematic or skipRequested then return end
-				SoundController.PlayCinematicBoom(0.46, true)
-				addShake(1.15)
-				triggerFlash(Color3.fromRGB(255, 250, 224), 0.25, 0.70)
-				heavenGate.OpenDoors()
-			end)
+		task.delay(0.35, function()
+			if not isPlayingCinematic then return end
+			SoundController.PlayCinematicBoom(0.46, true)
+			addShake(1.10)
+			triggerFlash(Color3.fromRGB(255, 248, 216), 0.32, 0.55)
+			heavenGate.OpenDoors()
+		end)
 
-			runCameraSegment(1.65, function(a)
-				local e = easeInOutCubic(a)
-				activeCamCF = gateCamStart:Lerp(gateCamMid, e)
-				activeCamFov = 58 - 4 * e
-			end)
+		runCameraSegment(1.65, function(a)
+			local e = easeInOutCubic(a)
+			activeCamCF = gateCamStart:Lerp(gateCamMid, e)
+			activeCamFov = 58 - 4 * e
+		end)
 
-			-- Divine Silhouette floats/emerges gloriously OUT through the open Heaven Doors onto the pedestal!
-			if not skipRequested then
-				SoundController.PlayCinematicPulse(1.12, 0.34)
-				runCameraSegment(1.45, function(a)
-					local e = easeInOutCubic(a)
-					activeCamCF = gateCamMid:Lerp(gateCamClose, e)
-					activeCamFov = 54 - 5 * e
-					if existingSilhouette and existingSilhouette.Parent and silRestCF then
-						local backOffset = (1 - e) * 4.6
-						local floatY = math.sin(e * math.pi) * 1.15 + (1 - e) * 0.8
-						existingSilhouette:PivotTo(silRestCF * CFrame.new(0, floatY, backOffset))
-					end
-				end)
+		-- Divine Silhouette floats/emerges gloriously OUT through the open Heaven Doors onto the pedestal!
+		SoundController.PlayCinematicPulse(1.12, 0.34)
+		runCameraSegment(1.45, function(a)
+			local e = easeInOutCubic(a)
+			activeCamCF = gateCamMid:Lerp(gateCamClose, e)
+			activeCamFov = 54 - 4 * e
+			if existingSilhouette and existingSilhouette.Parent and silRestCF then
+				local backOffset = (1 - e) * 4.6
+				local floatY = math.sin(e * math.pi) * 1.15 + (1 - e) * 0.8
+				existingSilhouette:PivotTo(silRestCF * CFrame.new(0, floatY, backOffset))
 			end
-		end
+		end)
 
-		-- ACT 3 (5.45s -> 8.65s): CELESTIAL SUPERNOVA REVEAL!
+		-- ACT 3 (5.45s -> 8.85s): CRYSTAL-CLEAR DIVINE REVEAL + HEAD-TO-BODY CLOSE-UP + RAISE SWORD POSE!
 		if existingSilhouette and existingSilhouette.Parent and silRestCF then
 			existingSilhouette:PivotTo(silRestCF)
 		end
 		heavenGate.BurstAscension()
-		ensureReveal()
-		if not skipRequested then
-			SoundController.PlayCinematicReveal("Divine")
-			triggerFlash(Color3.fromRGB(255, 255, 245), 0.0, 1.05)
-			addShake(1.55)
-			slamRevealBanner()
+		local heroModel = ensureReveal()
+		FxController.PlayHeroVictoryRaise(heroModel, 2.5, theme.Primary)
+		SoundController.PlayCinematicReveal("Divine")
+		triggerFlash(Color3.fromRGB(255, 252, 232), 0.14, 0.50)
+		addShake(1.40)
+		slamRevealBanner()
 
-			local revStartCF = computeTopDown34Camera(anchorCF, -18, 12.2, 5.2)
-			local revEndCF = computeTopDown34Camera(anchorCF, 24, 15.0, 6.8)
-			runCameraSegment(3.05, function(a)
-				local e = easeOutCubic(a)
-				activeCamCF = revStartCF:Lerp(revEndCF, e)
-				activeCamFov = 58 + 7 * e
-			end)
-		end
+		runCameraSegment(3.40, function(a)
+			local e = easeOutCubic(a)
+			activeCamCF = closeStartCF:Lerp(closeEndCF, e)
+			activeCamFov = 50 - 4 * e
+		end)
 
 		heavenGate.Dissolve()
 	end

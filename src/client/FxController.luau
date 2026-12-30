@@ -453,4 +453,93 @@ function FxController.SpawnDamagePopup(worldPos: Vector3, dmg: number)
 	Debris:AddItem(anchor, 0.6)
 end
 
+-- Heroic Victory Weapon-Raise Pose used at the end of Mythic/Secret/Divine Roll Cinematics!
+-- Smoothly raises the hero's right arm + sword/weapon high into the sky, holds heroically, then lowers cleanly!
+function FxController.PlayHeroVictoryRaise(heroModel: Model?, holdSec: number?, accentColor: Color3?)
+	if not heroModel or not heroModel:IsA("Model") or not heroModel.Parent then return end
+	local root = heroModel.PrimaryPart
+	if not root then return end
+
+	local cache = getOrCacheHeroArms(heroModel)
+	if not cache then return end
+
+	local fxCol = accentColor or Color3.fromRGB(255, 234, 128)
+	cache.AnimToken += 1
+	local myToken = cache.AnimToken
+	local hold = holdSec or 2.4
+
+	task.spawn(function()
+		-- Brief beat for pedestal pop-in to finish landing
+		task.wait(0.28)
+		if not heroModel.Parent or not root.Parent or cache.AnimToken ~= myToken then return end
+
+		-- Stage 1: Dramatic Weapon Raise (0° -> +138° high salute with Back overshoot!)
+		local raiseDur = 0.56
+		local t0 = os.clock()
+		local gleamFired = false
+		while heroModel.Parent and root.Parent and cache.AnimToken == myToken do
+			local a = math.clamp((os.clock() - t0) / raiseDur, 0, 1)
+			local inv = 1 - a
+			-- Crisp ease-out with subtle heroic overshoot at peak
+			local overshoot = 1 - inv * inv * inv + math.sin(a * math.pi) * 0.08
+			applyArmPose(root, cache, 138 * overshoot, -12 * overshoot, 22 * overshoot, 8 * overshoot)
+
+			if not gleamFired and a >= 0.72 then
+				gleamFired = true
+				-- Heroic gleam starburst at the raised weapon tip!
+				local gleamAnchor = Instance.new("Part")
+				gleamAnchor.Size = Vector3.new(0.2, 0.2, 0.2)
+				gleamAnchor.CFrame = root.CFrame * CFrame.new(1.5, 5.2, -0.6)
+				gleamAnchor.Transparency = 1
+				gleamAnchor.Anchored = true
+				gleamAnchor.CanCollide = false
+				gleamAnchor.CanQuery = false
+				gleamAnchor.Parent = Workspace
+
+				local em = Instance.new("ParticleEmitter")
+				em.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), fxCol)
+				em.LightEmission = 1
+				em.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.05), NumberSequenceKeypoint.new(1, 0) })
+				em.Lifetime = NumberRange.new(0.35, 0.75)
+				em.Speed = NumberRange.new(6, 16)
+				em.SpreadAngle = Vector2.new(180, 180)
+				em.Drag = 4
+				em.Rate = 0
+				em.Parent = gleamAnchor
+				em:Emit(28)
+				Debris:AddItem(gleamAnchor, 1.2)
+			end
+
+			if a >= 1 then break end
+			RunService.RenderStepped:Wait()
+		end
+
+		-- Stage 2: Proud Victory Hold with subtle breathing sway!
+		local tHold = os.clock()
+		while heroModel.Parent and root.Parent and cache.AnimToken == myToken do
+			local el = os.clock() - tHold
+			if el >= hold then break end
+			local sway = math.sin(el * 3.2) * 3.5
+			applyArmPose(root, cache, 138 + sway, -12, 22 + sway * 0.4, 8)
+			RunService.RenderStepped:Wait()
+		end
+
+		-- Stage 3: Smooth lower back to rest stance!
+		local lowerDur = 0.42
+		local tLow = os.clock()
+		while heroModel.Parent and root.Parent and cache.AnimToken == myToken do
+			local a = math.clamp((os.clock() - tLow) / lowerDur, 0, 1)
+			local e = 1 - (1 - a) * (1 - a)
+			local k = 1 - e
+			applyArmPose(root, cache, 138 * k, -12 * k, 22 * k, 8 * k)
+			if a >= 1 then break end
+			RunService.RenderStepped:Wait()
+		end
+
+		if heroModel.Parent and root.Parent and cache.AnimToken == myToken then
+			applyArmPose(root, cache, 0, 0, 0, 0)
+		end
+	end)
+end
+
 return FxController
