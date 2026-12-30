@@ -536,6 +536,10 @@ function UIBuilder.Create(callbacks: {
 	-- ============================================================
 	-- TOP-CENTER QUICK ACTION BUTTONS: GREEN "EQUIP BEST" & BLUE "BASE" (Raised higher!)
 	-- ============================================================
+	local userUiScale = 1.0 -- User-adjustable UI Size in Settings (0.65 .. 1.30)
+	local currentHotbarScale = 1.0
+	local currentSettingsScale = 1.0
+
 	local lobbyTopCenter = Instance.new("Frame")
 	lobbyTopCenter.Name = "LobbyTopCenter"
 	lobbyTopCenter.AnchorPoint = Vector2.new(0.5, 0)
@@ -543,6 +547,10 @@ function UIBuilder.Create(callbacks: {
 	lobbyTopCenter.Position = UDim2.new(0.5, 0, 0, -34)
 	lobbyTopCenter.BackgroundTransparency = 1
 	lobbyTopCenter.Parent = gui
+
+	local topCenterScale = Instance.new("UIScale")
+	topCenterScale.Scale = 1
+	topCenterScale.Parent = lobbyTopCenter
 
 	local ltcLayout = Instance.new("UIListLayout")
 	ltcLayout.FillDirection = Enum.FillDirection.Horizontal
@@ -614,31 +622,35 @@ function UIBuilder.Create(callbacks: {
 	settingsScale.Scale = 1
 	settingsScale.Parent = settingsBtn
 	settingsBtn.MouseEnter:Connect(function()
-		TweenService:Create(settingsScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.09 }):Play()
+		TweenService:Create(settingsScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = currentSettingsScale * 1.09 }):Play()
 		TweenService:Create(gearIcon, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Rotation = 45 }):Play()
 	end)
 	settingsBtn.MouseLeave:Connect(function()
-		TweenService:Create(settingsScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		TweenService:Create(settingsScale, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = currentSettingsScale }):Play()
 		TweenService:Create(gearIcon, TweenInfo.new(0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Rotation = 0 }):Play()
 	end)
 	settingsBtn.MouseButton1Down:Connect(function()
 		SoundController.PlayClick()
-		TweenService:Create(settingsScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.92 }):Play()
+		TweenService:Create(settingsScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = currentSettingsScale * 0.92 }):Play()
 	end)
 	settingsBtn.MouseButton1Up:Connect(function()
-		TweenService:Create(settingsScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.05 }):Play()
+		TweenService:Create(settingsScale, TweenInfo.new(0.14, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = currentSettingsScale * 1.05 }):Play()
 	end)
 
 	-- ============================================================
-	-- LEFT PANEL: Unified 2-Column Nav Grid (Units, Index, Quests, Store, Areas)
+	-- LEFT PANEL: Unified 2-Column Nav Grid (Top-Left anchored so it NEVER collides with Bottom-Left Currencies!)
 	-- ============================================================
 	local lobbyLeft = Instance.new("Frame")
 	lobbyLeft.Name = "LobbyLeft"
-	lobbyLeft.AnchorPoint = Vector2.new(0, 0.5)
+	lobbyLeft.AnchorPoint = Vector2.new(0, 0)
 	lobbyLeft.Size = UDim2.fromOffset(176, 270)
-	lobbyLeft.Position = UDim2.new(0, 16, 0.44, 0)
+	lobbyLeft.Position = UDim2.new(0, 12, 0, 12)
 	lobbyLeft.BackgroundTransparency = 1
 	lobbyLeft.Parent = gui
+
+	local lobbyLeftScale = Instance.new("UIScale")
+	lobbyLeftScale.Scale = 1
+	lobbyLeftScale.Parent = lobbyLeft
 
 	local navGrid = Instance.new("Frame")
 	navGrid.Name = "NavGrid"
@@ -690,9 +702,13 @@ function UIBuilder.Create(callbacks: {
 	statsStack.Name = "StatsStack"
 	statsStack.AnchorPoint = Vector2.new(0, 1)
 	statsStack.Size = UDim2.fromOffset(265, 224)
-	statsStack.Position = UDim2.new(0, 18, 1, -14)
+	statsStack.Position = UDim2.new(0, 14, 1, -12)
 	statsStack.BackgroundTransparency = 1
 	statsStack.Parent = gui
+
+	local statsStackScale = Instance.new("UIScale")
+	statsStackScale.Scale = 1
+	statsStackScale.Parent = statsStack
 
 	local statsLayout = Instance.new("UIListLayout")
 	statsLayout.SortOrder = Enum.SortOrder.LayoutOrder
@@ -756,10 +772,10 @@ function UIBuilder.Create(callbacks: {
 	bpScale.Scale = 1
 	bpScale.Parent = backpackBtn
 	backpackBtn.MouseEnter:Connect(function()
-		TweenService:Create(bpScale, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.10 }):Play()
+		TweenService:Create(bpScale, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = currentHotbarScale * 1.10 }):Play()
 	end)
 	backpackBtn.MouseLeave:Connect(function()
-		TweenService:Create(bpScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		TweenService:Create(bpScale, TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = currentHotbarScale }):Play()
 	end)
 
 	-- Dock-free transparent container holding 6 separate translucent rounded square slots!
@@ -1615,7 +1631,7 @@ function UIBuilder.Create(callbacks: {
 	local settingsModal = Instance.new("Frame")
 	settingsModal.Name = "SettingsModal"
 	settingsModal.AnchorPoint = Vector2.new(0.5, 0.5)
-	settingsModal.Size = UDim2.fromOffset(490, 406)
+	settingsModal.Size = UDim2.fromOffset(490, 488)
 	settingsModal.Position = UDim2.fromScale(0.5, 0.5)
 	settingsModal.BackgroundColor3 = Color3.fromRGB(16, 22, 30)
 	settingsModal.BackgroundTransparency = 0.34
@@ -1857,6 +1873,87 @@ function UIBuilder.Create(callbacks: {
 		addButtonGradient(shadToggle,
 			if on then Color3.fromRGB(82, 232, 108) else Color3.fromRGB(246, 78, 92),
 			if on then Color3.fromRGB(34, 162, 56) else Color3.fromRGB(174, 34, 48))
+	end)
+
+	-- Row 5: UI Size Slider (- / % / + & Reset!) so PC & Mobile players can customize HUD size anytime!
+	local uiSizeCard = makeSettingCard(5, 84)
+	local uiSizeLbl = Instance.new("TextLabel")
+	uiSizeLbl.Size = UDim2.new(0.55, 0, 0, 28)
+	uiSizeLbl.Position = UDim2.new(0, 14, 0, 8)
+	uiSizeLbl.BackgroundTransparency = 1
+	uiSizeLbl.FontFace = Constants.GAME_FONT
+	uiSizeLbl.Text = "UI Size"
+	uiSizeLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	uiSizeLbl.TextXAlignment = Enum.TextXAlignment.Left
+	uiSizeLbl.TextScaled = true
+	uiSizeLbl.ZIndex = 4
+	uiSizeLbl.Parent = uiSizeCard
+	textOutline(uiSizeLbl, 2)
+
+	local uiSizeResetBtn = makeButton({
+		Name = "UiSizeReset",
+		Text = "Reset",
+		Size = UDim2.fromOffset(84, 32),
+		Position = UDim2.new(1, -96, 0, 6),
+		Color = Color3.fromRGB(98, 178, 255),
+		BottomColor = Color3.fromRGB(44, 108, 214),
+		OutlineColor = Color3.fromRGB(16, 22, 32),
+		Parent = uiSizeCard,
+	})
+	uiSizeResetBtn.ZIndex = 4
+
+	local uiSizeDown = makeButton({ Name = "UiSizeDown", Text = "-", Size = UDim2.fromOffset(38, 32), Position = UDim2.new(0, 14, 1, -38), Color = Color3.fromRGB(110, 134, 174), OutlineColor = Color3.fromRGB(16, 22, 32), Parent = uiSizeCard })
+	uiSizeDown.ZIndex = 4
+	local uiSizeUp = makeButton({ Name = "UiSizeUp", Text = "+", Size = UDim2.fromOffset(38, 32), Position = UDim2.new(1, -52, 1, -38), Color = Color3.fromRGB(110, 134, 174), OutlineColor = Color3.fromRGB(16, 22, 32), Parent = uiSizeCard })
+	uiSizeUp.ZIndex = 4
+
+	local uiBarBg = Instance.new("Frame")
+	uiBarBg.Size = UDim2.new(1, -120, 0, 24)
+	uiBarBg.Position = UDim2.new(0, 60, 1, -34)
+	uiBarBg.BackgroundColor3 = Color3.fromRGB(22, 28, 42)
+	uiBarBg.ClipsDescendants = true
+	uiBarBg.ZIndex = 4
+	uiBarBg.Parent = uiSizeCard
+	corner(uiBarBg, 8)
+	borderStroke(uiBarBg, Color3.fromRGB(14, 18, 28), 2)
+
+	local uiBarFill = Instance.new("Frame")
+	uiBarFill.Size = UDim2.fromScale(0.5, 1)
+	uiBarFill.BackgroundColor3 = Color3.fromRGB(118, 238, 128)
+	uiBarFill.BorderSizePixel = 0
+	uiBarFill.ZIndex = 4
+	uiBarFill.Parent = uiBarBg
+	corner(uiBarFill, 8)
+
+	local uiPctLbl = Instance.new("TextLabel")
+	uiPctLbl.Size = UDim2.fromScale(1, 1)
+	uiPctLbl.BackgroundTransparency = 1
+	uiPctLbl.FontFace = Constants.GAME_FONT
+	uiPctLbl.Text = "100%"
+	uiPctLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	uiPctLbl.TextScaled = true
+	uiPctLbl.ZIndex = 5
+	uiPctLbl.Parent = uiBarBg
+	textOutline(uiPctLbl, 1.8)
+
+	local applyResponsiveHudScaleRef: (() -> ())? = nil
+	local function setUserUiScale(val: number)
+		userUiScale = math.clamp(math.floor(val * 20 + 0.5) / 20, 0.65, 1.30)
+		local norm = (userUiScale - 0.65) / (1.30 - 0.65)
+		uiBarFill.Size = UDim2.fromScale(math.clamp(norm, 0.05, 1), 1)
+		uiPctLbl.Text = string.format("%d%%", math.floor(userUiScale * 100 + 0.5))
+		if applyResponsiveHudScaleRef then
+			applyResponsiveHudScaleRef()
+		end
+	end
+	uiSizeDown.MouseButton1Click:Connect(function()
+		setUserUiScale(userUiScale - 0.05)
+	end)
+	uiSizeUp.MouseButton1Click:Connect(function()
+		setUserUiScale(userUiScale + 0.05)
+	end)
+	uiSizeResetBtn.MouseButton1Click:Connect(function()
+		setUserUiScale(1.0)
 	end)
 
 	-- ============================================================
@@ -2242,7 +2339,41 @@ function UIBuilder.Create(callbacks: {
 		return math.clamp(math.min(sx, sy), 0.56, 1.04)
 	end
 
+	local function applyResponsiveHudScale()
+		local vp = gui.AbsoluteSize
+		if vp.X <= 1 or vp.Y <= 1 then return end
+
+		-- Auto-shrink smoothly on phones & small aspect ratios so Nav Grid & Currency Stack NEVER collide!
+		-- Left side total native height = 270 (lobbyLeft) + 224 (statsStack) + 36 spacing = 530px!
+		local fitH = (vp.Y * 0.86) / 530
+		local fitW = (vp.X * 0.92) / 1180
+		local autoScale = math.clamp(math.min(fitH, fitW), 0.44, 1.0)
+		local desired = math.clamp(autoScale * userUiScale, 0.38, 1.30)
+
+		-- Hard anti-overlap ceiling for the left column (NavGrid + StatsStack always keep >= 14px gap!)
+		local maxSafeLeft = math.clamp((vp.Y - 26) / 508, 0.40, 1.25)
+		local leftScale = math.min(desired, maxSafeLeft)
+
+		lobbyLeftScale.Scale = leftScale
+		statsStackScale.Scale = leftScale
+		topCenterScale.Scale = math.clamp(desired, 0.50, 1.15)
+
+		currentHotbarScale = math.clamp(desired, 0.50, 1.20)
+		partyBarScale.Scale = currentHotbarScale
+		bpScale.Scale = currentHotbarScale
+
+		currentSettingsScale = math.clamp(desired, 0.56, 1.15)
+		settingsScale.Scale = currentSettingsScale
+
+		-- Keep Backpack [G] sitting neatly above the scaled 6-slot Hotbar!
+		local hotbarH = math.floor(68 * currentHotbarScale)
+		backpackBtn.Position = UDim2.new(0.5, 0, 1, -(hotbarH + 14))
+	end
+	applyResponsiveHudScaleRef = applyResponsiveHudScale
+	task.defer(applyResponsiveHudScale)
+
 	gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		applyResponsiveHudScale()
 		if currentModal and currentModal.Visible then
 			currentModal.Position = getModalCenterPosition()
 			ensureModalScale(currentModal).Scale = getResponsiveModalScale(currentModal)
@@ -2593,8 +2724,8 @@ function UIBuilder.Create(callbacks: {
 	end
 
 	function api.PulsePartyBar()
-		partyBarScale.Scale = 1.07
-		TweenService:Create(partyBarScale, TweenInfo.new(0.28, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		partyBarScale.Scale = currentHotbarScale * 1.07
+		TweenService:Create(partyBarScale, TweenInfo.new(0.28, Enum.EasingStyle.Elastic, Enum.EasingDirection.Out), { Scale = currentHotbarScale }):Play()
 	end
 
 	function api.OpenParty()
