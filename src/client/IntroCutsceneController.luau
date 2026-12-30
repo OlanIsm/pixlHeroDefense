@@ -10,6 +10,7 @@
 --   Act 4 (7.2s -> 10.9s): Camera glides smoothly into First-Person Avatar POV -> looks Left & Right across empty plot -> centers forward!
 --   Exit  (10.9s -> 11.4s): Letterbox bars slide smoothly away & hands off cleanly into the Strict Tutorial!
 
+local ContentProvider = game:GetService("ContentProvider")
 local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -19,6 +20,8 @@ local Workspace = game:GetService("Workspace")
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
 local IntroCutsceneController = {}
+
+local WIND_GAG_IMAGE = "rbxassetid://104526030911937" -- assets/icons/mustveBeenTheWind.png
 
 local localPlayer = Players.LocalPlayer
 local isPlaying = false
@@ -773,36 +776,113 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 		end)
 
 		-- ============================================================
-		-- ACT 4B (8.15s -> 11.45s): FIRST-PERSON POV LOOKING LEFT -> RIGHT -> CENTER AT EMPTY PLOT!
+		-- ACT 4B: FIRST-PERSON POV -> LEFT -> RIGHT ("MUST'VE BEEN THE WIND" GAG!) -> CENTER -> WHIP-PAN DOUBLE-TAKE -> GONE!
 		-- ============================================================
 		local povLeftCF = povCenterCF * CFrame.Angles(math.rad(-4), math.rad(56), math.rad(2.5))
-		local povRightCF = povCenterCF * CFrame.Angles(math.rad(-5), math.rad(-58), math.rad(-2.5))
+		local povRightCF = povCenterCF * CFrame.Angles(math.rad(-4), math.rad(-58), math.rad(-2.0))
 		local povFinalCF = povCenterCF * CFrame.Angles(math.rad(-6), 0, 0)
 
-		runSegment(1.05, function(a)
+		-- Spawn the "Must've Been The Wind" apparition cleanly in the right-side field of view (3D Billboard!)
+		local windAnchor = Instance.new("Part")
+		windAnchor.Name = "MustveBeenTheWindAnchor"
+		windAnchor.Anchored = true
+		windAnchor.CanCollide = false
+		windAnchor.CanQuery = false
+		windAnchor.CanTouch = false
+		windAnchor.CastShadow = false
+		windAnchor.Transparency = 1
+		windAnchor.Size = Vector3.new(1, 1, 1)
+		local rightLookDir = Vector3.new(povRightCF.LookVector.X, 0, povRightCF.LookVector.Z)
+		if rightLookDir.Magnitude < 0.01 then rightLookDir = rightVec else rightLookDir = rightLookDir.Unit end
+		windAnchor.Position = Vector3.new(eyePos.X, floorY + 4.4, eyePos.Z) + rightLookDir * 22.0
+		windAnchor.Parent = fxFolder
+
+		local windBB = Instance.new("BillboardGui")
+		windBB.Name = "MustveBeenTheWindBB"
+		windBB.Adornee = windAnchor
+		windBB.Size = UDim2.fromScale(7.2, 9.6)
+		windBB.AlwaysOnTop = false
+		windBB.LightInfluence = 0
+		windBB.MaxDistance = 120
+		windBB.Parent = windAnchor
+
+		local windImg = Instance.new("ImageLabel")
+		windImg.Size = UDim2.fromScale(1, 1)
+		windImg.BackgroundTransparency = 1
+		windImg.Image = WIND_GAG_IMAGE
+		windImg.ScaleType = Enum.ScaleType.Fit
+		windImg.Parent = windBB
+
+		-- Preload immediately so it's 100% crisp before camera pans right!
+		task.spawn(function()
+			pcall(function()
+				ContentProvider:PreloadAsync({ windImg })
+			end)
+		end)
+
+		-- 1. Look slowly Left (empty plot)
+		runSegment(1.00, function(a)
 			local e = easeInOutCubic(a)
 			local breath = math.sin(a * math.pi) * 0.08
 			activeCamCF = povCenterCF:Lerp(povLeftCF, e) * CFrame.new(0, breath, 0)
 			activeCamFov = 70
 		end)
 
-		runSegment(0.28, function(a)
+		runSegment(0.24, function(a)
 			activeCamCF = povLeftCF * CFrame.Angles(0, math.rad(2 * math.sin(a * math.pi)), 0)
 		end)
 
-		runSegment(1.20, function(a)
+		-- 2. Sweep smoothly Right -> spots "Must've Been The Wind" just standing there!
+		runSegment(1.15, function(a)
 			local e = easeInOutCubic(a)
 			local breath = math.sin(a * math.pi) * 0.10
 			activeCamCF = povLeftCF:Lerp(povRightCF, e) * CFrame.new(0, breath, 0)
 		end)
 
-		runSegment(0.28, function(a)
-			activeCamCF = povRightCF * CFrame.Angles(0, math.rad(-2 * math.sin(a * math.pi)), 0)
+		-- Casual glance beat (just long enough for brain to register "WAIT WHAT WAS THAT?!")
+		runSegment(0.42, function(a)
+			activeCamCF = povRightCF * CFrame.Angles(0, math.rad(-1.5 * math.sin(a * math.pi)), 0)
 		end)
 
-		runSegment(0.75, function(a)
+		-- 3. Casually turns back toward Center... and the apparition VANISHES the moment it leaves view!
+		local windVanished = false
+		runSegment(0.52, function(a)
 			local e = easeInOutCubic(a)
 			activeCamCF = povRightCF:Lerp(povFinalCF, e)
+			if a >= 0.55 and not windVanished then
+				windVanished = true
+				if windAnchor.Parent then
+					windAnchor:Destroy()
+				end
+			end
+		end)
+
+		-- Brief realization pause at center... ("...wait a minute?!")
+		runSegment(0.16, function()
+			activeCamCF = povFinalCF
+		end)
+
+		-- 4. LIGHTNING-FAST COMEDIC DOUBLE-TAKE WHIP-PAN BACK TO THE RIGHT!! (Already GONE!!)
+		local povDoubleTakeCF = povRightCF * CFrame.Angles(math.rad(1), 0, math.rad(-3.5))
+		runSegment(0.15, function(a)
+			local e = easeOutCubic(a)
+			activeCamCF = povFinalCF:Lerp(povDoubleTakeCF, e)
+			activeCamFov = 70 - 8 * e -- Sharp double-take zoom-in punch!
+		end)
+
+		-- Confused stare at the completely empty spot with slight puzzled head tilt... ("...must've been the wind")
+		runSegment(0.88, function(a)
+			local tilt = math.sin(a * math.pi * 1.4) * 3.8
+			local sway = math.sin(a * math.pi * 2.0) * 2.2
+			activeCamCF = povRightCF * CFrame.Angles(0, math.rad(sway), math.rad(tilt))
+			activeCamFov = 62 + 6 * easeInOutCubic(a)
+		end)
+
+		-- 5. Slowly shrug & return eyes calmly back to Center!
+		runSegment(0.58, function(a)
+			local e = easeInOutCubic(a)
+			activeCamCF = povRightCF:Lerp(povFinalCF, e)
+			activeCamFov = 68 + 2 * e
 		end)
 
 		-- ============================================================
