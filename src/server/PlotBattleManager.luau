@@ -28,6 +28,10 @@ local LobbyIsland = World:WaitForChild("LobbyIsland")
 
 local PlotBattleManager = {}
 
+local ICON_COINS = "rbxassetid://17368060122"
+local ICON_GEMS = "rbxassetid://17368064384"
+local ICON_BOSS_HEART = "rbxassetid://109869490475403"
+
 type EnemyArchetype = "Normal" | "Swift" | "Tank" | "Elite" | "MiniBoss" | "Boss"
 
 type EnemyObj = {
@@ -45,6 +49,8 @@ type EnemyObj = {
 	MaxHp: number,
 	Speed: number,
 	Gold: number,
+	GemsDrop: number,
+	HeartsDrop: number,
 	HeartsMin: number,
 	HeartsMax: number,
 	PathIndex: number,
@@ -53,6 +59,7 @@ type EnemyObj = {
 	Progress: number,
 	SlowFactor: number,
 	SlowUntil: number,
+	HitShakeUntil: number,
 	BobPhase: number,
 	HalfHeight: number,
 }
@@ -66,7 +73,7 @@ type PlotBattleState = {
 	BaseHp: number,
 	BaseMaxHp: number,
 	Enemies: { EnemyObj },
-	SpawnQueue: { { Archetype: EnemyArchetype, PathIdx: number } },
+	SpawnQueue: { { Archetype: EnemyArchetype, PathIdx: number, DelayAfter: number } },
 	NextSpawnAt: number,
 	WaveClearDelayUntil: number,
 	TroopCooldowns: { [string]: number },
@@ -400,7 +407,10 @@ local function buildStudEnemy(
 	biome: Biomes.BiomeDef,
 	archetype: EnemyArchetype,
 	spawnPos: Vector3,
-	maxHp: number
+	maxHp: number,
+	rewardGold: number,
+	rewardGems: number,
+	rewardHearts: number
 ): (Model, BasePart, Frame, TextLabel, number)
 	local isBoss = archetype == "Boss"
 	local isMiniBoss = archetype == "MiniBoss"
@@ -500,26 +510,110 @@ local function buildStudEnemy(
 	mdl.PrimaryPart = root
 	mdl.Parent = parent
 
-	-- Crisp Overhead HP Bar (Comic Neue Angular Bold!)
+	-- Crisp Rounded Pill HP Bar + Reward Icons (+Nominal) resting right on top of the bar!
+	local bbWidth = if isBoss then 246 elseif isMiniBoss then 186 elseif isElite then 134 else 118
+	local bbHeight = if isBoss then 56 elseif isMiniBoss then 48 else 42
+
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "EnemyHpGui"
 	bb.Adornee = root
-	bb.Size = if isBoss then UDim2.fromOffset(148, 38) elseif isMiniBoss then UDim2.fromOffset(122, 32) elseif isElite then UDim2.fromOffset(110, 28) else UDim2.fromOffset(92, 24)
-	bb.StudsOffset = Vector3.new(0, (headHeight - halfH) + 1.4, 0)
+	bb.Size = UDim2.fromOffset(bbWidth, bbHeight)
+	bb.StudsOffset = Vector3.new(0, (headHeight - halfH) + 1.55, 0)
 	bb.AlwaysOnTop = true
-	bb.MaxDistance = 120
+	bb.MaxDistance = 135
 	bb.Parent = root
 
+	-- Top Row resting right on top of the HP bar: [Icon] +Nominal (BossHeart -> Gems -> Gold)!
+	local rewardRow = Instance.new("Frame")
+	rewardRow.Name = "RewardRow"
+	rewardRow.Size = UDim2.new(1, -6, 0, if isBoss then 24 else 20)
+	rewardRow.Position = UDim2.new(0, 3, 0, 0)
+	rewardRow.BackgroundTransparency = 1
+	rewardRow.ZIndex = 4
+	rewardRow.Parent = bb
+
+	local rewardLayout = Instance.new("UIListLayout")
+	rewardLayout.FillDirection = Enum.FillDirection.Horizontal
+	rewardLayout.HorizontalAlignment = if (rewardHearts > 0 or rewardGems > 0) then Enum.HorizontalAlignment.Center else Enum.HorizontalAlignment.Right
+	rewardLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	rewardLayout.SortOrder = Enum.SortOrder.LayoutOrder
+	rewardLayout.Padding = UDim.new(0, 6)
+	rewardLayout.Parent = rewardRow
+
+	local function addRewardBadge(order: number, iconId: string, amount: number, textCol: Color3)
+		if amount <= 0 then return end
+		local wrap = Instance.new("Frame")
+		wrap.LayoutOrder = order
+		wrap.Size = UDim2.new(0, 0, 1, 0)
+		wrap.AutomaticSize = Enum.AutomaticSize.X
+		wrap.BackgroundTransparency = 1
+		wrap.ZIndex = 4
+		wrap.Parent = rewardRow
+
+		local wLayout = Instance.new("UIListLayout")
+		wLayout.FillDirection = Enum.FillDirection.Horizontal
+		wLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+		wLayout.Padding = UDim.new(0, 2)
+		wLayout.Parent = wrap
+
+		local icoSz = if isBoss then 20 else 16
+		local ico = Instance.new("ImageLabel")
+		ico.Size = UDim2.fromOffset(icoSz, icoSz)
+		ico.BackgroundTransparency = 1
+		ico.Image = iconId
+		ico.ScaleType = Enum.ScaleType.Fit
+		ico.LayoutOrder = 1
+		ico.ZIndex = 5
+		ico.Parent = wrap
+
+		local val = Instance.new("TextLabel")
+		val.Size = UDim2.new(0, 0, 1, 0)
+		val.AutomaticSize = Enum.AutomaticSize.X
+		val.BackgroundTransparency = 1
+		val.FontFace = Constants.GAME_FONT
+		val.Text = "+" .. Constants.FormatNumber(amount)
+		val.TextColor3 = textCol
+		val.TextSize = if isBoss then 18 else 15
+		val.LayoutOrder = 2
+		val.ZIndex = 5
+		val.Parent = wrap
+		local vst = Instance.new("UIStroke")
+		vst.Color = Color3.fromRGB(10, 12, 18)
+		vst.Thickness = 2.2
+		vst.Parent = val
+	end
+
+	-- Exact order requested: BossHeart -> Gems -> Gold (each with "+" prefix!)
+	addRewardBadge(1, ICON_BOSS_HEART, rewardHearts, Color3.fromRGB(255, 102, 120))
+	addRewardBadge(2, ICON_GEMS, rewardGems, Color3.fromRGB(228, 152, 255))
+	addRewardBadge(3, ICON_COINS, rewardGold, Color3.fromRGB(255, 228, 86))
+
+	-- Rounded Pill HP Bar Container (with White Trailing Damage Bar + Shaky Hit FX hook!)
+	local barH = if isBoss then 28 elseif isMiniBoss then 24 else 20
 	local bg = Instance.new("Frame")
-	bg.Size = UDim2.fromScale(1, 0.54)
-	bg.Position = UDim2.fromScale(0, 0.44)
+	bg.Name = "HpBarBg"
+	bg.Size = UDim2.new(1, -4, 0, barH)
+	bg.Position = UDim2.new(0, 2, 1, -barH - 1)
 	bg.BackgroundColor3 = Color3.fromRGB(18, 20, 28)
 	bg.BorderSizePixel = 0
+	bg.ClipsDescendants = true
+	bg.ZIndex = 1
 	bg.Parent = bb
-	local c1 = Instance.new("UICorner"); c1.CornerRadius = UDim.new(0, 5); c1.Parent = bg
-	local s1 = Instance.new("UIStroke"); s1.Color = Color3.fromRGB(10, 12, 16); s1.Thickness = 2.5; s1.Parent = bg
+	local c1 = Instance.new("UICorner"); c1.CornerRadius = UDim.new(0.5, 0); c1.Parent = bg
+	local s1 = Instance.new("UIStroke"); s1.Color = Color3.fromRGB(10, 12, 16); s1.Thickness = 2.6; s1.Parent = bg
+
+	-- Trailing White Damage Ghost Bar (stays briefly on hit, then glides smoothly to actual HP!)
+	local whiteTrail = Instance.new("Frame")
+	whiteTrail.Name = "WhiteTrailFill"
+	whiteTrail.Size = UDim2.fromScale(1, 1)
+	whiteTrail.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	whiteTrail.BorderSizePixel = 0
+	whiteTrail.ZIndex = 2
+	whiteTrail.Parent = bg
+	local cTrail = Instance.new("UICorner"); cTrail.CornerRadius = UDim.new(0.5, 0); cTrail.Parent = whiteTrail
 
 	local fill = Instance.new("Frame")
+	fill.Name = "HpFill"
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.BackgroundColor3 = if isBoss then Color3.fromRGB(255, 62, 92)
 		elseif isMiniBoss then Color3.fromRGB(204, 92, 255)
@@ -527,27 +621,27 @@ local function buildStudEnemy(
 		elseif isSwift then Color3.fromRGB(72, 224, 255)
 		else Color3.fromRGB(92, 238, 102)
 	fill.BorderSizePixel = 0
+	fill.ZIndex = 3
 	fill.Parent = bg
-	local c2 = Instance.new("UICorner"); c2.CornerRadius = UDim.new(0, 5); c2.Parent = fill
+	local c2 = Instance.new("UICorner"); c2.CornerRadius = UDim.new(0.5, 0); c2.Parent = fill
 
+	-- HP Number centered cleanly INSIDE the rounded pill bar!
 	local hpLbl = Instance.new("TextLabel")
-	hpLbl.Size = UDim2.fromScale(1, 0.48)
-	hpLbl.Position = UDim2.fromScale(0, 0)
+	hpLbl.Name = "HpText"
+	hpLbl.Size = UDim2.new(1, -12, 1, -2)
+	hpLbl.Position = UDim2.new(0, 6, 0, 1)
 	hpLbl.BackgroundTransparency = 1
 	hpLbl.FontFace = Constants.GAME_FONT
-	hpLbl.Text = if isBoss then ("BOSS " .. biome.BossName)
+	hpLbl.Text = if isBoss then ("BOSS " .. Constants.FormatNumber(maxHp))
 		elseif isMiniBoss then ("MINI-BOSS " .. Constants.FormatNumber(maxHp))
 		elseif isElite then ("ELITE " .. Constants.FormatNumber(maxHp))
 		elseif isSwift then ("SWIFT " .. Constants.FormatNumber(maxHp))
 		else Constants.FormatNumber(maxHp)
-	hpLbl.TextColor3 = if isBoss then Color3.fromRGB(255, 224, 92)
-		elseif isMiniBoss then Color3.fromRGB(238, 178, 255)
-		elseif isElite then Color3.fromRGB(255, 186, 98)
-		elseif isSwift then Color3.fromRGB(156, 244, 255)
-		else Color3.fromRGB(255, 255, 255)
+	hpLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	hpLbl.TextScaled = true
-	hpLbl.Parent = bb
-	local st = Instance.new("UIStroke"); st.Color = Color3.fromRGB(12, 14, 20); st.Thickness = 2.4; st.Parent = hpLbl
+	hpLbl.ZIndex = 5
+	hpLbl.Parent = bg
+	local st = Instance.new("UIStroke"); st.Color = Color3.fromRGB(10, 12, 18); st.Thickness = 2.4; st.Parent = hpLbl
 
 	return mdl, root, fill, hpLbl, halfH
 end
@@ -860,19 +954,32 @@ local function enqueueWave(st: PlotBattleState, waveNum: number)
 	st.Wave = waveNum
 
 	if waveNum >= 10 then
-		-- WAVE 10: GIANT BIOME BOSS + 3 Tanks + 4 Swift Escorts (rewards AoE + Slow + Boss Killers!)
-		table.insert(st.SpawnQueue, { Archetype = "Boss", PathIdx = 1 })
-		for k = 1, 3 do
-			table.insert(st.SpawnQueue, { Archetype = "Tank", PathIdx = ((k - 1) % numPortals) + 1 })
-		end
-		for k = 1, 4 do
-			table.insert(st.SpawnQueue, { Archetype = "Swift", PathIdx = ((k - 1) % numPortals) + 1 })
+		-- WAVE 10: Escort Squad 1 (2 Swift + 1 Tank) -> Gap -> Squad 2 (2 Swift + 2 Tank) -> Dramatic Gap -> GIANT BIOME BOSS!
+		local wave10Seq: { { Arch: EnemyArchetype, Delay: number } } = {
+			{ Arch = "Swift", Delay = 0.48 },
+			{ Arch = "Swift", Delay = 0.48 },
+			{ Arch = "Tank",  Delay = 2.20 }, -- Breather gap!
+			{ Arch = "Swift", Delay = 0.48 },
+			{ Arch = "Swift", Delay = 0.48 },
+			{ Arch = "Tank",  Delay = 0.55 },
+			{ Arch = "Tank",  Delay = 2.55 }, -- Dramatic Boss entrance gap!
+			{ Arch = "Boss",  Delay = 1.00 },
+		}
+		for idx, item in ipairs(wave10Seq) do
+			table.insert(st.SpawnQueue, {
+				Archetype = item.Arch,
+				PathIdx = if item.Arch == "Boss" then 1 else (((idx - 1) % numPortals) + 1),
+				DelayAfter = item.Delay,
+			})
 		end
 		if st.Owner and st.Owner.Parent then
 			ToastMessage:FireClient(st.Owner, "BOSS WAVE: " .. biome.BossName .. "!")
 		end
 	else
+		-- Grouped Burst Spawns (2-3 enemies -> gap -> 2-3 enemies -> gap -> final squad + Mini-Boss!)
 		local count = 6 + waveNum * 2
+		local burstTarget = 2
+		local inBurst = 0
 		for k = 1, count do
 			local arch: EnemyArchetype = "Normal"
 			if st.BiomeLevel >= 3 and waveNum >= 5 and k % 6 == 0 then
@@ -882,15 +989,30 @@ local function enqueueWave(st: PlotBattleState, waveNum: number)
 			elseif waveNum >= 4 and k % 3 == 0 then
 				arch = "Swift"
 			end
+
+			inBurst += 1
+			local delayAfter = 0.50
+			if k == count then
+				-- Brief dramatic breather right before the Mini-Boss!
+				delayAfter = 1.85
+			elseif inBurst >= burstTarget then
+				-- Squad breather gap! Alternate group sizes (2, 3, 2, 3...)
+				delayAfter = 2.05
+				inBurst = 0
+				burstTarget = if burstTarget == 2 then 3 else 2
+			end
+
 			table.insert(st.SpawnQueue, {
 				Archetype = arch,
 				PathIdx = ((k - 1) % numPortals) + 1,
+				DelayAfter = delayAfter,
 			})
 		end
 		-- EVERY WAVE 1..9 finishes with a Gem-Dropping MINI-BOSS!
 		table.insert(st.SpawnQueue, {
 			Archetype = "MiniBoss",
 			PathIdx = ((waveNum - 1) % numPortals) + 1,
+			DelayAfter = 0.80,
 		})
 	end
 
@@ -898,13 +1020,13 @@ local function enqueueWave(st: PlotBattleState, waveNum: number)
 	pushBattleHud(st, true)
 end
 
-local function spawnOneQueuedEnemy(st: PlotBattleState)
+local function spawnOneQueuedEnemy(st: PlotBattleState): number
 	local item = table.remove(st.SpawnQueue, 1)
-	if not item then return end
+	if not item then return 0.65 end
 
 	local pf = getPlotFolder(st.PlotId)
 	local arena = if pf then pf:FindFirstChild("TDArena") else nil
-	if not arena then return end
+	if not arena then return item.DelayAfter or 0.65 end
 
 	local enemiesFolder = arena:FindFirstChild("ActiveEnemies")
 	if not enemiesFolder then
@@ -916,7 +1038,7 @@ local function spawnOneQueuedEnemy(st: PlotBattleState)
 
 	local biome = Biomes.Get(st.BiomeLevel)
 	local wps = st.PortalWaypointsWorld[item.PathIdx] or st.PortalWaypointsWorld[1]
-	if not wps or #wps < 2 then return end
+	if not wps or #wps < 2 then return item.DelayAfter or 0.65 end
 
 	local arch = item.Archetype
 	local isBoss = arch == "Boss"
@@ -944,9 +1066,31 @@ local function spawnOneQueuedEnemy(st: PlotBattleState)
 		elseif arch == "Swift" then math.floor(biome.MinionGold * 1.1)
 		else biome.MinionGold
 
+	-- Compute exact real reward display values (with owner's Coin/Drop multipliers!) so overhead icons match 1:1!
+	local coinMult = 1.0
+	local dropMult = 1.0
+	if st.Owner and st.Owner.Parent then
+		local prof = DataManager.Get(st.Owner)
+		local lBuffs = Leaders.GetActiveProfileBuffs(prof)
+		coinMult = Constants.GetCoinMultiplier(prof.CoinLevel or 1) * lBuffs.CoinMult
+		dropMult = lBuffs.DropMult
+	end
+
+	local displayGold = math.max(1, math.floor(gold * coinMult))
+	local preGems = 0
+	local preHearts = 0
+	if isBoss then
+		local gMin, gMax = Leaders.GetBossGemRange(st.BiomeLevel)
+		preGems = math.max(1, math.floor(math.random(gMin, gMax) * dropMult + 0.5))
+		preHearts = math.max(1, math.floor(math.random(biome.BossHeartsMin, biome.BossHeartsMax) * dropMult + 0.5))
+	elseif isMiniBoss then
+		local gMin, gMax = Leaders.GetMiniBossGemRange(st.BiomeLevel)
+		preGems = math.max(1, math.floor(math.random(gMin, gMax) * dropMult + 0.5))
+	end
+
 	local castleDmgMult = if isMiniBoss then 2.5 elseif arch == "Elite" then 2.0 elseif arch == "Tank" then 1.5 else 1.0
 
-	local mdl, root, hpFill, hpLbl, halfH = buildStudEnemy(enemiesFolder, biome, arch, wps[1], maxHp)
+	local mdl, root, hpFill, hpLbl, halfH = buildStudEnemy(enemiesFolder, biome, arch, wps[1], maxHp, displayGold, preGems, preHearts)
 	nextEnemyId += 1
 
 	local enemy: EnemyObj = {
@@ -964,6 +1108,8 @@ local function spawnOneQueuedEnemy(st: PlotBattleState)
 		MaxHp = maxHp,
 		Speed = spd,
 		Gold = gold,
+		GemsDrop = preGems,
+		HeartsDrop = preHearts,
 		HeartsMin = biome.BossHeartsMin,
 		HeartsMax = biome.BossHeartsMax,
 		PathIndex = item.PathIdx,
@@ -972,6 +1118,7 @@ local function spawnOneQueuedEnemy(st: PlotBattleState)
 		Progress = 0,
 		SlowFactor = 0,
 		SlowUntil = 0,
+		HitShakeUntil = 0,
 		BobPhase = math.random() * math.pi * 2,
 		HalfHeight = halfH,
 	}
@@ -979,19 +1126,22 @@ local function spawnOneQueuedEnemy(st: PlotBattleState)
 	if isBoss then
 		pushBattleHud(st, true)
 	end
+	return item.DelayAfter or 0.65
 end
 
 local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, slowFactor: number?, slowDur: number?, now: number)
 	local e = st.Enemies[enemyIdx]
 	if not e then return end
 	e.Hp -= dmg
+	e.HitShakeUntil = now + 0.16
 	if slowFactor and slowFactor > 0 and slowDur and slowDur > 0 then
 		e.SlowFactor = math.max(e.SlowFactor, slowFactor)
 		e.SlowUntil = math.max(e.SlowUntil, now + slowDur)
 	end
 
+	local ratio = math.clamp(e.Hp / math.max(1, e.MaxHp), 0, 1)
 	if st.Owner and st.Owner.Parent then
-		DamagePopup:FireClient(st.Owner, e.Root.Position + Vector3.new(0, 1.8, 0), math.floor(dmg))
+		DamagePopup:FireClient(st.Owner, e.Root.Position + Vector3.new(0, 1.8, 0), math.floor(dmg), e.Model, ratio)
 	end
 
 	if e.Hp <= 0 then
@@ -1010,10 +1160,8 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 				onQuestStat(owner, "Kills", 1)
 			end
 			if e.IsBoss then
-				local baseHearts = math.random(e.HeartsMin, e.HeartsMax)
-				local heartsDrop = math.max(1, math.floor(baseHearts * lBuffs.DropMult + 0.5))
-				local gMin, gMax = Leaders.GetBossGemRange(st.BiomeLevel)
-				local gemsDrop = math.max(1, math.floor(math.random(gMin, gMax) * lBuffs.DropMult + 0.5))
+				local heartsDrop = math.max(1, e.HeartsDrop)
+				local gemsDrop = math.max(1, e.GemsDrop)
 
 				profile.BossHearts = (profile.BossHearts or 0) + heartsDrop
 				profile.Gems = (profile.Gems or 0) + gemsDrop
@@ -1031,8 +1179,7 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 				if onSyncPlayer then onSyncPlayer(owner) end
 				ToastMessage:FireClient(owner, string.format("BOSS SLAIN! +%d Hearts • +%s Gems • +%d Trait Crystal%s", heartsDrop, Constants.FormatNumber(gemsDrop), crystalsDrop, if crystalsDrop > 1 then "s" else ""))
 			elseif e.IsMiniBoss then
-				local gMin, gMax = Leaders.GetMiniBossGemRange(st.BiomeLevel)
-				local gemsDrop = math.max(1, math.floor(math.random(gMin, gMax) * lBuffs.DropMult + 0.5))
+				local gemsDrop = math.max(1, e.GemsDrop)
 				profile.Gems = (profile.Gems or 0) + gemsDrop
 				if math.random() < 0.25 then
 					profile.TraitCrystals = (profile.TraitCrystals or 0) + 1
@@ -1050,15 +1197,16 @@ local function damageEnemy(st: PlotBattleState, enemyIdx: number, dmg: number, s
 			pushBattleHud(st, true)
 		end
 	else
-		local ratio = math.clamp(e.Hp / math.max(1, e.MaxHp), 0, 1)
 		e.HpFill.Size = UDim2.fromScale(ratio, 1)
-		if e.IsMiniBoss then
+		if e.IsBoss then
+			e.HpText.Text = "BOSS " .. Constants.FormatNumber(math.ceil(e.Hp))
+		elseif e.IsMiniBoss then
 			e.HpText.Text = "MINI-BOSS " .. Constants.FormatNumber(math.ceil(e.Hp))
 		elseif e.Archetype == "Elite" then
 			e.HpText.Text = "ELITE " .. Constants.FormatNumber(math.ceil(e.Hp))
 		elseif e.Archetype == "Swift" then
 			e.HpText.Text = "SWIFT " .. Constants.FormatNumber(math.ceil(e.Hp))
-		elseif not e.IsBoss then
+		else
 			e.HpText.Text = Constants.FormatNumber(math.ceil(e.Hp))
 		end
 	end
@@ -1256,10 +1404,10 @@ function PlotBattleManager.Start(callbacks: {
 				local dmgMult = Constants.GetDamageMultiplier(profile.DamageLevel or 1) * lBuffs.DamageMult
 				local baseCastleHit = Constants.GetBiomeMinionCastleDamage(st.BiomeLevel)
 
-				-- 1. Spawn queued enemies
+				-- 1. Spawn queued enemies in grouped bursts with breather gaps!
 				if #st.SpawnQueue > 0 and now >= st.NextSpawnAt then
-					spawnOneQueuedEnemy(st)
-					st.NextSpawnAt = now + (0.78 / speedMult)
+					local delayAfter = spawnOneQueuedEnemy(st)
+					st.NextSpawnAt = now + (delayAfter / speedMult)
 				end
 
 				-- 2. Move active enemies along their portal polyline toward BaseCastle
@@ -1303,6 +1451,12 @@ function PlotBattleManager.Start(callbacks: {
 							local cf = if (lookTarget - curPos).Magnitude > 0.05
 								then CFrame.lookAt(curPos + Vector3.new(0, e.HalfHeight + bob, 0), lookTarget + Vector3.new(0, e.HalfHeight + bob, 0))
 								else CFrame.new(curPos + Vector3.new(0, e.HalfHeight + bob, 0))
+							-- Juicy enemy hit-shudder when struck!
+							if now < e.HitShakeUntil then
+								local rem = math.clamp((e.HitShakeUntil - now) / 0.16, 0, 1)
+								local jolt = math.sin(now * 95) * 0.42 * rem
+								cf = cf * CFrame.new(jolt, 0, -0.18 * rem) * CFrame.Angles(0, 0, math.rad(jolt * 18))
+							end
 							e.Model:PivotTo(cf)
 						end
 					end

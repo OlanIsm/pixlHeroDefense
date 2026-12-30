@@ -566,4 +566,84 @@ function FxController.PlayHeroVictoryRaise(heroModel: Model?, holdSec: number?, 
 	end)
 end
 
+-- Juicy Enemy Hit Feedback (Client-side 60 FPS, zero server lag!):
+--  1. Brief bright-red Highlight flash on the struck enemy model
+--  2. Crisp damped shake on the enemy's overhead HP bar
+--  3. White trailing ghost damage bar (holds briefly so deleted HP pops white, then smoothly catches up!)
+local enemyHitTokens: { [Instance]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+function FxController.PlayEnemyHitJuice(enemyModel: Instance?, newHpRatio: number?)
+	if not enemyModel or not enemyModel:IsA("Model") or not enemyModel.Parent then return end
+
+	local token = (enemyHitTokens[enemyModel] or 0) + 1
+	enemyHitTokens[enemyModel] = token
+
+	-- 1. Brief Red Flash on the entire Enemy Model via Highlight (never mutates stud colors!)
+	local hl = enemyModel:FindFirstChild("HitRedFlash") :: Highlight?
+	if not hl or not hl:IsA("Highlight") then
+		hl = Instance.new("Highlight")
+		hl.Name = "HitRedFlash"
+		hl.DepthMode = Enum.HighlightDepthMode.Occluded
+		hl.Parent = enemyModel
+	end
+	if hl then
+		hl.FillColor = Color3.fromRGB(255, 36, 36)
+		hl.FillTransparency = 0.22
+		hl.OutlineColor = Color3.fromRGB(255, 118, 118)
+		hl.OutlineTransparency = 0.12
+		TweenService:Create(hl, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			FillTransparency = 1,
+			OutlineTransparency = 1,
+		}):Play()
+	end
+
+	-- 2. Overhead HP Bar Micro-Shake + White Trailing Damage Catch-Up Bar!
+	local hpGui = enemyModel:FindFirstChild("EnemyHpGui", true)
+	local barBg = if hpGui then hpGui:FindFirstChild("HpBarBg") else nil
+	if barBg and barBg:IsA("Frame") then
+		local ratio = math.clamp(newHpRatio or 0, 0, 1)
+		local hpFill = barBg:FindFirstChild("HpFill")
+		if hpFill and hpFill:IsA("Frame") then
+			hpFill.Size = UDim2.fromScale(ratio, 1)
+		end
+
+		local whiteTrail = barBg:FindFirstChild("WhiteTrailFill")
+		if whiteTrail and whiteTrail:IsA("Frame") then
+			-- Hold the white ghost chunk briefly (0.14s) so the hit feels super juicy, then slide down to current HP!
+			task.delay(0.14, function()
+				if enemyHitTokens[enemyModel] == token and whiteTrail.Parent then
+					TweenService:Create(whiteTrail, TweenInfo.new(0.32, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+						Size = UDim2.fromScale(ratio, 1),
+					}):Play()
+				end
+			end)
+		end
+
+		-- Store original bar rest position once, then run snappy 0.16s damped jolt!
+		local restYOff = barBg:GetAttribute("RestYOff")
+		if type(restYOff) ~= "number" then
+			restYOff = barBg.Position.Y.Offset
+			barBg:SetAttribute("RestYOff", restYOff)
+		end
+		local baseY = restYOff :: number
+
+		task.spawn(function()
+			local t0 = os.clock()
+			local dur = 0.16
+			while barBg.Parent and enemyHitTokens[enemyModel] == token do
+				local el = os.clock() - t0
+				if el >= dur then break end
+				local decay = 1 - (el / dur)
+				local dx = math.round(math.sin(el * 115) * 4.5 * decay)
+				local dy = math.round(math.cos(el * 145) * 2.5 * decay)
+				barBg.Position = UDim2.new(0, 2 + dx, 1, baseY + dy)
+				RunService.RenderStepped:Wait()
+			end
+			if barBg.Parent and enemyHitTokens[enemyModel] == token then
+				barBg.Position = UDim2.new(0, 2, 1, baseY)
+			end
+		end)
+	end
+end
+
 return FxController

@@ -86,8 +86,11 @@ ProjectileFx.OnClientEvent:Connect(function(fromPos, toPos, color, splashRadius,
 	FxController.PlayProjectile(fromPos, toPos, color, splashRadius, animType)
 end)
 
-DamagePopup.OnClientEvent:Connect(function(worldPos, dmg)
+DamagePopup.OnClientEvent:Connect(function(worldPos, dmg, enemyModel, hpRatio)
 	FxController.SpawnDamagePopup(worldPos, dmg)
+	if enemyModel then
+		FxController.PlayEnemyHitJuice(enemyModel, hpRatio)
+	end
 end)
 
 BattleStateUpdate.OnClientEvent:Connect(function(battleState)
