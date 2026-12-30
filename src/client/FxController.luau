@@ -1,6 +1,7 @@
 --!strict
 
 local Debris = game:GetService("Debris")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Workspace = game:GetService("Workspace")
@@ -117,28 +118,52 @@ local function applyArmPose(root: BasePart, cache: HeroAnimCache, rPitchDeg: num
 	end
 end
 
-local function spawnSlashArcFx(rootCF: CFrame, _color: Color3?)
-	-- Crisp pure-white physical blade slash arc sweeping right in front of the Knight/Tank!
-	local arc = Instance.new("Part")
-	arc.Name = "MeleeSlashArc"
-	arc.Anchored = true
-	arc.CanCollide = false
-	arc.CanQuery = false
-	arc.CanTouch = false
-	arc.CastShadow = false
-	arc.Material = Enum.Material.Neon
-	arc.Color = Color3.fromRGB(255, 255, 255)
-	arc.Transparency = 0.14
-	arc.Size = Vector3.new(3.8, 0.16, 0.95)
-	arc.CFrame = rootCF * CFrame.new(0.5, 2.5, -2.4) * CFrame.Angles(math.rad(14), math.rad(-32), math.rad(-26))
-	arc.Parent = fxFolder
+local SLASH_MESH_ID = "rbxassetid://12873548805"
+local SLASH_DECAL_ID = "rbxassetid://12873565749"
 
-	TweenService:Create(arc, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		CFrame = rootCF * CFrame.new(-0.4, 1.5, -3.3) * CFrame.Angles(math.rad(14), math.rad(34), math.rad(24)),
-		Size = Vector3.new(5.2, 0.08, 1.35),
-		Transparency = 1,
-	}):Play()
-	Debris:AddItem(arc, 0.20)
+local function createSlashMeshPart(): (BasePart, SpecialMesh, Decal)
+	local tpl = ReplicatedStorage:FindFirstChild("SlashTemplate")
+	if tpl and tpl:IsA("BasePart") then
+		local clone = tpl:Clone()
+		clone.Name = "HeroCrescentSlash"
+		clone.Anchored = true
+		clone.CanCollide = false
+		clone.CanQuery = false
+		clone.CanTouch = false
+		clone.CastShadow = false
+		clone.Transparency = 1
+		local mesh = clone:FindFirstChildOfClass("SpecialMesh")
+		local decal = clone:FindFirstChildOfClass("Decal")
+		if mesh and decal then
+			return clone, mesh, decal
+		end
+		clone:Destroy()
+	end
+
+	local p = Instance.new("Part")
+	p.Name = "HeroCrescentSlash"
+	p.Anchored = true
+	p.CanCollide = false
+	p.CanQuery = false
+	p.CanTouch = false
+	p.CastShadow = false
+	p.Transparency = 1
+	p.Size = Vector3.new(5, 0.5, 15)
+
+	local mesh = Instance.new("SpecialMesh")
+	mesh.MeshType = Enum.MeshType.FileMesh
+	mesh.MeshId = SLASH_MESH_ID
+	mesh.Scale = Vector3.new(0.08, 0.08, 0.08)
+	mesh.Parent = p
+
+	local decal = Instance.new("Decal")
+	decal.Texture = SLASH_DECAL_ID
+	decal.Face = Enum.NormalId.Front
+	decal.Color3 = Color3.new(2.35294, 3.13725, 3.13725)
+	decal.Transparency = 0
+	decal.Parent = p
+
+	return p, mesh, decal
 end
 
 local function spawnCastRingFx(rootCF: CFrame, color: Color3)
@@ -346,148 +371,44 @@ function FxController.PlayProjectile(fromPos: Vector3, toPos: Vector3, color: Co
 	local kind = animType or "Cast"
 	local dirCF = if (toPos - fromPos).Magnitude > 0.1 then CFrame.lookAt(fromPos, toPos) else CFrame.new(fromPos)
 
-	-- Close-range Melee (Knight & Tank): Thick, bold anime-style pure-WHITE blade slash directly ON the enemy!
+	-- Close-range Melee (Knight & Tank): Creator Store 3D Anime Crescent Slash launching from the Hero straight through the Enemy!
 	if kind == "Swing" then
-		local hitCF = CFrame.new(toPos) * (dirCF - dirCF.Position)
+		local delta = toPos - fromPos
+		local dist = delta.Magnitude
+		local fwd = if dist > 0.1 then delta.Unit else Vector3.new(0, 0, -1)
 		local rollSign = if math.random() < 0.5 then 1 else -1
 
-		-- 1) THICK Outer Glowing White-Silver Diagonal Blade Tear directly across the enemy!
-		local mainAura = Instance.new("Part")
-		mainAura.Name = "MeleeSlashAura"
-		mainAura.Anchored = true
-		mainAura.CanCollide = false
-		mainAura.CanQuery = false
-		mainAura.CanTouch = false
-		mainAura.CastShadow = false
-		mainAura.Material = Enum.Material.Neon
-		mainAura.Color = Color3.fromRGB(224, 240, 255)
-		mainAura.Transparency = 0.22
-		mainAura.Size = Vector3.new(2.4, 0.88, 0.62)
-		mainAura.CFrame = hitCF * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, 0, math.rad(36 * rollSign))
-		mainAura.Parent = fxFolder
+		-- Leading curved edge of MeshId 12873548805 faces local -X -> rotate Y=-90° so it flies curved-edge-first along -Z!
+		local aimRot = (dirCF - dirCF.Position)
+			* CFrame.Angles(0, 0, math.rad(24 * rollSign))
+			* CFrame.Angles(0, math.rad(-90), 0)
 
-		TweenService:Create(mainAura, TweenInfo.new(0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-			Size = Vector3.new(9.4, 0.32, 0.34),
-			CFrame = hitCF * CFrame.new(0, -0.15, -0.4) * CFrame.Angles(0, 0, math.rad(36 * rollSign)),
-			Transparency = 1,
+		local startPos = fromPos + fwd * math.min(1.6, dist * 0.2)
+		local endPos = toPos + fwd * 2.4
+
+		local slashPart, slashMesh, slashDecal = createSlashMeshPart()
+		slashPart.CFrame = CFrame.new(startPos) * aimRot
+		slashMesh.Scale = Vector3.new(0.032, 0.032, 0.032)
+		slashDecal.Transparency = 0
+		slashPart.Parent = fxFolder
+
+		-- Fast sweeping travel from Hero -> slices cleanly through Enemy!
+		local travelDur = math.clamp(dist / 78, 0.14, 0.26)
+		TweenService:Create(slashPart, TweenInfo.new(travelDur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = CFrame.new(endPos) * aimRot,
 		}):Play()
-		Debris:AddItem(mainAura, 0.26)
-
-		-- 2) Ultra-bright Solid White Razor Core inside the slash!
-		local mainCore = Instance.new("Part")
-		mainCore.Name = "MeleeSlashCore"
-		mainCore.Anchored = true
-		mainCore.CanCollide = false
-		mainCore.CanQuery = false
-		mainCore.CanTouch = false
-		mainCore.CastShadow = false
-		mainCore.Material = Enum.Material.Neon
-		mainCore.Color = Color3.fromRGB(255, 255, 255)
-		mainCore.Transparency = 0.02
-		mainCore.Size = Vector3.new(2.2, 0.46, 0.36)
-		mainCore.CFrame = hitCF * CFrame.new(0, 0.35, 0) * CFrame.Angles(0, 0, math.rad(36 * rollSign))
-		mainCore.Parent = fxFolder
-
-		TweenService:Create(mainCore, TweenInfo.new(0.19, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-			Size = Vector3.new(8.8, 0.14, 0.18),
-			CFrame = hitCF * CFrame.new(0, -0.15, -0.4) * CFrame.Angles(0, 0, math.rad(36 * rollSign)),
-			Transparency = 1,
+		TweenService:Create(slashMesh, TweenInfo.new(travelDur, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Scale = Vector3.new(0.072, 0.058, 0.072),
 		}):Play()
-		Debris:AddItem(mainCore, 0.24)
-
-		-- 3) Staggered Cross-Slash Counter-Cut (creates a bold anime X-slash impact on the enemy!)
-		task.delay(0.035, function()
-			if not fxFolder.Parent then return end
-			local cross = Instance.new("Part")
-			cross.Name = "MeleeCrossSlash"
-			cross.Anchored = true
-			cross.CanCollide = false
-			cross.CanQuery = false
-			cross.CanTouch = false
-			cross.CastShadow = false
-			cross.Material = Enum.Material.Neon
-			cross.Color = Color3.fromRGB(255, 255, 255)
-			cross.Transparency = 0.06
-			cross.Size = Vector3.new(1.8, 0.56, 0.44)
-			cross.CFrame = hitCF * CFrame.new(0, 0.15, 0) * CFrame.Angles(0, 0, math.rad(-32 * rollSign))
-			cross.Parent = fxFolder
-
-			TweenService:Create(cross, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-				Size = Vector3.new(7.4, 0.18, 0.22),
-				Transparency = 1,
-			}):Play()
-			Debris:AddItem(cross, 0.22)
+		-- Fade smoothly right as the crescent finishes passing through the enemy!
+		task.delay(travelDur * 0.52, function()
+			if slashDecal.Parent then
+				TweenService:Create(slashDecal, TweenInfo.new(travelDur * 0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+					Transparency = 1,
+				}):Play()
+			end
 		end)
-
-		-- 4) Bold Sweeping White Cleave Crescent tearing across the enemy impact zone!
-		local cleave = Instance.new("Part")
-		cleave.Name = "MeleeWhiteCleave"
-		cleave.Anchored = true
-		cleave.CanCollide = false
-		cleave.CanQuery = false
-		cleave.CanTouch = false
-		cleave.CastShadow = false
-		cleave.Material = Enum.Material.Neon
-		cleave.Color = Color3.fromRGB(246, 250, 255)
-		cleave.Transparency = 0.14
-		cleave.Size = Vector3.new(4.4, 0.44, 1.45)
-		cleave.CFrame = hitCF * CFrame.new(0, 0.1, 1.1) * CFrame.Angles(0, math.rad(-22 * rollSign), math.rad(-14 * rollSign))
-		cleave.Parent = fxFolder
-
-		TweenService:Create(cleave, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-			CFrame = hitCF * CFrame.new(0, 0.1, -1.6) * CFrame.Angles(0, math.rad(22 * rollSign), math.rad(12 * rollSign)),
-			Size = Vector3.new(9.6, 0.14, 0.52),
-			Transparency = 1,
-		}):Play()
-		Debris:AddItem(cleave, 0.26)
-
-		-- 5) Crisp White Hit Flash Burst + 5 Flying Blade Sparks right on the enemy!
-		local flash = Instance.new("Part")
-		flash.Name = "MeleeHitFlash"
-		flash.Shape = Enum.PartType.Ball
-		flash.Anchored = true
-		flash.CanCollide = false
-		flash.CanQuery = false
-		flash.CanTouch = false
-		flash.CastShadow = false
-		flash.Material = Enum.Material.Neon
-		flash.Color = Color3.fromRGB(255, 255, 255)
-		flash.Transparency = 0.15
-		flash.Size = Vector3.new(1.1, 1.1, 1.1)
-		flash.CFrame = CFrame.new(toPos)
-		flash.Parent = fxFolder
-
-		TweenService:Create(flash, TweenInfo.new(0.14, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-			Size = Vector3.new(4.2, 4.2, 4.2),
-			Transparency = 1,
-		}):Play()
-		Debris:AddItem(flash, 0.18)
-
-		for i = 1, 5 do
-			local ang = ((i - 1) / 5) * math.pi * 2 + math.random() * 0.6
-			local spDir = Vector3.new(math.cos(ang), 0.25 + math.random() * 0.55, math.sin(ang)).Unit
-			local sp = Instance.new("Part")
-			sp.Name = "SlashSpark"
-			sp.Anchored = true
-			sp.CanCollide = false
-			sp.CanQuery = false
-			sp.CanTouch = false
-			sp.CastShadow = false
-			sp.Material = Enum.Material.Neon
-			sp.Color = Color3.fromRGB(255, 255, 255)
-			sp.Transparency = 0.05
-			sp.Size = Vector3.new(0.22, 0.22, 1.35)
-			sp.CFrame = CFrame.lookAt(toPos, toPos + spDir)
-			sp.Parent = fxFolder
-
-			local endPos = toPos + spDir * (3.2 + math.random() * 2.2)
-			TweenService:Create(sp, TweenInfo.new(0.18 + math.random() * 0.06, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
-				CFrame = CFrame.lookAt(endPos, endPos + spDir),
-				Size = Vector3.new(0.08, 0.08, 0.35),
-				Transparency = 1,
-			}):Play()
-			Debris:AddItem(sp, 0.28)
-		end
+		Debris:AddItem(slashPart, travelDur * 1.3 + 0.08)
 		return
 	end
 
