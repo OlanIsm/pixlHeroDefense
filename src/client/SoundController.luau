@@ -20,10 +20,12 @@ local SOUNDS = {
 	Error       = "rbxassetid://137327891291996", -- duolingo wrong
 	RngRoll     = "rbxassetid://70482547486758",  -- rng roll
 	RollEnd     = "rbxassetid://116393804286896", -- rollEnd
-	LeverPull   = "rbxassetid://116629685710370", -- Doors Hotel Lever Pull
-	CountUp     = "rbxassetid://124541655253143", -- counting up sound effect
-	BuyMoney    = "rbxassetid://111553084702267", -- Buy money sfx
-	ModalPop    = "rbxassetid://139719503904449", -- soft UI click on modal open
+	LeverPull      = "rbxassetid://116629685710370", -- Doors Hotel Lever Pull
+	CountUp        = "rbxassetid://124541655253143", -- counting up sound effect
+	BuyMoney       = "rbxassetid://111553084702267", -- Buy money sfx
+	CartoonFalling = "rbxassetid://170297200",       -- Cartoon Falling (6.19s whistle!)
+	FallDamage     = "rbxassetid://121870043011805", -- Fall Damage impact splat!
+	ModalPop       = "rbxassetid://139719503904449", -- soft UI click on modal open
 	Chime       = "rbxasset://sounds/victory.wav",
 	Shoot       = "rbxasset://sounds/switch.wav",
 }
@@ -39,9 +41,11 @@ local SFX_NAME_MAP: { [string]: string } = {
 	Error       = "duolingo wrong",
 	RngRoll     = "rng roll",
 	RollEnd     = "rollEnd",
-	LeverPull   = "Doors Hotel Lever Pull",
-	CountUp     = "counting up sound effect",
-	BuyMoney    = "Buy money sfx",
+	LeverPull      = "Doors Hotel Lever Pull",
+	CountUp        = "counting up sound effect",
+	BuyMoney       = "Buy money sfx",
+	CartoonFalling = "Cartoon Falling",
+	FallDamage     = "Fall Damage",
 }
 
 local function resolveSoundId(key: string): string
@@ -500,6 +504,38 @@ local function playReverbShot(soundId: string, volume: number, pitch: number, de
 		s:Play()
 		Debris:AddItem(s, lifetime or 5.0)
 	end)
+end
+
+function SoundController.StartCartoonFalling(startTimePos: number?, speed: number?, volume: number?): () -> ()
+	if not sfxEnabled then
+		return function() end
+	end
+	local s: Sound? = nil
+	pcall(function()
+		local snd = Instance.new("Sound")
+		snd.Name = "IntroCartoonFalling"
+		snd.SoundId = resolveSoundId("CartoonFalling")
+		snd.Volume = volume or 0.42
+		snd.PlaybackSpeed = speed or 1.45
+		snd.TimePosition = startTimePos or 1.2
+		snd.Parent = SoundService
+		snd:Play()
+		s = snd
+		Debris:AddItem(snd, 7.0)
+	end)
+	return function()
+		if s and s.Parent then
+			pcall(function()
+				s:Stop()
+				s:Destroy()
+			end)
+			s = nil
+		end
+	end
+end
+
+function SoundController.PlayFallDamage()
+	playOneShot(resolveSoundId("FallDamage"), 0.58, 1.0)
 end
 
 function SoundController.PlayCinematicPulse(pitch: number?, volume: number?)

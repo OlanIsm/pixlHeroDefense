@@ -315,6 +315,31 @@ local function applyActorPose(motors: { [string]: { Motor: Motor6D, BaseC0: CFra
 	end
 end
 
+-- Exact Anti-Floor-Clipping Clamp: inspects EVERY limb & accessory of the posed avatar and lifts Root cleanly
+-- if any corner dips below `floorY + 0.05` so the character NEVER sinks/clips into the stud floor!
+local function clampActorAboveFloor(actorClone: Model, actorRoot: BasePart, floorY: number)
+	local minY = math.huge
+	for _, d in ipairs(actorClone:GetDescendants()) do
+		if d:IsA("BasePart") and d ~= actorRoot and d.Transparency < 0.95 then
+			local cf = d.CFrame
+			local sz = d.Size * 0.5
+			-- Exact world-space vertical half-extent of an oriented bounding box!
+			local halfY = math.abs(cf.RightVector.Y) * sz.X
+				+ math.abs(cf.UpVector.Y) * sz.Y
+				+ math.abs(cf.LookVector.Y) * sz.Z
+			local bottomY = cf.Position.Y - halfY
+			if bottomY < minY then
+				minY = bottomY
+			end
+		end
+	end
+	local targetFloor = floorY + 0.05
+	if minY < targetFloor then
+		local lift = targetFloor - minY
+		actorRoot.CFrame = actorRoot.CFrame + Vector3.new(0, lift, 0)
+	end
+end
+
 function IntroCutsceneController.IsPlaying(): boolean
 	return isPlaying
 end
@@ -490,15 +515,15 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 			Vector3.new(landingFloor.X, standCenterY, landingFloor.Z),
 			Vector3.new(landingFloor.X, standCenterY, landingFloor.Z) + inward
 		)
-		-- Sprawled FLAT face-down on the stud floor (Ketiplek!)
-		local flatY = floorY + 0.62
+		-- Sprawled FLAT face-down ON TOP of the stud floor (Ketiplek — zero clipping!)
+		local flatY = floorY + 1.15
 		local flatCF = CFrame.lookAt(
 			Vector3.new(landingFloor.X, flatY, landingFloor.Z),
 			Vector3.new(landingFloor.X, flatY, landingFloor.Z) + inward
 		) * CFrame.Angles(math.rad(-89), math.rad(16), math.rad(-8))
 
 		-- Crouched Hands-on-Ground Push-Up CF (matches Image 4: torso low & leaning forward over bent legs, hands touching floor!)
-		local crouchY = floorY + 1.82
+		local crouchY = floorY + 2.05
 		local crouchCF = CFrame.lookAt(
 			Vector3.new(landingFloor.X, crouchY, landingFloor.Z),
 			Vector3.new(landingFloor.X, crouchY, landingFloor.Z) + inward
@@ -567,6 +592,14 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 			gateGround + Vector3.new(0, 5.6, 0)
 		)
 
+		-- Start iconic Cartoon Falling whistle midway through push-in so it crescendos right into the skyfall splat!
+		local stopFallingSfx: (() -> ())? = nil
+		task.delay(0.55, function()
+			if isPlaying then
+				stopFallingSfx = SoundController.StartCartoonFalling(0.8, 1.55, 0.44)
+			end
+		end)
+
 		runSegment(2.1, function(a)
 			local e = easeInOutCubic(a)
 			activeCamCF = camAct1Start:Lerp(camAct1End, e)
@@ -583,14 +616,14 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 
 		local camAct2End = CFrame.lookAt(
 			landingFloor + inward * 10.5 + rightVec * 2.4 + Vector3.new(0, 5.4, 0),
-			landingFloor + Vector3.new(0, 0.9, 0)
+			landingFloor + Vector3.new(0, 1.1, 0)
 		)
 
 		runSegment(0.62, function(a, el)
 			local g = easeInQuad(a)
 			activeCamCF = camAct1End:Lerp(camAct2End, easeOutCubic(a))
 			activeCamFov = 65 - 2 * a
-			if actorRoot then
+			if actorRoot and actorClone then
 				actorRoot.CFrame = fallStartCF:Lerp(flatCF, g)
 				-- Frantic mid-air flailing blending directly into the splayed Ketiplek impact pose!
 				local flail = math.sin(el * 26)
@@ -604,20 +637,25 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 				}
 				local blend = math.clamp((a - 0.72) / 0.28, 0, 1)
 				applyActorPose(actorMotors, isR15, lerpPose(airPose, POSE_KETIPLEK, blend))
+				clampActorAboveFloor(actorClone, actorRoot, floorY)
 			end
 		end)
 
-		-- IMPACT!! Heavy thud, dust cloud, shockwave ring + ragdoll bounce on floor!
-		SoundController.PlayCinematicBoom(0.46, true)
+		-- IMPACT!! Cut Cartoon Falling whistle DEAD on impact -> Play Fall Damage SFX + dust ring + camera shake!
+		if stopFallingSfx then
+			stopFallingSfx()
+			stopFallingSfx = nil
+		end
+		SoundController.PlayFallDamage()
 		shakeTrauma = 1.25
 		spawnLandingImpactFx(fxFolder, landingFloor)
 
-		-- Crisp 0.24s physical bounce rebound & lifeless splat settle ("ketiplek on the ground"!)
+		-- Crisp 0.24s physical bounce rebound & lifeless splat settle ("ketiplek on the ground" — NEVER clips floor!)
 		runSegment(0.24, function(a)
-			local bounceY = math.sin(a * math.pi) * 0.52 * (1 - a * 0.35)
+			local bounceY = math.sin(a * math.pi) * 0.60 * (1 - a * 0.35)
 			local jolt = math.sin(a * math.pi)
-			if actorRoot then
-				actorRoot.CFrame = flatCF * CFrame.new(0, 0, -bounceY) * CFrame.Angles(math.rad(jolt * 8), 0, math.rad(jolt * 6))
+			if actorRoot and actorClone then
+				actorRoot.CFrame = (flatCF + Vector3.new(0, bounceY, 0)) * CFrame.Angles(math.rad(jolt * 8), 0, math.rad(jolt * 6))
 				local reboundPose = lerpPose(POSE_KETIPLEK, {
 					WaistPitch = -12, WaistYaw = 14, WaistRoll = 12,
 					HeadPitch = -4, HeadYaw = 68, HeadRoll = 22,
@@ -627,6 +665,7 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 					LLegPitch = 28, LLegRoll = 74, LKnee = 60,
 				}, jolt * 0.65)
 				applyActorPose(actorMotors, isR15, reboundPose)
+				clampActorAboveFloor(actorClone, actorRoot, floorY)
 			end
 		end)
 
@@ -635,12 +674,12 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 		-- ============================================================
 		local camWinceEnd = CFrame.lookAt(
 			landingFloor + inward * 8.4 + rightVec * 2.8 + Vector3.new(0, 3.8, 0),
-			landingFloor + Vector3.new(0, 1.1, 0)
+			landingFloor + Vector3.new(0, 1.3, 0)
 		)
 
 		task.delay(0.55, function()
 			if isPlaying then
-				SoundController.PlayCinematicPulse(0.50, 0.18)
+				SoundController.PlayCinematicPulse(0.50, 0.16)
 			end
 		end)
 
@@ -649,7 +688,7 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 			activeCamCF = camAct2End:Lerp(camWinceEnd, e)
 			activeCamFov = 63 - 3 * e
 
-			if actorRoot then
+			if actorRoot and actorClone then
 				if a < 0.34 then
 					-- Beat 1: Completely knocked out flat in full Ketiplek splat (Image 3!)
 					actorRoot.CFrame = flatCF
@@ -658,14 +697,14 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 					-- Beat 2: Groans, twitches & winces in pain!
 					local u = easeInOutCubic((a - 0.34) / 0.66)
 					local shudder = math.sin(u * math.pi * 3) * math.sin(u * math.pi)
-					actorRoot.CFrame = flatCF
-						* CFrame.new(0, 0.12 * u, 0)
+					actorRoot.CFrame = (flatCF + Vector3.new(0, 0.15 * u, 0))
 						* CFrame.Angles(math.rad(10 * u + 4 * shudder), math.rad(-6 * u + 5 * shudder), math.rad(6 * shudder))
 					local cur = lerpPose(POSE_KETIPLEK, POSE_WINCE, u)
 					cur.HeadYaw += shudder * 14
 					cur.WaistRoll += shudder * 6
 					applyActorPose(actorMotors, isR15, cur)
 				end
+				clampActorAboveFloor(actorClone, actorRoot, floorY)
 			end
 		end)
 
@@ -682,7 +721,7 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 			activeCamCF = camWinceEnd:Lerp(camStandEnd, e)
 			activeCamFov = 60 + 2 * e
 
-			if actorRoot then
+			if actorRoot and actorClone then
 				if a < 0.38 then
 					-- Stage 1: Plant both hands on the ground & pull legs into deep crouch (EXACTLY Image 4!)
 					local u = easeInOutCubic(a / 0.38)
@@ -692,7 +731,7 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 					-- Stage 2: Brief shaky weight-shift beat in the Image 4 crouched hands-on-ground pose!
 					local u = (a - 0.38) / 0.16
 					local heave = math.sin(u * math.pi)
-					actorRoot.CFrame = crouchCF * CFrame.new(0, 0.16 * heave, 0) * CFrame.Angles(math.rad(4 * heave), 0, math.rad(3 * math.sin(u * math.pi * 2)))
+					actorRoot.CFrame = (crouchCF + Vector3.new(0, 0.16 * heave, 0)) * CFrame.Angles(math.rad(4 * heave), 0, math.rad(3 * math.sin(u * math.pi * 2)))
 					local pCrouch = lerpPose(POSE_CROUCH_PUSHUP, POSE_MID_RISE, heave * 0.22)
 					applyActorPose(actorMotors, isR15, pCrouch)
 				elseif a < 0.80 then
@@ -708,6 +747,7 @@ function IntroCutsceneController.Play(onComplete: () -> ())
 					finalPose.HeadYaw += math.sin(u * math.pi * 2) * 10 * (1 - u)
 					applyActorPose(actorMotors, isR15, finalPose)
 				end
+				clampActorAboveFloor(actorClone, actorRoot, floorY)
 			end
 		end)
 
