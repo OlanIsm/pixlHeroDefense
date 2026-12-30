@@ -1052,12 +1052,13 @@ local function spawnOneQueuedEnemy(st: PlotBattleState): number
 		elseif arch == "Swift" then math.max(15, math.floor(biome.MinionHp * waveMult * 0.55))
 		else math.floor(biome.MinionHp * waveMult)
 
-	local spd = if isBoss then biome.BossSpeed
-		elseif isMiniBoss then biome.MinionSpeed * 0.78
-		elseif arch == "Elite" then biome.MinionSpeed * 1.05
-		elseif arch == "Tank" then biome.MinionSpeed * 0.72
-		elseif arch == "Swift" then biome.MinionSpeed * 1.65
-		else biome.MinionSpeed
+	-- Global pacing tune: -20% speed for regular enemies (Normal/Swift/Tank/Elite), -40% speed for Mini-Boss & Boss!
+	local spd = if isBoss then biome.BossSpeed * 0.60
+		elseif isMiniBoss then biome.MinionSpeed * 0.78 * 0.60
+		elseif arch == "Elite" then biome.MinionSpeed * 1.05 * 0.80
+		elseif arch == "Tank" then biome.MinionSpeed * 0.72 * 0.80
+		elseif arch == "Swift" then biome.MinionSpeed * 1.65 * 0.80
+		else biome.MinionSpeed * 0.80
 
 	local gold = if isBoss then biome.BossGold
 		elseif isMiniBoss then math.floor(biome.MinionGold * 3.5)
