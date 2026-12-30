@@ -10,6 +10,12 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local HeroKit = require(Shared:WaitForChild("HeroKit"))
 local HeroModels = require(Shared:WaitForChild("HeroModels"))
 local Leaders = require(Shared:WaitForChild("Leaders"))
+local LeaderKit = Shared:WaitForChild("LeaderKit")
+local Cart1 = require(LeaderKit:WaitForChild("Cart1"))
+local Cart2 = require(LeaderKit:WaitForChild("Cart2"))
+local Cart3 = require(LeaderKit:WaitForChild("Cart3"))
+local Cart4 = require(LeaderKit:WaitForChild("Cart4"))
+local Cart5 = require(LeaderKit:WaitForChild("Cart5"))
 
 local Rig = HeroKit.Rig
 
@@ -622,9 +628,42 @@ local function buildFireKing(): Model
 	return model
 end
 
--- Registry of custom museum-grade Leader builders (by LeaderDef.Id!)
+-- Complete Registry of ALL 25/25 Custom Museum-Grade Animated Leader Builders (Cart 1 through Cart 5!)
 local CUSTOM_BUILDERS: { [string]: () -> Model } = {
-	ldr_iron_cmdr = buildFireKing, -- Cart 1 #1: Fire King!
+	-- CART 1: VANGUARD CART
+	ldr_iron_cmdr      = buildFireKing,                    -- Fire King (Approved Gold Standard!)
+	ldr_guild_treas    = Cart1.BuildFrostEmpress,          -- Frost Empress
+	ldr_swift_capt     = Cart1.BuildTempestOverlord,       -- Tempest Overlord
+	ldr_bounty_ward    = Cart1.BuildNightshadeEmpress,     -- Nightshade Empress
+	ldr_silver_warlord = Cart1.BuildOverlordMalakor,       -- Overlord Malakor (0.5% Chase!)
+
+	-- CART 2: EMERALD CART
+	ldr_emerald_champ  = Cart2.BuildPoseidonRex,           -- Poseidon Rex
+	ldr_merchant_baron = Cart2.BuildSylvanusRex,           -- Sylvanus Rex
+	ldr_gale_marshal   = Cart2.BuildEmpressVespera,        -- Empress Vespera
+	ldr_relic_hunter   = Cart2.BuildSolarisImperator,      -- Solaris Imperator (1% Chase!)
+	ldr_verdant_sov    = Cart2.BuildCosmosImperator,       -- Cosmos Imperator (0.5% Chase!)
+
+	-- CART 3: ARCANE CART
+	ldr_frost_gen      = Cart3.BuildAnubisPharaoh,         -- Anubis Pharaoh
+	ldr_royal_chanc    = Cart3.BuildPlagueLordMorbus,      -- Plague Lord Morbus
+	ldr_tempest_adm    = Cart3.BuildValkyrieRegina,        -- Valkyrie Regina
+	ldr_treasure_arch  = Cart3.BuildLunarEmpressSelene,    -- Lunar Empress Selene (1% Chase!)
+	ldr_storm_emp      = Cart3.BuildDracoRexAurelius,      -- Draco Rex Aurelius (0.5% Chase!)
+
+	-- CART 4: ECLIPSE CART
+	ldr_inferno_over   = Cart4.BuildTectonicImperatorAtlas,-- Tectonic Imperator Atlas
+	ldr_blood_tycoon   = Cart4.BuildBloodLord,             -- Blood Lord
+	ldr_valkyrie_prime = Cart4.BuildZephyrRex,             -- Zephyr Rex
+	ldr_abyss_coll     = Cart4.BuildAuroraFreya,           -- Aurora Freya (1% Chase!)
+	ldr_demon_monarch  = Cart4.BuildTimeKing,              -- Time King (0.5% Chase!)
+
+	-- CART 5: CELESTIAL CART
+	ldr_solar_grand    = Cart5.BuildSteamKing,             -- Steam King
+	ldr_gold_augustus  = Cart5.BuildNecromancerKing,       -- Necromancer King
+	ldr_chrono_seraph  = Cart5.BuildShadowQueen,           -- Shadow Queen
+	ldr_astral_oracle  = Cart5.BuildNecromancerQueen,      -- Necromancer Queen (1% Chase!)
+	ldr_divine_imp     = Cart5.BuildArchonDemigod,         -- Archon Demigod (0.5% Final Chase!)
 }
 
 function LeaderModels.HasCustomModel(leaderId: string): boolean
