@@ -2245,6 +2245,19 @@ function UIBuilder.Create(callbacks: {
 	troopsScroll.Active = true
 	local currentModal: Frame? = nil
 
+	local tutorialLockActive = false
+	local tutorialShowHotbar = true
+	local function isHudItemAllowedByTutorial(obj: GuiObject): boolean
+		if not tutorialLockActive then return true end
+		if obj == lobbyLeft or obj == lobbyTopCenter or obj == backpackBtn then
+			return false
+		end
+		if obj == lobbyPartyBar then
+			return tutorialShowHotbar
+		end
+		return true
+	end
+
 	-- Rest & off-screen tucked positions for all surrounding HUD panels (zero HUD clutter while focused on a menu!)
 	local hudFocusPanels: { { Obj: GuiObject, RestPos: UDim2, HiddenPos: UDim2 } } = {
 		{ Obj = lobbyLeft,      RestPos = lobbyLeft.Position,      HiddenPos = UDim2.new(0, -240, 0.44, 0) },
@@ -2429,19 +2442,6 @@ function UIBuilder.Create(callbacks: {
 				sc.Scale = 1
 			end
 		end)
-	end
-
-	local tutorialLockActive = false
-	local tutorialShowHotbar = true
-	local function isHudItemAllowedByTutorial(obj: GuiObject): boolean
-		if not tutorialLockActive then return true end
-		if obj == lobbyLeft or obj == lobbyTopCenter or obj == backpackBtn then
-			return false
-		end
-		if obj == lobbyPartyBar then
-			return tutorialShowHotbar
-		end
-		return true
 	end
 
 	local function closeAllModals()
