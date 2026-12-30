@@ -117,8 +117,8 @@ local function applyArmPose(root: BasePart, cache: HeroAnimCache, rPitchDeg: num
 	end
 end
 
-local function spawnSlashArcFx(rootCF: CFrame, color: Color3)
-	-- Bright classic-stud neon melee slash sweep right in front of the hero!
+local function spawnSlashArcFx(rootCF: CFrame, _color: Color3?)
+	-- Crisp pure-white physical blade slash arc sweeping right in front of the Knight/Tank!
 	local arc = Instance.new("Part")
 	arc.Name = "MeleeSlashArc"
 	arc.Anchored = true
@@ -127,15 +127,15 @@ local function spawnSlashArcFx(rootCF: CFrame, color: Color3)
 	arc.CanTouch = false
 	arc.CastShadow = false
 	arc.Material = Enum.Material.Neon
-	arc.Color = color
-	arc.Transparency = 0.20
-	arc.Size = Vector3.new(3.6, 0.22, 1.35)
-	arc.CFrame = rootCF * CFrame.new(0.4, 2.5, -2.5) * CFrame.Angles(math.rad(16), math.rad(-25), math.rad(-24))
+	arc.Color = Color3.fromRGB(255, 255, 255)
+	arc.Transparency = 0.14
+	arc.Size = Vector3.new(3.8, 0.16, 0.95)
+	arc.CFrame = rootCF * CFrame.new(0.5, 2.5, -2.4) * CFrame.Angles(math.rad(14), math.rad(-32), math.rad(-26))
 	arc.Parent = fxFolder
 
 	TweenService:Create(arc, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-		CFrame = rootCF * CFrame.new(-0.3, 1.6, -3.2) * CFrame.Angles(math.rad(16), math.rad(28), math.rad(22)),
-		Size = Vector3.new(4.8, 0.14, 1.85),
+		CFrame = rootCF * CFrame.new(-0.4, 1.5, -3.3) * CFrame.Angles(math.rad(14), math.rad(34), math.rad(24)),
+		Size = Vector3.new(5.2, 0.08, 1.35),
 		Transparency = 1,
 	}):Play()
 	Debris:AddItem(arc, 0.20)
@@ -347,6 +347,58 @@ function FxController.PlayProjectile(fromPos: Vector3, toPos: Vector3, color: Co
 	end
 
 	local kind = animType or "Cast"
+	local dirCF = if (toPos - fromPos).Magnitude > 0.1 then CFrame.lookAt(fromPos, toPos) else CFrame.new(fromPos)
+
+	-- Close-range Melee (Knight & Tank): NO flying magic orb/light — crisp pure-WHITE physical slash right on the enemy!
+	if kind == "Swing" then
+		local hitCF = CFrame.new(toPos) * (dirCF - dirCF.Position)
+		local rollSign = if math.random() < 0.5 then 1 else -1
+
+		-- 1) Razor-sharp diagonal White Impact Slash slicing directly across the enemy!
+		local slash1 = Instance.new("Part")
+		slash1.Name = "MeleeWhiteSlash"
+		slash1.Anchored = true
+		slash1.CanCollide = false
+		slash1.CanQuery = false
+		slash1.CanTouch = false
+		slash1.CastShadow = false
+		slash1.Material = Enum.Material.Neon
+		slash1.Color = Color3.fromRGB(255, 255, 255)
+		slash1.Transparency = 0.05
+		slash1.Size = Vector3.new(1.2, 0.16, 0.22)
+		slash1.CFrame = hitCF * CFrame.Angles(0, 0, math.rad(34 * rollSign))
+		slash1.Parent = fxFolder
+
+		TweenService:Create(slash1, TweenInfo.new(0.18, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+			Size = Vector3.new(6.8, 0.07, 0.12),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(slash1, 0.22)
+
+		-- 2) Crisp White Horizontal Cleave Arc sweeping outward across the Cone AoE hit zone!
+		local cleave = Instance.new("Part")
+		cleave.Name = "MeleeWhiteCleave"
+		cleave.Anchored = true
+		cleave.CanCollide = false
+		cleave.CanQuery = false
+		cleave.CanTouch = false
+		cleave.CastShadow = false
+		cleave.Material = Enum.Material.Neon
+		cleave.Color = Color3.fromRGB(245, 248, 255)
+		cleave.Transparency = 0.22
+		cleave.Size = Vector3.new(3.6, 0.14, 0.65)
+		cleave.CFrame = hitCF * CFrame.new(0, 0, 1.0) * CFrame.Angles(0, math.rad(-18 * rollSign), math.rad(-12 * rollSign))
+		cleave.Parent = fxFolder
+
+		TweenService:Create(cleave, TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+			CFrame = hitCF * CFrame.new(0, 0, -1.4) * CFrame.Angles(0, math.rad(18 * rollSign), math.rad(10 * rollSign)),
+			Size = Vector3.new(7.4, 0.06, 0.22),
+			Transparency = 1,
+		}):Play()
+		Debris:AddItem(cleave, 0.24)
+		return
+	end
+
 	local proj = Instance.new("Part")
 	proj.Name = "Projectile"
 	proj.Anchored = true
@@ -357,26 +409,19 @@ function FxController.PlayProjectile(fromPos: Vector3, toPos: Vector3, color: Co
 	proj.Material = Enum.Material.Neon
 	proj.Color = color
 
-	local dirCF = if (toPos - fromPos).Magnitude > 0.1 then CFrame.lookAt(fromPos, toPos) else CFrame.new(fromPos)
-
 	if kind == "Shoot" then
 		-- Sleek glowing Arrow / Bolt!
 		proj.Size = Vector3.new(0.22, 0.22, 2.3)
 		proj.CFrame = dirCF
-	elseif kind == "Swing" then
-		-- Fast crescent sword/hammer shockwave slash!
-		proj.Size = Vector3.new(2.2, 0.28, 0.75)
-		proj.Transparency = 0.22
-		proj.CFrame = dirCF
 	else
-		-- Radiant glowing Magic Orb!
+		-- Radiant glowing Magic Orb (Wizard / Witch)!
 		proj.Shape = Enum.PartType.Ball
 		proj.Size = Vector3.new(1.1, 1.1, 1.1)
 		proj.CFrame = CFrame.new(fromPos)
 	end
 	proj.Parent = fxFolder
 
-	local speed = if kind == "Shoot" then 125 elseif kind == "Swing" then 110 else 95
+	local speed = if kind == "Shoot" then 125 else 95
 	local travelTime = math.clamp((toPos - fromPos).Magnitude / speed, 0.06, 0.26)
 	local endCF = if (toPos - fromPos).Magnitude > 0.1 then CFrame.lookAt(toPos, toPos + (toPos - fromPos).Unit) else CFrame.new(toPos)
 	local tw = TweenService:Create(proj, TweenInfo.new(travelTime, Enum.EasingStyle.Linear), { CFrame = endCF })
