@@ -931,22 +931,22 @@ function RollCinematicController.Play(
 		Secondary = Color3.fromRGB(255, 255, 255),
 		Glow = Color3.fromRGB(255, 212, 74),
 		Flash = Color3.fromRGB(255, 252, 230),
-		Suspense = "✦  THE GATES OF HEAVEN OPEN...  ✦",
-		Badge = "✦  NEW DIVINE HERO  ✦",
+		Suspense = "THE GATES OF HEAVEN OPEN...",
+		Badge = "NEW DIVINE HERO",
 	} elseif rarity == "Secret" then {
 		Primary = Color3.fromRGB(196, 132, 255),
 		Secondary = Color3.fromRGB(112, 62, 214),
 		Glow = Color3.fromRGB(142, 68, 255),
 		Flash = Color3.fromRGB(192, 136, 255),
 		Suspense = "THE SHADOWS SURROUND YOUR PLOT...",
-		Badge = "★  NEW SECRET HERO  ★",
+		Badge = "NEW SECRET HERO",
 	} else {
 		Primary = Color3.fromRGB(255, 92, 122),
 		Secondary = Color3.fromRGB(255, 212, 86),
 		Glow = Color3.fromRGB(255, 68, 102),
 		Flash = Color3.fromRGB(255, 214, 198),
 		Suspense = "A MYTHIC FORCE DESCENDS FROM THE SKY...",
-		Badge = "★  NEW MYTHIC HERO  ★",
+		Badge = "NEW MYTHIC HERO",
 	}
 
 	local cineGui = Instance.new("ScreenGui")
@@ -1040,13 +1040,13 @@ function RollCinematicController.Play(
 	revealScale.Scale = 1
 	revealScale.Parent = revealBox
 
-	-- Top small line: "★ NEW MYTHIC HERO ★  •  GODSLAYER"
+	-- Top small line: "NEW MYTHIC HERO  -  GODSLAYER"
 	local heroLineLbl = Instance.new("TextLabel")
 	heroLineLbl.Size = UDim2.new(1, 0, 0.22, 0)
 	heroLineLbl.Position = UDim2.fromScale(0, 0.02)
 	heroLineLbl.BackgroundTransparency = 1
 	heroLineLbl.FontFace = Constants.GAME_FONT
-	heroLineLbl.Text = string.format("%s  •  %s", theme.Badge, string.upper(def.Name))
+	heroLineLbl.Text = string.format("%s  -  %s", theme.Badge, string.upper(def.Name))
 	heroLineLbl.MaxVisibleGraphemes = 0
 	heroLineLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
 	heroLineLbl.TextScaled = true
