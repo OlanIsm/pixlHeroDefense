@@ -154,7 +154,7 @@ local function expandShockwaveRing(parent: Instance, centerCF: CFrame, startR: n
 end
 
 -- ============================================================
--- WIDE AERIAL CAMERA HELPER (Shows nearly the whole map -> looking at the player's plot!)
+-- WIDE AERIAL CAMERA HELPER (Shows nearly the whole map + upper sky vortex -> looking at the player's plot!)
 -- ============================================================
 local function computeWideMapCamera(anchorCF: CFrame): (CFrame, CFrame)
 	local plotPos = anchorCF.Position
@@ -167,10 +167,10 @@ local function computeWideMapCamera(anchorCF: CFrame): (CFrame, CFrame)
 	end
 	local side = toCenter:Cross(Vector3.yAxis).Unit
 
-	-- Start far & high across the map so mountains, Sacred Tree & plots are visible in frame!
-	local startPos = plotPos + toCenter * 205 + side * 62 + Vector3.new(0, 128, 0)
-	local endPos = plotPos + toCenter * 165 + side * 34 + Vector3.new(0, 96, 0)
-	local lookTarget = plotPos + Vector3.new(0, 18, 0)
+	-- Wide cinematic angle showing the map, sky vortex above the plot, AND the plot pedestal below!
+	local startPos = plotPos + toCenter * 182 + side * 52 + Vector3.new(0, 92, 0)
+	local endPos = plotPos + toCenter * 142 + side * 26 + Vector3.new(0, 66, 0)
+	local lookTarget = plotPos + Vector3.new(0, 34, 0)
 
 	return CFrame.lookAt(startPos, lookTarget), CFrame.lookAt(endPos, lookTarget)
 end
@@ -187,12 +187,12 @@ local function computeTopDown34Camera(anchorCF: CFrame, angleOffsetDeg: number?,
 	return CFrame.lookAt(camPos, heroMid)
 end
 
--- Crisp Head-to-Body Hero Close-Up framing full character (head to boots + raised sword!)
+-- Crisp Head-to-Body Hero Close-Up framing FULL character (helmet/crown + raised sword + full body!) inside widescreen bars!
 local function computeHeadToBodyCloseUp(anchorCF: CFrame, angleOffsetDeg: number?, dist: number?, height: number?): CFrame
 	local yaw = math.rad(angleOffsetDeg or 0)
-	local d = dist or 6.4
-	local h = height or 2.85
-	local heroCenter = anchorCF.Position + Vector3.new(0, 2.75, 0)
+	local d = dist or 12.6
+	local h = height or 4.1
+	local heroCenter = anchorCF.Position + Vector3.new(0, 3.55, 0)
 	local rotated = anchorCF * CFrame.Angles(0, yaw, 0)
 	local camPos = (rotated * CFrame.new(0, h, -d)).Position
 	return CFrame.lookAt(camPos, heroCenter)
@@ -202,192 +202,258 @@ end
 -- 3D SPECTACLE BUILDERS (Shared by Full Cinematic AND World-Only FX for spectators!)
 -- ============================================================
 
--- 1) MYTHIC: Colossal Multi-Layered Sky Light Beam + Sky Rift + Shockwave Dome!
+-- 1) MYTHIC: Colossal Thor Bifrost Sky Light Beam physically shooting down from a sky vortex onto the plot!
 local function spawnMythicSkyBeamFx(fxFolder: Folder, anchorCF: CFrame, onImpact: (() -> ())?)
 	local groundPos = anchorCF.Position
-	local skyHeight = 320
+	local skyPortalY = groundPos.Y + 118
+	local skyTopY = groundPos.Y + 280
 
-	-- High Sky Magic Seal spinning above the plot
-	local skySealCF = CFrame.new(groundPos + Vector3.new(0, skyHeight * 0.65, 0))
-	local outerSkyRing = makeRing(fxFolder, skySealCF, 34, 2.2, Color3.fromRGB(255, 62, 98), 32)
-	local innerSkyRing = makeRing(fxFolder, skySealCF * CFrame.new(0, -6, 0), 20, 1.5, Color3.fromRGB(255, 214, 96), 24)
+	-- Massive Crimson-Gold Sky Vortex visibly spinning right in the upper frame!
+	local skySealCF = CFrame.new(groundPos.X, skyPortalY, groundPos.Z)
+	local outerSkyRing = makeRing(fxFolder, skySealCF, 38, 2.8, Color3.fromRGB(255, 58, 96), 32)
+	local innerSkyRing = makeRing(fxFolder, skySealCF * CFrame.new(0, -4, 0), 23, 2.0, Color3.fromRGB(255, 214, 78), 26)
+	local skyCoreDisc = makePart({
+		Name = "SkyPortalCore",
+		Shape = Enum.PartType.Cylinder,
+		Size = Vector3.new(2.2, 42, 42),
+		CFrame = skySealCF * CFrame.Angles(0, 0, math.rad(90)),
+		Color = Color3.fromRGB(255, 118, 98),
+		Material = Enum.Material.Neon,
+		Transparency = 0.25,
+		Parent = fxFolder,
+	})
 
-	-- Charging Sky Orb
+	-- Blazing Sky Charge Orb
 	local skyOrb = makePart({
 		Name = "SkyChargeOrb",
 		Shape = Enum.PartType.Ball,
-		Size = Vector3.new(6, 6, 6),
+		Size = Vector3.new(8, 8, 8),
 		CFrame = skySealCF,
-		Color = Color3.fromRGB(255, 240, 220),
+		Color = Color3.fromRGB(255, 250, 224),
 		Material = Enum.Material.Neon,
 		Parent = fxFolder,
 	})
-	TweenService:Create(skyOrb, TweenInfo.new(0.85, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
-		Size = Vector3.new(26, 26, 26),
+	TweenService:Create(skyOrb, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = Vector3.new(28, 28, 28),
 	}):Play()
 
-	-- Spin sky rings continuously while fxFolder lives
+	-- Ground Target Magic Rune Ring spinning on the plot below!
+	local groundSeal = makeRing(fxFolder, CFrame.new(groundPos + Vector3.new(0, 0.55, 0)), 18, 1.0, Color3.fromRGB(255, 68, 104), 28)
+
+	-- Continuous spin for sky & ground seals
 	task.spawn(function()
 		local t0 = os.clock()
 		while fxFolder.Parent do
 			local el = os.clock() - t0
 			if outerSkyRing.Parent then
-				outerSkyRing:PivotTo(skySealCF * CFrame.Angles(0, el * 2.4, 0))
+				outerSkyRing:PivotTo(skySealCF * CFrame.Angles(0, el * 2.8, 0))
 			end
 			if innerSkyRing.Parent then
-				innerSkyRing:PivotTo(skySealCF * CFrame.new(0, -6, 0) * CFrame.Angles(0, -el * 3.8, 0))
+				innerSkyRing:PivotTo(skySealCF * CFrame.new(0, -4, 0) * CFrame.Angles(0, -el * 4.4, 0))
+			end
+			if groundSeal.Parent then
+				groundSeal:PivotTo(CFrame.new(groundPos + Vector3.new(0, 0.55, 0)) * CFrame.Angles(0, el * 3.6, 0))
 			end
 			RunService.RenderStepped:Wait()
 		end
 	end)
 
-	-- Ground Target Warning Ring charging up before beam hits!
-	local groundSeal = makeRing(fxFolder, CFrame.new(groundPos + Vector3.new(0, 0.35, 0)), 14, 0.65, Color3.fromRGB(255, 68, 104), 28)
-	task.spawn(function()
-		local t0 = os.clock()
-		while fxFolder.Parent and groundSeal.Parent do
-			local el = os.clock() - t0
-			groundSeal:PivotTo(CFrame.new(groundPos + Vector3.new(0, 0.35, 0)) * CFrame.Angles(0, el * 3.2, 0))
-			RunService.RenderStepped:Wait()
-		end
-	end)
-
-	-- Slam the COLOSSAL Sky Light Beam downward after 0.90s charge!
-	task.delay(0.90, function()
+	-- At 0.55s: UNMISTAKABLE THOR BIFROST SKY BEAM PHYSICALLY DESCENDS FROM THE SKY VORTEX TO THE PLOT!
+	task.delay(0.55, function()
 		if not fxFolder.Parent then return end
 
-		local beamCenterY = groundPos.Y + skyHeight * 0.5
-		local beamCF = CFrame.new(groundPos.X, beamCenterY, groundPos.Z) * CFrame.Angles(0, 0, math.rad(90))
-
-		-- Inner blinding white core
+		local beamStartBottomY = skyPortalY
 		local coreBeam = makePart({
 			Name = "MythicCoreBeam",
 			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(skyHeight, 1.5, 1.5),
-			CFrame = CFrame.new(groundPos.X, groundPos.Y + skyHeight, groundPos.Z) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromRGB(255, 250, 240),
+			Size = Vector3.new(10, 11, 11),
+			CFrame = CFrame.new(groundPos.X, skyPortalY, groundPos.Z) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(255, 252, 240),
 			Material = Enum.Material.Neon,
 			Transparency = 0,
 			Parent = fxFolder,
 		})
-		-- Crimson-gold energy sheath
 		local outerBeam = makePart({
 			Name = "MythicOuterBeam",
 			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(skyHeight, 4.0, 4.0),
-			CFrame = CFrame.new(groundPos.X, groundPos.Y + skyHeight, groundPos.Z) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromRGB(255, 58, 96),
+			Size = Vector3.new(10, 23, 23),
+			CFrame = CFrame.new(groundPos.X, skyPortalY, groundPos.Z) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(255, 52, 92),
 			Material = Enum.Material.Neon,
-			Transparency = 0.25,
+			Transparency = 0.20,
 			Parent = fxFolder,
 		})
-		-- Golden aura halo column
 		local auraBeam = makePart({
 			Name = "MythicAuraBeam",
 			Shape = Enum.PartType.Cylinder,
-			Size = Vector3.new(skyHeight, 8.0, 8.0),
-			CFrame = CFrame.new(groundPos.X, groundPos.Y + skyHeight, groundPos.Z) * CFrame.Angles(0, 0, math.rad(90)),
-			Color = Color3.fromRGB(255, 194, 64),
+			Size = Vector3.new(10, 36, 36),
+			CFrame = CFrame.new(groundPos.X, skyPortalY, groundPos.Z) * CFrame.Angles(0, 0, math.rad(90)),
+			Color = Color3.fromRGB(255, 198, 56),
 			Material = Enum.Material.Neon,
-			Transparency = 0.58,
+			Transparency = 0.48,
+			Parent = fxFolder,
+		})
+		-- Blazing Meteor Energy Head leading the descending beam tip straight down to the plot!
+		local meteorTip = makePart({
+			Name = "BifrostMeteorTip",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(26, 26, 26),
+			CFrame = CFrame.new(groundPos.X, skyPortalY, groundPos.Z),
+			Color = Color3.fromRGB(255, 236, 178),
+			Material = Enum.Material.Neon,
 			Parent = fxFolder,
 		})
 
-		-- Slam down at hyper speed (0.20s)!
-		TweenService:Create(coreBeam, TweenInfo.new(0.20, Enum.EasingStyle.Expo, Enum.EasingDirection.In), {
-			CFrame = beamCF,
-			Size = Vector3.new(skyHeight, 13, 13),
+		-- 4 Spiraling Bifrost Energy Rings chasing down the beam!
+		local pulseRings: { Model } = {}
+		for i = 1, 4 do
+			local pr = makeRing(fxFolder, CFrame.new(groundPos.X, skyPortalY, groundPos.Z), 20 + (i % 2) * 5, 1.8, if i % 2 == 0 then Color3.fromRGB(255, 224, 92) else Color3.fromRGB(255, 72, 108), 22)
+			table.insert(pulseRings, pr)
+		end
+
+		-- Smooth 0.78s visible descent from Sky Portal -> Ground Plot (like Thor's Bifrost!)
+		local descDur = 0.78
+		local t0 = os.clock()
+		while fxFolder.Parent do
+			local a = math.clamp((os.clock() - t0) / descDur, 0, 1)
+			-- Clear visible progression (smooth acceleration without instant teleport!)
+			local e = a * (0.45 + 0.55 * a)
+			local curBottomY = beamStartBottomY + (groundPos.Y - beamStartBottomY) * e
+			local len = math.max(8, skyTopY - curBottomY)
+			local midY = curBottomY + len * 0.5
+			local cf = CFrame.new(groundPos.X, midY, groundPos.Z) * CFrame.Angles(0, 0, math.rad(90))
+
+			coreBeam.Size = Vector3.new(len, 11, 11)
+			coreBeam.CFrame = cf
+			outerBeam.Size = Vector3.new(len, 23, 23)
+			outerBeam.CFrame = cf
+			auraBeam.Size = Vector3.new(len, 36, 36)
+			auraBeam.CFrame = cf
+
+			meteorTip.CFrame = CFrame.new(groundPos.X, curBottomY + 2, groundPos.Z)
+
+			for idx, pr in ipairs(pulseRings) do
+				if pr.Parent then
+					local ringY = curBottomY + (idx - 1) * 22
+					pr:PivotTo(CFrame.new(groundPos.X, math.min(skyPortalY, ringY), groundPos.Z) * CFrame.Angles(0, a * 10 + idx, 0))
+				end
+			end
+
+			if a >= 1 then break end
+			RunService.RenderStepped:Wait()
+		end
+
+		if not fxFolder.Parent then return end
+		if meteorTip.Parent then meteorTip:Destroy() end
+
+		-- MASSIVE BIFROST IMPACT ON THE PLOT!
+		if onImpact then onImpact() end
+
+		-- Expanding Crimson-Gold Energy Dome!
+		local dome = makePart({
+			Name = "ImpactDome",
+			Shape = Enum.PartType.Ball,
+			Size = Vector3.new(10, 10, 10),
+			CFrame = CFrame.new(groundPos),
+			Color = Color3.fromRGB(255, 72, 112),
+			Material = Enum.Material.Neon,
+			Transparency = 0.22,
+			Parent = fxFolder,
+		})
+		TweenService:Create(dome, TweenInfo.new(0.95, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Size = Vector3.new(126, 126, 126),
+			Transparency = 1,
 		}):Play()
-		TweenService:Create(outerBeam, TweenInfo.new(0.20, Enum.EasingStyle.Expo, Enum.EasingDirection.In), {
-			CFrame = beamCF,
-			Size = Vector3.new(skyHeight, 24, 24),
-		}):Play()
-		TweenService:Create(auraBeam, TweenInfo.new(0.24, Enum.EasingStyle.Expo, Enum.EasingDirection.In), {
-			CFrame = beamCF,
-			Size = Vector3.new(skyHeight, 36, 36),
-		}):Play()
 
-		-- IMPACT!
-		task.delay(0.20, function()
-			if not fxFolder.Parent then return end
-			if onImpact then onImpact() end
+		-- Triple expanding ground shockwave rings!
+		expandShockwaveRing(fxFolder, CFrame.new(groundPos + Vector3.new(0, 1.4, 0)), 6, 95, Color3.fromRGB(255, 240, 180), 1.0, 2.6)
+		task.delay(0.12, function()
+			if fxFolder.Parent then
+				expandShockwaveRing(fxFolder, CFrame.new(groundPos + Vector3.new(0, 2.2, 0)), 6, 125, Color3.fromRGB(255, 58, 102), 1.2, 3.2)
+			end
+		end)
 
-			-- Expanding Crimson-Gold Energy Dome!
-			local dome = makePart({
-				Name = "ImpactDome",
-				Shape = Enum.PartType.Ball,
-				Size = Vector3.new(6, 6, 6),
-				CFrame = CFrame.new(groundPos),
-				Color = Color3.fromRGB(255, 72, 112),
-				Material = Enum.Material.Neon,
-				Transparency = 0.15,
-				Parent = fxFolder,
-			})
-			TweenService:Create(dome, TweenInfo.new(0.85, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-				Size = Vector3.new(118, 118, 118),
-				Transparency = 1,
-			}):Play()
+		-- Massive upward ember & spark eruption!
+		local emitterPart = makePart({
+			Name = "MythicImpactEmitter",
+			Size = Vector3.new(14, 1, 14),
+			CFrame = CFrame.new(groundPos + Vector3.new(0, 1.0, 0)),
+			Color = Color3.fromRGB(255, 80, 110),
+			Transparency = 1,
+			Parent = fxFolder,
+		})
+		local light = Instance.new("PointLight")
+		light.Color = Color3.fromRGB(255, 92, 118)
+		light.Brightness = 7
+		light.Range = 65
+		light.Parent = emitterPart
 
-			-- Triple expanding ground shockwave rings!
-			expandShockwaveRing(fxFolder, CFrame.new(groundPos + Vector3.new(0, 1.2, 0)), 4, 88, Color3.fromRGB(255, 240, 180), 0.95, 2.2)
-			task.delay(0.10, function()
-				if fxFolder.Parent then
-					expandShockwaveRing(fxFolder, CFrame.new(groundPos + Vector3.new(0, 2.0, 0)), 4, 115, Color3.fromRGB(255, 58, 102), 1.15, 3.0)
+		local embers = Instance.new("ParticleEmitter")
+		embers.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 250, 210)),
+			ColorSequenceKeypoint.new(0.4, Color3.fromRGB(255, 86, 116)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 198, 62)),
+		})
+		embers.LightEmission = 1
+		embers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2.1), NumberSequenceKeypoint.new(1, 0) })
+		embers.Lifetime = NumberRange.new(1.0, 2.4)
+		embers.Speed = NumberRange.new(28, 72)
+		embers.SpreadAngle = Vector2.new(65, 65)
+		embers.Drag = 2.2
+		embers.Rate = 95
+		embers.Parent = emitterPart
+		embers:Emit(110)
+
+		-- Keep pulsing rings rushing DOWN the blazing Bifrost sky pillar while it burns on the plot!
+		task.spawn(function()
+			local tBurn = os.clock()
+			while fxFolder.Parent do
+				local el = os.clock() - tBurn
+				local pulse = 1 + math.sin(el * 18) * 0.12
+				if coreBeam.Parent and el < 1.55 then
+					local len = skyTopY - groundPos.Y
+					coreBeam.Size = Vector3.new(len, 11 * pulse, 11 * pulse)
+					outerBeam.Size = Vector3.new(len, 24 * pulse, 24 * pulse)
+					auraBeam.Size = Vector3.new(len, 38 * pulse, 38 * pulse)
 				end
-			end)
-
-			-- Massive upward ember & spark eruption!
-			local emitterPart = makePart({
-				Name = "MythicImpactEmitter",
-				Size = Vector3.new(12, 1, 12),
-				CFrame = CFrame.new(groundPos + Vector3.new(0, 1.0, 0)),
-				Color = Color3.fromRGB(255, 80, 110),
-				Transparency = 1,
-				Parent = fxFolder,
-			})
-			local light = Instance.new("PointLight")
-			light.Color = Color3.fromRGB(255, 92, 118)
-			light.Brightness = 8
-			light.Range = 60
-			light.Parent = emitterPart
-
-			local embers = Instance.new("ParticleEmitter")
-			embers.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 250, 210)),
-				ColorSequenceKeypoint.new(0.4, Color3.fromRGB(255, 86, 116)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 198, 62)),
-			})
-			embers.LightEmission = 1
-			embers.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.9), NumberSequenceKeypoint.new(1, 0) })
-			embers.Lifetime = NumberRange.new(1.0, 2.2)
-			embers.Speed = NumberRange.new(26, 68)
-			embers.SpreadAngle = Vector2.new(65, 65)
-			embers.Drag = 2.2
-			embers.Rate = 90
-			embers.Parent = emitterPart
-			embers:Emit(95)
-
-			-- Narrow the sky beam gracefully after wide-shot impact so 3/4 silhouette looks super clean & dramatic!
-			task.delay(1.1, function()
-				if coreBeam.Parent then
-					TweenService:Create(coreBeam, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-						Size = Vector3.new(skyHeight, 2.8, 2.8),
-						Transparency = 0.55,
-					}):Play()
+				for idx, pr in ipairs(pulseRings) do
+					if pr.Parent then
+						local frac = ((el * 1.65 + (idx - 1) * 0.25) % 1)
+						local y = skyPortalY + (groundPos.Y - skyPortalY) * frac
+						pr:PivotTo(CFrame.new(groundPos.X, y, groundPos.Z) * CFrame.Angles(0, el * 6 + idx, 0))
+					end
 				end
-				if outerBeam.Parent then
-					TweenService:Create(outerBeam, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-						Size = Vector3.new(skyHeight, 7.5, 7.5),
-						Transparency = 0.72,
-					}):Play()
-				end
-				if auraBeam.Parent then
-					TweenService:Create(auraBeam, TweenInfo.new(0.75, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-						Size = Vector3.new(skyHeight, 12.0, 12.0),
-						Transparency = 0.85,
-					}):Play()
-				end
-			end)
+				RunService.RenderStepped:Wait()
+			end
+		end)
+
+		-- After 1.55s of full blazing glory in the wide shot, gracefully thin the beam so the close-up stays crisp!
+		task.delay(1.55, function()
+			local fullLen = skyTopY - groundPos.Y
+			if skyCoreDisc.Parent then
+				TweenService:Create(skyCoreDisc, TweenInfo.new(0.65), { Transparency = 1 }):Play()
+			end
+			if coreBeam.Parent then
+				TweenService:Create(coreBeam, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Size = Vector3.new(fullLen, 2.2, 2.2),
+					Transparency = 0.65,
+				}):Play()
+			end
+			if outerBeam.Parent then
+				TweenService:Create(outerBeam, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Size = Vector3.new(fullLen, 6.0, 6.0),
+					Transparency = 0.80,
+				}):Play()
+			end
+			if auraBeam.Parent then
+				TweenService:Create(auraBeam, TweenInfo.new(0.65, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Size = Vector3.new(fullLen, 10.0, 10.0),
+					Transparency = 0.90,
+				}):Play()
+			end
+			for _, pr in ipairs(pulseRings) do
+				if pr.Parent then pr:Destroy() end
+			end
 		end)
 	end)
 end
@@ -1231,8 +1297,8 @@ function RollCinematicController.Play(
 	local wideStartCF, wideEndCF = computeWideMapCamera(anchorCF)
 	local tdStartCF = computeTopDown34Camera(anchorCF, 28, 11.4, 7.6)
 	local tdEndCF = computeTopDown34Camera(anchorCF, -12, 8.8, 5.8)
-	local closeStartCF = computeHeadToBodyCloseUp(anchorCF, -14, 7.2, 3.25)
-	local closeEndCF = computeHeadToBodyCloseUp(anchorCF, 12, 6.1, 2.75)
+	local closeStartCF = computeHeadToBodyCloseUp(anchorCF, -14, 13.6, 4.4)
+	local closeEndCF = computeHeadToBodyCloseUp(anchorCF, 14, 11.8, 3.8)
 
 	-- ============================================================
 	-- PLAY RARITY-SPECIFIC BLOCKBUSTER SEQUENCE!
@@ -1248,23 +1314,23 @@ function RollCinematicController.Play(
 			Contrast = 0.22,
 			Saturation = 0.25,
 		}):Play()
-		TweenService:Create(cineBloom, TweenInfo.new(0.9), { Intensity = 1.05, Size = 36, Threshold = 0.92 }):Play()
+		TweenService:Create(cineBloom, TweenInfo.new(0.9), { Intensity = 0.95, Size = 34, Threshold = 0.94 }):Play()
 
-		-- ACT 1 (0.0s -> 2.55s): Wide Aerial Map Shot + Sky-Shattering Crimson-Gold Light Beam!
+		-- ACT 1 (0.0s -> 2.95s): Wide Aerial Map Shot + Thor Bifrost Light Beam visibly shooting down from the sky onto the plot!
 		SoundController.PlayCinematicPulse(0.62, 0.34)
 		spawnMythicSkyBeamFx(fxFolder, anchorCF, function()
 			SoundController.PlayCinematicBoom(0.40, true)
 			addShake(1.45)
-			triggerFlash(Color3.fromRGB(255, 210, 198), 0.14, 0.65)
+			triggerFlash(Color3.fromRGB(255, 210, 198), 0.36, 0.55)
 		end)
 
-		runCameraSegment(2.55, function(a)
+		runCameraSegment(2.95, function(a)
 			local e = easeInOutCubic(a)
 			activeCamCF = wideStartCF:Lerp(wideEndCF, e)
 			activeCamFov = 78 - 6 * e
 		end)
 
-		-- ACT 2 (2.55s -> 4.55s): Cut to Top-Down 3/4 Silhouette Shot! Rising heartbeat & orbit!
+		-- ACT 2 (2.95s -> 4.95s): Cut to Top-Down 3/4 Silhouette Shot! Rising heartbeat & orbit!
 		task.spawn(function()
 			local beats = { 0.0, 0.55, 1.02, 1.40, 1.70 }
 			for i, delayT in ipairs(beats) do
@@ -1283,11 +1349,12 @@ function RollCinematicController.Play(
 			activeCamFov = 54 - 7 * e
 		end)
 
-		-- ACT 3 (4.55s -> 7.65s): EXPLOSIVE REVEAL + HEAD-TO-BODY CLOSE-UP + RAISE SWORD POSE!
+		-- ACT 3 (4.95s -> 8.05s): EXPLOSIVE REVEAL + FULL HEAD-TO-BODY CLOSE-UP + RAISE SWORD POSE!
+		TweenService:Create(cineBloom, TweenInfo.new(0.45), { Intensity = 0.42 }):Play()
 		local heroModel = ensureReveal()
 		FxController.PlayHeroVictoryRaise(heroModel, 2.3, theme.Primary)
 		SoundController.PlayCinematicReveal("Mythic")
-		triggerFlash(Color3.fromRGB(255, 244, 232), 0.06, 0.55)
+		triggerFlash(Color3.fromRGB(255, 244, 232), 0.08, 0.50)
 		addShake(1.30)
 		slamRevealBanner()
 		expandShockwaveRing(fxFolder, CFrame.new(anchorCF.Position + Vector3.new(0, 1.2, 0)), 1.5, 42, Color3.fromRGB(255, 84, 114), 0.9, 1.4)
@@ -1295,7 +1362,7 @@ function RollCinematicController.Play(
 		runCameraSegment(3.10, function(a)
 			local e = easeOutCubic(a)
 			activeCamCF = closeStartCF:Lerp(closeEndCF, e)
-			activeCamFov = 50 - 4 * e
+			activeCamFov = 54 - 4 * e
 		end)
 
 	elseif rarity == "Secret" then
@@ -1378,7 +1445,7 @@ function RollCinematicController.Play(
 		runCameraSegment(3.20, function(a)
 			local e = easeOutCubic(a)
 			activeCamCF = closeStartCF:Lerp(closeEndCF, e)
-			activeCamFov = 50 - 4 * e
+			activeCamFov = 54 - 4 * e
 		end)
 
 	else
@@ -1450,7 +1517,8 @@ function RollCinematicController.Play(
 			end
 		end)
 
-		-- ACT 3 (5.45s -> 8.85s): CRYSTAL-CLEAR DIVINE REVEAL + HEAD-TO-BODY CLOSE-UP + RAISE SWORD POSE!
+		-- ACT 3 (5.45s -> 8.85s): CRYSTAL-CLEAR DIVINE REVEAL + FULL HEAD-TO-BODY CLOSE-UP + RAISE SWORD POSE!
+		TweenService:Create(cineBloom, TweenInfo.new(0.40), { Intensity = 0.34, Threshold = 1.05 }):Play()
 		if existingSilhouette and existingSilhouette.Parent and silRestCF then
 			existingSilhouette:PivotTo(silRestCF)
 		end
@@ -1458,14 +1526,14 @@ function RollCinematicController.Play(
 		local heroModel = ensureReveal()
 		FxController.PlayHeroVictoryRaise(heroModel, 2.5, theme.Primary)
 		SoundController.PlayCinematicReveal("Divine")
-		triggerFlash(Color3.fromRGB(255, 252, 232), 0.14, 0.50)
+		triggerFlash(Color3.fromRGB(255, 252, 232), 0.22, 0.45)
 		addShake(1.40)
 		slamRevealBanner()
 
 		runCameraSegment(3.40, function(a)
 			local e = easeOutCubic(a)
 			activeCamCF = closeStartCF:Lerp(closeEndCF, e)
-			activeCamFov = 50 - 4 * e
+			activeCamFov = 54 - 4 * e
 		end)
 
 		heavenGate.Dissolve()
