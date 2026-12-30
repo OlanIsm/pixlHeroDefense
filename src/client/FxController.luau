@@ -468,12 +468,22 @@ function FxController.PlayHeroVictoryRaise(heroModel: Model?, holdSec: number?, 
 	local myToken = cache.AnimToken
 	local hold = holdSec or 2.4
 
+	-- Bow Archers hold their Recurve Bow in LeftArm (more welded parts on Left than Right);
+	-- Swords, Hammers, Crossbows, Staves & Wands are all in RightArm!
+	local kind = (heroModel:GetAttribute("AttackAnim") :: string?) or "Swing"
+	local leftMain = (kind == "Shoot") and (#cache.LeftParts > #cache.RightParts)
+
+	local targetRPitch = if leftMain then 36 else 138
+	local targetRYaw   = if leftMain then 10 else -12
+	local targetLPitch = if leftMain then 132 else 24
+	local targetLYaw   = if leftMain then 12 else 8
+
 	task.spawn(function()
 		-- Brief beat for pedestal pop-in to finish landing
 		task.wait(0.28)
 		if not heroModel.Parent or not root.Parent or cache.AnimToken ~= myToken then return end
 
-		-- Stage 1: Dramatic Weapon Raise (0° -> +138° high salute with Back overshoot!)
+		-- Stage 1: Dramatic Weapon Raise (0° -> high salute with Back overshoot!)
 		local raiseDur = 0.56
 		local t0 = os.clock()
 		local gleamFired = false
@@ -482,14 +492,21 @@ function FxController.PlayHeroVictoryRaise(heroModel: Model?, holdSec: number?, 
 			local inv = 1 - a
 			-- Crisp ease-out with subtle heroic overshoot at peak
 			local overshoot = 1 - inv * inv * inv + math.sin(a * math.pi) * 0.08
-			applyArmPose(root, cache, 138 * overshoot, -12 * overshoot, 22 * overshoot, 8 * overshoot)
+			applyArmPose(
+				root,
+				cache,
+				targetRPitch * overshoot,
+				targetRYaw * overshoot,
+				targetLPitch * overshoot,
+				targetLYaw * overshoot
+			)
 
 			if not gleamFired and a >= 0.72 then
 				gleamFired = true
-				-- Heroic gleam starburst at the raised weapon tip!
+				-- Heroic gleam starburst at the raised weapon tip (right or left hand)!
 				local gleamAnchor = Instance.new("Part")
 				gleamAnchor.Size = Vector3.new(0.2, 0.2, 0.2)
-				gleamAnchor.CFrame = root.CFrame * CFrame.new(1.5, 5.2, -0.6)
+				gleamAnchor.CFrame = root.CFrame * CFrame.new(if leftMain then -1.5 else 1.5, 5.2, -0.6)
 				gleamAnchor.Transparency = 1
 				gleamAnchor.Anchored = true
 				gleamAnchor.CanCollide = false
@@ -520,7 +537,14 @@ function FxController.PlayHeroVictoryRaise(heroModel: Model?, holdSec: number?, 
 			local el = os.clock() - tHold
 			if el >= hold then break end
 			local sway = math.sin(el * 3.2) * 3.5
-			applyArmPose(root, cache, 138 + sway, -12, 22 + sway * 0.4, 8)
+			applyArmPose(
+				root,
+				cache,
+				targetRPitch + (if leftMain then sway * 0.4 else sway),
+				targetRYaw,
+				targetLPitch + (if leftMain then sway else sway * 0.4),
+				targetLYaw
+			)
 			RunService.RenderStepped:Wait()
 		end
 
@@ -531,7 +555,7 @@ function FxController.PlayHeroVictoryRaise(heroModel: Model?, holdSec: number?, 
 			local a = math.clamp((os.clock() - tLow) / lowerDur, 0, 1)
 			local e = 1 - (1 - a) * (1 - a)
 			local k = 1 - e
-			applyArmPose(root, cache, 138 * k, -12 * k, 22 * k, 8 * k)
+			applyArmPose(root, cache, targetRPitch * k, targetRYaw * k, targetLPitch * k, targetLYaw * k)
 			if a >= 1 then break end
 			RunService.RenderStepped:Wait()
 		end
