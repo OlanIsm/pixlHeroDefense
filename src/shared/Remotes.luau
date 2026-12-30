@@ -20,6 +20,9 @@ local EVENT_NAMES = {
 	"LeaderRollResult", -- Server -> Client: Leader Cart gacha opening reveal payload!
 	"OpenAlchemy",      -- Server -> Client: open Alchemy Traits modal (from Enchanting Table!)
 	"TraitRerollResult", -- Server -> Client: Alchemy Trait reroll result animation payload!
+	"OpenWeaponShop",   -- Server -> Client: open Weapon Shop modal (from Lobby Blacksmith!)
+	"OpenUnitSell",     -- Server -> Client: open Unit Sell Shop modal (from Lobby Sell Merchant!)
+	"UnitSellFx",       -- Server -> Client: Gold burst celebration when selling heroes!
 	"PlotUpgradeFx",    -- Server -> Client: 3D jumpy/shake upgrade board VFX + minimal borderless message
 	"BattleStateUpdate", -- Server -> Client: live plot wave, biome, base HP, & boss HP HUD state
 	"RequestAction",    -- Client -> Server: all gameplay actions

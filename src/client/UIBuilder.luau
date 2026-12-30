@@ -17,6 +17,8 @@ local SprintController = require(script.Parent:WaitForChild("SprintController"))
 local RewardsAndOfflineUI = require(script.Parent:WaitForChild("RewardsAndOfflineUI"))
 local LeaderShopUI = require(script.Parent:WaitForChild("LeaderShopUI"))
 local AlchemyTraitsUI = require(script.Parent:WaitForChild("AlchemyTraitsUI"))
+local WeaponShopUI = require(script.Parent:WaitForChild("WeaponShopUI"))
+local UnitSellUI = require(script.Parent:WaitForChild("UnitSellUI"))
 
 local UIBuilder = {}
 
@@ -1628,6 +1630,24 @@ function UIBuilder.Create(callbacks: {
 	})
 	local alchemyModal = alchemyHub.Modal
 
+	local weaponShopHub = WeaponShopUI.Build({
+		Parent = gui,
+		OnAction = callbacks.OnAction,
+		OnClose = function()
+			if closeAllModalsRef then closeAllModalsRef() end
+		end,
+	})
+	local weaponShopModal = weaponShopHub.Modal
+
+	local unitSellHub = UnitSellUI.Build({
+		Parent = gui,
+		OnAction = callbacks.OnAction,
+		OnClose = function()
+			if closeAllModalsRef then closeAllModalsRef() end
+		end,
+	})
+	local unitSellModal = unitSellHub.Modal
+
 	-- ============================================================
 	-- MODAL 6: SETTINGS MODAL (Steel-Blue Stud Header matching Gear Button + Translucent Body!)
 	-- ============================================================
@@ -2235,7 +2255,7 @@ function UIBuilder.Create(callbacks: {
 	-- ============================================================
 	-- CENTER-POP SPRING MODAL ANIMATOR + CINEMA FOCUS (SOFT BLUR + HIDE SURROUNDING HUD!)
 	-- ============================================================
-	local allModals = { indexModal, rewardsModal, offlineModal, leaderShopModal, alchemyModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
+	local allModals = { indexModal, rewardsModal, offlineModal, leaderShopModal, alchemyModal, weaponShopModal, unitSellModal, partyModal, backpackModal, areasModal, storeModal, settingsModal }
 	-- CRITICAL: Mark every opaque modal & scroll container Active=true so clicks inside NEVER pass through to modalBackdrop!
 	for _, m in ipairs(allModals) do
 		m.Active = true
@@ -2787,6 +2807,20 @@ function UIBuilder.Create(callbacks: {
 		alchemyHub.PlayRerollReveal(targetId, traitId)
 	end
 
+	function api.OpenWeaponShop()
+		if lastKnownProfile then
+			weaponShopHub.Render(lastKnownProfile)
+		end
+		openModalAnimated(weaponShopModal)
+	end
+
+	function api.OpenUnitSell()
+		if lastKnownProfile then
+			unitSellHub.Render(lastKnownProfile)
+		end
+		openModalAnimated(unitSellModal)
+	end
+
 	function api.ToggleBackpack()
 		if currentModal == backpackModal and backpackModal.Visible then
 			closeAllModals()
@@ -3145,8 +3179,10 @@ function UIBuilder.Create(callbacks: {
 
 		-- Update 4-Tab Rewards Center (Login Streak, Playtime 5m->2h, Daily & Weekly Quests!)
 		rewardsHub.UpdateState(profile, state.ServerUnixTime)
-		-- Update Leader Shop & My Leaders Podium Manager!
+		-- Update Leader Shop, Weapon Shop & Unit Sell Shop!
 		leaderShopHub.UpdateState(profile)
+		weaponShopHub.Render(profile)
+		unitSellHub.Render(profile)
 
 		-- Trigger Offline Earnings Welcome-Back Popup ONCE after LoadingScreen clears (ONLY if Tutorial is done!)
 		local off = state.OfflineEarnings
@@ -3283,6 +3319,9 @@ function UIBuilder.Create(callbacks: {
 
 						tile.MouseButton1Click:Connect(function()
 							SoundController.PlayClick()
+							if not isEquippedW then
+								callbacks.OnAction("EquipWeapon", wId)
+							end
 						end)
 					end
 				end

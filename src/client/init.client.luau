@@ -31,6 +31,9 @@ local OpenLeaderShop = Remotes.Get("OpenLeaderShop")
 local LeaderRollResult = Remotes.Get("LeaderRollResult")
 local OpenAlchemy = Remotes.Get("OpenAlchemy")
 local TraitRerollResult = Remotes.Get("TraitRerollResult")
+local OpenWeaponShop = Remotes.Get("OpenWeaponShop")
+local OpenUnitSell = Remotes.Get("OpenUnitSell")
+local UnitSellFx = Remotes.Get("UnitSellFx")
 
 local ui: any = nil
 ui = UIBuilder.Create({
@@ -114,6 +117,22 @@ end)
 
 TraitRerollResult.OnClientEvent:Connect(function(targetId, traitId)
 	ui.ShowTraitRerollResult(targetId, traitId)
+end)
+
+OpenWeaponShop.OnClientEvent:Connect(function()
+	if TutorialController.IsActive() then return end
+	ui.OpenWeaponShop()
+end)
+
+OpenUnitSell.OnClientEvent:Connect(function()
+	if TutorialController.IsActive() then return end
+	ui.OpenUnitSell()
+end)
+
+UnitSellFx.OnClientEvent:Connect(function(goldEarned: number)
+	if type(goldEarned) == "number" and goldEarned > 0 then
+		ui.PlayCurrencyBurstToHUD("Coins", goldEarned, nil, 16)
+	end
 end)
 
 SprintController.Start(nil)

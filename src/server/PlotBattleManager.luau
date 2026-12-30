@@ -8,6 +8,7 @@ local Workspace = game:GetService("Workspace")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Biomes = require(Shared:WaitForChild("Biomes"))
 local Constants = require(Shared:WaitForChild("Constants"))
+local EnemyModels = require(Shared:WaitForChild("EnemyModels"))
 local HeroModels = require(Shared:WaitForChild("HeroModels"))
 local Leaders = require(Shared:WaitForChild("Leaders"))
 local Remotes = require(Shared:WaitForChild("Remotes"))
@@ -400,7 +401,7 @@ function PlotBattleManager.GetPlateCount(plotId: number): number
 end
 
 -- ============================================================
--- CLASSIC OLD-ROBLOX STUD ENEMY & BOSS BUILDER (Normal, Swift, Tank, Elite, MiniBoss, Boss!)
+-- BESPOKE 3D CLASSIC-STUD BIOME MONSTER SPAWNER (Uses pre-baked ReplicatedStorage.EnemyTemplates!)
 -- ============================================================
 local function buildStudEnemy(
 	parent: Instance,
@@ -415,99 +416,10 @@ local function buildStudEnemy(
 	local isBoss = archetype == "Boss"
 	local isMiniBoss = archetype == "MiniBoss"
 	local isElite = archetype == "Elite"
-	local isTank = archetype == "Tank"
 	local isSwift = archetype == "Swift"
 
-	local scale = if isBoss then 2.35 elseif isMiniBoss then 1.58 elseif isElite then 1.42 elseif isTank then 1.32 elseif isSwift then 0.86 else 1.0
-	local mainCol = if isBoss then biome.BossColor elseif isSwift then Color3.fromRGB(64, 214, 255) else biome.MinionColor
-	local accCol = if isBoss then biome.BossAccent
-		elseif isMiniBoss then Color3.fromRGB(206, 98, 255)
-		elseif isElite then Color3.fromRGB(255, 112, 48)
-		elseif isSwift then Color3.fromRGB(255, 242, 92)
-		elseif isTank then Color3.fromRGB(142, 152, 168)
-		else biome.MinionAccent
-
-	local mdl = Instance.new("Model")
+	local mdl, root, halfH, headHeight = EnemyModels.Spawn(biome.Level, archetype, spawnPos)
 	mdl.Name = archetype .. "_" .. (if isBoss then biome.BossName else biome.MinionName)
-
-	local function part(name: string, sz: Vector3, off: Vector3, col: Color3, mat: Enum.Material?)
-		local p = makeStud(mdl, name, sz * scale, CFrame.new(spawnPos + off * scale), col, mat, false)
-		return p
-	end
-
-	local root: Part
-	local headHeight = 3.8 * scale
-	local halfH = 0
-
-	if biome.MinionShape == "Slime" then
-		root = part("Body", Vector3.new(2.8, 2.2, 2.8), Vector3.new(0, 1.1, 0), mainCol)
-		part("InnerCore", Vector3.new(1.8, 1.4, 1.8), Vector3.new(0, 1.2, 0), accCol)
-		part("EyeL", Vector3.new(0.4, 0.45, 0.2), Vector3.new(-0.6, 1.4, -1.42), Color3.fromRGB(16, 16, 22))
-		part("EyeR", Vector3.new(0.4, 0.45, 0.2), Vector3.new(0.6, 1.4, -1.42), Color3.fromRGB(16, 16, 22))
-		headHeight = 3.0 * scale
-		halfH = 1.1 * scale
-	elseif biome.MinionShape == "Golem" then
-		root = part("Torso", Vector3.new(2.6, 2.6, 1.8), Vector3.new(0, 2.8, 0), mainCol)
-		part("LegL", Vector3.new(1.1, 1.6, 1.3), Vector3.new(-0.7, 0.8, 0), mainCol)
-		part("LegR", Vector3.new(1.1, 1.6, 1.3), Vector3.new(0.7, 0.8, 0), mainCol)
-		part("ArmL", Vector3.new(1.0, 2.5, 1.1), Vector3.new(-1.85, 2.6, 0), accCol)
-		part("ArmR", Vector3.new(1.0, 2.5, 1.1), Vector3.new(1.85, 2.6, 0), accCol)
-		part("Head", Vector3.new(1.5, 1.3, 1.4), Vector3.new(0, 4.7, 0), mainCol)
-		part("Visor", Vector3.new(1.1, 0.3, 0.2), Vector3.new(0, 4.75, -0.72), accCol, Enum.Material.Neon)
-		headHeight = 5.8 * scale
-		halfH = 2.8 * scale
-	elseif biome.MinionShape == "Wraith" then
-		root = part("Cloak", Vector3.new(2.2, 3.2, 1.6), Vector3.new(0, 2.4, 0), mainCol)
-		part("Hood", Vector3.new(1.6, 1.6, 1.6), Vector3.new(0, 4.6, 0), mainCol)
-		part("EyeL", Vector3.new(0.32, 0.32, 0.2), Vector3.new(-0.34, 4.65, -0.82), accCol, Enum.Material.Neon)
-		part("EyeR", Vector3.new(0.32, 0.32, 0.2), Vector3.new(0.34, 4.65, -0.82), accCol, Enum.Material.Neon)
-		part("AuraRing", Vector3.new(2.8, 0.32, 2.8), Vector3.new(0, 1.2, 0), accCol, Enum.Material.Neon)
-		headHeight = 5.8 * scale
-		halfH = 2.4 * scale
-	else
-		-- Goblin / Skeleton / Knight blocky classic-stud warrior!
-		root = part("Torso", Vector3.new(2.0, 2.0, 1.1), Vector3.new(0, 2.6, 0), mainCol)
-		part("LegL", Vector3.new(0.9, 1.6, 1.0), Vector3.new(-0.5, 0.8, 0), Color3.fromRGB(58, 48, 44))
-		part("LegR", Vector3.new(0.9, 1.6, 1.0), Vector3.new(0.5, 0.8, 0), Color3.fromRGB(58, 48, 44))
-		part("ArmL", Vector3.new(0.8, 1.8, 0.85), Vector3.new(-1.45, 2.6, -0.2), accCol)
-		part("ArmR", Vector3.new(0.8, 1.8, 0.85), Vector3.new(1.45, 2.6, -0.2), accCol)
-		part("Head", Vector3.new(1.35, 1.35, 1.35), Vector3.new(0, 4.3, 0), if biome.MinionShape == "Skeleton" then Color3.fromRGB(234, 240, 248) else accCol)
-		part("EyeL", Vector3.new(0.24, 0.24, 0.16), Vector3.new(-0.28, 4.38, -0.68), if isBoss then Color3.fromRGB(255, 58, 68) else Color3.fromRGB(16, 16, 22), if isBoss then Enum.Material.Neon else Enum.Material.Plastic)
-		part("EyeR", Vector3.new(0.24, 0.24, 0.16), Vector3.new(0.28, 4.38, -0.68), if isBoss then Color3.fromRGB(255, 58, 68) else Color3.fromRGB(16, 16, 22), if isBoss then Enum.Material.Neon else Enum.Material.Plastic)
-		if biome.MinionShape == "Knight" then
-			part("Helm", Vector3.new(1.58, 0.65, 1.58), Vector3.new(0, 5.05, 0), Color3.fromRGB(82, 86, 98))
-			part("Blade", Vector3.new(0.28, 2.6, 0.55), Vector3.new(1.45, 3.6, -0.95), accCol)
-		end
-		headHeight = 5.4 * scale
-		halfH = 2.6 * scale
-	end
-
-	-- Distinct Archetype Silhoutte Markers (Golden Crown = Boss, Purple Gem = MiniBoss, Flame Crest = Elite, Bolt Fin = Swift!)
-	if isBoss then
-		local crownY = (headHeight / scale) - 0.1
-		part("BossCrown", Vector3.new(1.9, 0.65, 1.9), Vector3.new(0, crownY, 0), Color3.fromRGB(255, 212, 48), Enum.Material.Neon)
-		part("BossCrownGem", Vector3.new(0.55, 0.55, 0.3), Vector3.new(0, crownY, -0.95), Color3.fromRGB(255, 62, 112), Enum.Material.Neon)
-		headHeight += 1.4 * scale
-	elseif isMiniBoss then
-		local crownY = (headHeight / scale) - 0.05
-		part("MiniBossCrown", Vector3.new(1.55, 0.52, 1.55), Vector3.new(0, crownY, 0), Color3.fromRGB(188, 86, 255), Enum.Material.Neon)
-		part("MiniBossGem", Vector3.new(0.58, 0.72, 0.58), Vector3.new(0, crownY + 0.55, 0), Color3.fromRGB(238, 168, 255), Enum.Material.Neon)
-		headHeight += 1.25 * scale
-	elseif isElite then
-		local crownY = (headHeight / scale) - 0.05
-		part("EliteBand", Vector3.new(1.65, 0.42, 1.65), Vector3.new(0, crownY, 0), Color3.fromRGB(255, 108, 44), Enum.Material.Neon)
-		part("EliteHornL", Vector3.new(0.32, 0.85, 0.32), Vector3.new(-0.68, crownY + 0.52, 0), Color3.fromRGB(255, 214, 72), Enum.Material.Neon)
-		part("EliteHornR", Vector3.new(0.32, 0.85, 0.32), Vector3.new(0.68, crownY + 0.52, 0), Color3.fromRGB(255, 214, 72), Enum.Material.Neon)
-		headHeight += 1.0 * scale
-	elseif isSwift then
-		local finY = (headHeight / scale) - 0.1
-		part("SwiftFin", Vector3.new(0.28, 0.75, 1.45), Vector3.new(0, finY + 0.35, 0.3), Color3.fromRGB(255, 242, 86), Enum.Material.Neon)
-	elseif isTank then
-		part("TankPauldronL", Vector3.new(0.9, 0.85, 1.35), Vector3.new(-1.35, 2.5, 0), Color3.fromRGB(132, 142, 162))
-		part("TankPauldronR", Vector3.new(0.9, 0.85, 1.35), Vector3.new(1.35, 2.5, 0), Color3.fromRGB(132, 142, 162))
-	end
-
-	mdl.PrimaryPart = root
 	mdl.Parent = parent
 
 	-- Crisp Rounded Pill HP Bar + Reward Icons (+Nominal) resting right on top of the bar!
@@ -1311,7 +1223,9 @@ function PlotBattleManager.RefreshTroopState(plotId: number)
 	end
 end
 
--- Slot 1 Weapon (Fist / Sword): Modest manual melee damage to nearest enemy in front of player!
+local lastPlayerMeleeAt: { [number]: number } = {}
+
+-- Slot 1 Weapon (Fist / Sword / Axe / Scythe): Player manual melee attack using equipped Weapon stats + 3D Crescent Slash!
 function PlotBattleManager.HandlePlayerMelee(player: Player, plotId: number)
 	local st = plotStates[plotId]
 	if not st or not st.Active or #st.Enemies == 0 then return end
@@ -1320,13 +1234,20 @@ function PlotBattleManager.HandlePlayerMelee(player: Player, plotId: number)
 	if not hrp or not hrp:IsA("BasePart") then return end
 
 	local profile = DataManager.Get(player)
-	local lBuffs = Leaders.GetActiveProfileBuffs(profile)
 	local wDef = Constants.WEAPONS[profile.WeaponId or Constants.STARTER_WEAPON] or Constants.WEAPONS.Fist
-	-- Modest weapon damage (scales with exponential Damage Board + Leader Damage Buff!)
-	local dmg = math.max(5, math.floor(wDef.Damage * Constants.GetDamageMultiplier(profile.DamageLevel or 1) * 0.55 * lBuffs.DamageMult))
+	local now = os.clock()
+	local cd = math.max(0.22, (wDef.Cooldown or 0.40) * 0.85)
+	if (now - (lastPlayerMeleeAt[player.UserId] or 0)) < cd then
+		return
+	end
+	lastPlayerMeleeAt[player.UserId] = now
+
+	local lBuffs = Leaders.GetActiveProfileBuffs(profile)
+	-- Player weapon damage scales with Damage Board + Leader Damage Buff!
+	local dmg = math.max(5, math.floor(wDef.Damage * Constants.GetDamageMultiplier(profile.DamageLevel or 1) * 0.65 * lBuffs.DamageMult))
 
 	local bestIdx: number? = nil
-	local bestDist = 16.0
+	local bestDist = wDef.Range or 16.0
 	for i, e in ipairs(st.Enemies) do
 		local d = (e.Root.Position - hrp.Position).Magnitude
 		if d < bestDist then
@@ -1335,7 +1256,18 @@ function PlotBattleManager.HandlePlayerMelee(player: Player, plotId: number)
 		end
 	end
 	if bestIdx then
-		damageEnemy(st, bestIdx, dmg, nil, nil, os.clock())
+		local targetEnemy = st.Enemies[bestIdx]
+		if targetEnemy and wDef.Shape ~= "Fist" then
+			ProjectileFx:FireAllClients(
+				hrp.Position + Vector3.new(0, 1.4, 0),
+				targetEnemy.Root.Position,
+				wDef.Accent or Color3.fromRGB(255, 255, 255),
+				0,
+				nil,
+				"Swing"
+			)
+		end
+		damageEnemy(st, bestIdx, dmg, nil, nil, now)
 	end
 end
 

@@ -577,14 +577,106 @@ local function attachHeldUnitToAvatar(unitId: string, instanceId: string)
 	heldModel = hero
 end
 
+-- Attach a crisp 3D Classic-Stud Weapon (Sword / Greatsword / Battleaxe / Scythe) to the player's Right Hand when Slot 1 is equipped!
+local function attachHeldWeaponToAvatar(weaponId: string)
+	clearHeldVisual()
+	local wDef = Constants.WEAPONS[weaponId]
+	if not wDef or wDef.Shape == "Fist" then return end
+	local char = localPlayer.Character
+	if not char then return end
+	local hand = char:FindFirstChild("RightHand") or char:FindFirstChild("Right Arm")
+	if not hand or not hand:IsA("BasePart") then return end
+
+	local isR15 = (hand.Name == "RightHand")
+	local mdl = Instance.new("Model")
+	mdl.Name = "AvatarHeldWeapon"
+	mdl:SetAttribute("WeaponId", weaponId)
+
+	local parts: { BasePart } = {}
+	local function addWPart(name: string, sz: Vector3, cf: CFrame, col: Color3, mat: Enum.Material?, shape: Enum.PartType?): Part
+		local p = Instance.new("Part")
+		p.Name = name
+		if shape then p.Shape = shape end
+		p.Size = sz
+		p.CFrame = cf
+		p.Color = col
+		p.Material = mat or Enum.Material.Plastic
+		if p.Material == Enum.Material.Plastic then
+			p.TopSurface = Enum.SurfaceType.Studs
+			p.BottomSurface = Enum.SurfaceType.Inlet
+		end
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.Massless = true
+		p.CastShadow = false
+		p.Parent = mdl
+		table.insert(parts, p)
+		return p
+	end
+
+	local grip = addWPart("Grip", Vector3.new(0.24, 1.05, 0.24), CFrame.new(0, 0, 0), Color3.fromRGB(72, 46, 28))
+	addWPart("Pommel", Vector3.new(0.36, 0.36, 0.36), CFrame.new(0, -0.58, 0), wDef.Accent, Enum.Material.Neon, Enum.PartType.Ball)
+
+	if wDef.Shape == "Axe" then
+		addWPart("Shaft", Vector3.new(0.22, 3.2, 0.22), CFrame.new(0, 1.6, 0), Color3.fromRGB(88, 62, 42))
+		addWPart("AxeHead", Vector3.new(0.26, 1.35, 1.55), CFrame.new(0, 2.75, -0.42), wDef.Color)
+		addWPart("AxeEdge", Vector3.new(0.14, 1.48, 0.38), CFrame.new(0, 2.75, -1.16), wDef.Accent, Enum.Material.Neon)
+	elseif wDef.Shape == "Scythe" then
+		addWPart("Shaft", Vector3.new(0.20, 4.4, 0.20), CFrame.new(0, 2.1, 0), wDef.Color)
+		addWPart("ScytheBlade1", Vector3.new(0.18, 0.72, 2.45), CFrame.new(0, 4.05, -1.18) * CFrame.Angles(math.rad(-14), 0, 0), wDef.Accent, Enum.Material.Neon)
+		addWPart("ScytheTip", Vector3.new(0.14, 0.45, 1.25), CFrame.new(0, 3.55, -2.35) * CFrame.Angles(math.rad(-42), 0, 0), wDef.Accent, Enum.Material.Neon)
+	else
+		local isGreat = (wDef.Shape == "Greatsword")
+		local bLen = if isGreat then 3.9 else 2.85
+		local bWid = if isGreat then 0.62 else 0.42
+		addWPart("Guard", Vector3.new(0.32, 0.24, bWid * 2.4), CFrame.new(0, 0.56, 0), wDef.Accent)
+		addWPart("Blade", Vector3.new(0.18, bLen, bWid), CFrame.new(0, 0.66 + bLen * 0.5, 0), wDef.Color)
+		addWPart("BladeGlow", Vector3.new(0.22, bLen * 0.88, bWid * 0.32), CFrame.new(0, 0.66 + bLen * 0.5, 0), wDef.Accent, Enum.Material.Neon)
+	end
+
+	mdl.PrimaryPart = grip
+	for _, p in ipairs(parts) do
+		if p ~= grip then
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = grip
+			w.Part1 = p
+			w.Parent = p
+		end
+	end
+
+	local joint = Instance.new("Motor6D")
+	joint.Name = "WeaponHandJoint"
+	joint.Part0 = hand
+	joint.Part1 = grip
+	joint.C0 = if isR15
+		then CFrame.new(0, -0.15, -0.18) * CFrame.Angles(math.rad(-90), 0, 0)
+		else CFrame.new(0, -1.0, -0.22) * CFrame.Angles(math.rad(-90), 0, 0)
+	joint.C1 = CFrame.identity
+	joint.Parent = grip
+
+	mdl.Parent = char
+	for _, p in ipairs(parts) do
+		p.Anchored = false
+	end
+	heldModel = mdl
+end
+
 local function playFistPunch()
+	local wId = if currentProfile then (currentProfile.WeaponId or Constants.STARTER_WEAPON) else Constants.STARTER_WEAPON
+	local wDef = Constants.WEAPONS[wId] or Constants.WEAPONS.Fist
 	local now = os.clock()
-	if now - lastPunchTime < 0.38 then return end
+	if now - lastPunchTime < (wDef.Cooldown or 0.38) then return end
 	lastPunchTime = now
 
 	SoundController.PlayPunch()
 	if onMeleeAttackCallback then
 		onMeleeAttackCallback()
+	end
+
+	if wDef.Shape ~= "Fist" then
+		return -- Equipped sword/axe/scythe uses server-triggered 3D Crescent Slash!
 	end
 
 	local char = localPlayer.Character
@@ -681,7 +773,10 @@ function HotbarController.SelectSlot(slotIndex: number?)
 	activeSlot = slotIndex
 	clearHeldVisual()
 
-	if activeSlot and activeSlot > 1 then
+	if activeSlot == 1 then
+		local wId = if currentProfile then (currentProfile.WeaponId or Constants.STARTER_WEAPON) else Constants.STARTER_WEAPON
+		attachHeldWeaponToAvatar(wId)
+	elseif activeSlot and activeSlot > 1 then
 		-- Close troop inspector when switching to hold a hero
 		if selectedPlacedId then
 			selectedPlacedId = nil
@@ -701,7 +796,16 @@ end
 
 function HotbarController.Render(profile: any)
 	currentProfile = profile
-	if activeSlot and activeSlot > 1 then
+	if activeSlot == 1 then
+		local wId = profile.WeaponId or Constants.STARTER_WEAPON
+		if wId == "Fist" then
+			if heldModel and heldModel.Name == "AvatarHeldWeapon" then
+				clearHeldVisual()
+			end
+		elseif not heldModel or heldModel:GetAttribute("WeaponId") ~= wId then
+			attachHeldWeaponToAvatar(wId)
+		end
+	elseif activeSlot and activeSlot > 1 then
 		local inst = HotbarController.GetSelectedInstance()
 		if not inst then
 			HotbarController.SelectSlot(nil)
@@ -743,10 +847,10 @@ function HotbarController.Start(callbacks: {
 		end
 	end)
 
-	-- Only override arm Transform during Fist punch (ToolNone Action animation handles holding heroes natively on R15 & R6!)
+	-- Override arm Transform during Slot 1 Weapon swing (Fist punch OR Sword/Axe/Scythe slash!)
 	RunService.Stepped:Connect(function()
-		local isPunching = (heldModel == nil and activeSlot == 1 and (os.clock() - lastPunchTime) < 0.22)
-		if not isPunching then return end
+		local isSwinging = (activeSlot == 1 and (os.clock() - lastPunchTime) < 0.24)
+		if not isSwinging then return end
 
 		local char = localPlayer.Character
 		if not char then return end

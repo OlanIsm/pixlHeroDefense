@@ -29,6 +29,9 @@ local OpenLeaderShop = Remotes.Get("OpenLeaderShop")
 local LeaderRollResult = Remotes.Get("LeaderRollResult")
 local OpenAlchemy = Remotes.Get("OpenAlchemy")
 local TraitRerollResult = Remotes.Get("TraitRerollResult")
+local OpenWeaponShop = Remotes.Get("OpenWeaponShop")
+local OpenUnitSell = Remotes.Get("OpenUnitSell")
+local UnitSellFx = Remotes.Get("UnitSellFx")
 local ToastMessage = Remotes.Get("ToastMessage")
 
 local World = Workspace:WaitForChild("World")
@@ -1678,6 +1681,113 @@ local function handleRerollUnitTrait(player: Player, targetId: any)
 	end
 end
 
+-- ============================================================
+-- WEAPON SHOP (Buy & Equip 8 Progressive Melee Weapons!)
+-- ============================================================
+local function handleBuyWeapon(player: Player, weaponId: any)
+	if type(weaponId) ~= "string" then return end
+	local wDef = Constants.WEAPONS[weaponId]
+	if not wDef then return end
+	local profile = DataManager.Get(player)
+	profile.OwnedWeapons = profile.OwnedWeapons or { [Constants.STARTER_WEAPON] = true }
+
+	if profile.OwnedWeapons[weaponId] then
+		profile.WeaponId = weaponId
+		DataManager.SavePlayer(player)
+		StageManager.SyncPlayer(player)
+		return
+	end
+
+	if (profile.Coins or 0) < wDef.Price then
+		ToastMessage:FireClient(player, string.format("Need $%s Coins for %s!", Constants.FormatNumber(wDef.Price), wDef.Name), Color3.fromRGB(255, 96, 96))
+		return
+	end
+
+	profile.Coins -= wDef.Price
+	profile.OwnedWeapons[weaponId] = true
+	profile.WeaponId = weaponId
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	ToastMessage:FireClient(player, string.format("Bought & Equipped %s!", wDef.Name), Color3.fromRGB(118, 255, 132))
+end
+
+local function handleEquipWeapon(player: Player, weaponId: any)
+	if type(weaponId) ~= "string" then return end
+	local wDef = Constants.WEAPONS[weaponId]
+	if not wDef then return end
+	local profile = DataManager.Get(player)
+	profile.OwnedWeapons = profile.OwnedWeapons or { [Constants.STARTER_WEAPON] = true }
+	if not profile.OwnedWeapons[weaponId] and wDef.Price > 0 then
+		return
+	end
+	profile.WeaponId = weaponId
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
+	ToastMessage:FireClient(player, "Equipped " .. wDef.Name .. "!", Color3.fromRGB(118, 236, 255))
+end
+
+-- ============================================================
+-- UNIT SELL SHOP (Sell Backpack Heroes for 65% of Invested Buy + Upgrade Coins!)
+-- ============================================================
+local function computeUnitSellRefund(unitId: string, level: number): number
+	local invested = Units.GetBuyPrice(unitId, 1)
+	local lvl = math.max(1, math.floor(level or 1))
+	for l = 1, lvl - 1 do
+		invested += Units.GetUpgradeCost(unitId, l)
+	end
+	return math.max(10, math.floor(invested * Constants.SELL_REFUND_RATIO))
+end
+
+local function handleSellUnits(player: Player, instanceIds: any)
+	if type(instanceIds) ~= "table" then return end
+	local profile = DataManager.Get(player)
+	local sellSet: { [string]: boolean } = {}
+	for _, iid in ipairs(instanceIds) do
+		if type(iid) == "string" then
+			sellSet[iid] = true
+		end
+	end
+
+	local remaining = {}
+	local soldCount = 0
+	local totalRefund = 0
+
+	for _, inst in ipairs(profile.InventoryUnits or {}) do
+		if sellSet[inst.InstanceId] then
+			soldCount += 1
+			totalRefund += computeUnitSellRefund(inst.UnitId, inst.Level or 1)
+			local hbIdx = table.find(profile.HotbarIds or {}, inst.InstanceId)
+			if hbIdx then
+				table.remove(profile.HotbarIds, hbIdx)
+			end
+		else
+			table.insert(remaining, inst)
+		end
+	end
+
+	if soldCount == 0 or totalRefund <= 0 then
+		return
+	end
+
+	profile.InventoryUnits = remaining
+	-- Auto-refill empty Hotbar slots from remaining Backpack heroes
+	profile.HotbarIds = profile.HotbarIds or {}
+	for _, inst in ipairs(remaining) do
+		if #profile.HotbarIds >= Constants.MAX_EQUIPPED_UNITS then break end
+		if not table.find(profile.HotbarIds, inst.InstanceId) then
+			table.insert(profile.HotbarIds, inst.InstanceId)
+		end
+	end
+
+	profile.Coins = (profile.Coins or 0) + totalRefund
+	DataManager.UpdateLeaderstats(player)
+	DataManager.SavePlayer(player)
+	UnitSellFx:FireClient(player, totalRefund)
+	StageManager.SyncPlayer(player)
+	ToastMessage:FireClient(player, string.format("Sold %d Hero%s for +$%s Coins!", soldCount, if soldCount > 1 then "es" else "", Constants.FormatNumber(totalRefund)), Color3.fromRGB(255, 226, 78))
+end
+
 local function bindLeaderMerchantAndPodiums()
 	-- 1. Main Lobby Leader Merchant Stall
 	local lsPrompt = LobbyIsland:FindFirstChild("LeaderShopPrompt", true)
@@ -1693,6 +1803,24 @@ local function bindLeaderMerchantAndPodiums()
 		alchPrompt.ObjectText = "Enchanting Table"
 		alchPrompt.Triggered:Connect(function(plr)
 			OpenAlchemy:FireClient(plr)
+		end)
+	end
+	-- 3. Lobby Weapon Shop Prompt!
+	local wepPrompt = LobbyIsland:FindFirstChild("WeaponShopPrompt", true)
+	if wepPrompt and wepPrompt:IsA("ProximityPrompt") then
+		wepPrompt.ActionText = "Weapon Shop"
+		wepPrompt.ObjectText = "Blacksmith"
+		wepPrompt.Triggered:Connect(function(plr)
+			OpenWeaponShop:FireClient(plr)
+		end)
+	end
+	-- 4. Lobby Unit Sell Shop Prompt!
+	local sellPrompt = LobbyIsland:FindFirstChild("UnitSellPrompt", true)
+	if sellPrompt and sellPrompt:IsA("ProximityPrompt") then
+		sellPrompt.ActionText = "Sell Heroes"
+		sellPrompt.ObjectText = "Merchant"
+		sellPrompt.Triggered:Connect(function(plr)
+			OpenUnitSell:FireClient(plr)
 		end)
 	end
 	-- 3. All 6 Plots' Rear Leader Podium Prompts
@@ -1830,6 +1958,12 @@ RequestAction.OnServerEvent:Connect(function(player: Player, action: string, arg
 		handleUpgradeLeader(player, arg1)
 	elseif action == "RerollUnitTrait" then
 		handleRerollUnitTrait(player, arg1)
+	elseif action == "BuyWeapon" then
+		handleBuyWeapon(player, arg1)
+	elseif action == "EquipWeapon" then
+		handleEquipWeapon(player, arg1)
+	elseif action == "SellUnits" then
+		handleSellUnits(player, arg1)
 	elseif action == "MeleeAttack" then
 		local pid = playerPlots[player.UserId]
 		if pid then
