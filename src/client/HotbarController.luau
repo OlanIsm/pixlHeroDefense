@@ -16,6 +16,7 @@ local Traits = require(Shared:WaitForChild("Traits"))
 local Units = require(Shared:WaitForChild("Units"))
 local WeaponModels = require(Shared:WaitForChild("WeaponModels"))
 
+local FxController = require(script.Parent:WaitForChild("FxController"))
 local SoundController = require(script.Parent:WaitForChild("SoundController"))
 
 local HotbarController = {}
@@ -26,13 +27,18 @@ local mouse = localPlayer:GetMouse()
 local currentProfile: any = nil
 local activeSlot: number? = nil -- nil = none, 1 = Weapon (Fist), 2..6 = Hotbar Unit Instance
 local lastPunchTime = 0
+local swingComboIdx = 0
+local isMouse1Held = false
 
 local heldModel: Model? = nil
 local heldAnimTrack: AnimationTrack? = nil
+local swingAnimTrack: AnimationTrack? = nil
 local selectedPlacedId: string? = nil
 
 local R15_TOOL_HOLD_ANIM = "rbxassetid://507768375"
 local R6_TOOL_HOLD_ANIM  = "rbxassetid://182393478"
+local R15_SWING_ANIMS = { "rbxassetid://522635514", "rbxassetid://522638767" }
+local R6_SWING_ANIMS  = { "rbxassetid://129967390", "rbxassetid://129967478" }
 
 local onActiveSlotChanged: ((number?) -> ())? = nil
 local onPlaceOnPlateCallback: ((instanceId: string, plateIndex: number) -> ())? = nil
@@ -660,21 +666,64 @@ local function playFistPunch()
 	local wId = if currentProfile then (currentProfile.WeaponId or Constants.STARTER_WEAPON) else Constants.STARTER_WEAPON
 	local wDef = Constants.WEAPONS[wId] or Constants.WEAPONS.Fist
 	local now = os.clock()
-	if now - lastPunchTime < (wDef.Cooldown or 0.38) then return end
+	if now - lastPunchTime < (wDef.Cooldown or 0.36) then return end
 	lastPunchTime = now
+	swingComboIdx = (swingComboIdx % 2) + 1
 
 	SoundController.PlayPunch()
 	if onMeleeAttackCallback then
 		onMeleeAttackCallback()
 	end
 
-	if wDef.Shape ~= "Fist" then
-		return -- Equipped sword/axe/scythe uses server-triggered 3D Crescent Slash!
-	end
-
 	local char = localPlayer.Character
 	local hrp = if char then char:FindFirstChild("HumanoidRootPart") else nil
 	if not char or not hrp or not hrp:IsA("BasePart") then return end
+
+	-- Play crisp alternating 2-hit R15 / R6 Weapon Swing Animation on Avatar!
+	local hum = char:FindFirstChildOfClass("Humanoid")
+	local animator = if hum then hum:FindFirstChildOfClass("Animator") else nil
+	if hum and not animator then
+		animator = Instance.new("Animator")
+		animator.Parent = hum
+	end
+	if animator then
+		local isR15 = (char:FindFirstChild("RightHand") ~= nil)
+		local animList = if isR15 then R15_SWING_ANIMS else R6_SWING_ANIMS
+		local anim = Instance.new("Animation")
+		anim.AnimationId = animList[swingComboIdx]
+		local ok, track = pcall(function()
+			return (animator :: Animator):LoadAnimation(anim)
+		end)
+		anim:Destroy()
+		if ok and track then
+			if swingAnimTrack then
+				pcall(function() swingAnimTrack:Stop(0.04) end)
+			end
+			track.Priority = Enum.AnimationPriority.Action2
+			track.Looped = false
+			track:Play(0.04, 1, 1.45)
+			swingAnimTrack = track
+		end
+	end
+
+	if wDef.Shape ~= "Fist" then
+		-- Burst weapon's elemental aura sparks right on swing!
+		if heldModel and heldModel.Parent then
+			for _, d in ipairs(heldModel:GetDescendants()) do
+				if d:IsA("ParticleEmitter") then
+					d:Emit(if d.Name == "WeaponAuraSparks" then 10 else 6)
+				end
+			end
+		end
+
+		-- Launch instant 0ms-latency 3D Anime Crescent Slash right in front of the player!
+		local fromPos = hrp.Position + Vector3.new(0, 1.15, 0) + hrp.CFrame.LookVector * 1.4
+		local slashDist = math.clamp((wDef.Range or 18) * 0.72, 10, 22)
+		local toPos = fromPos + hrp.CFrame.LookVector * slashDist
+		local slashCol = (wDef :: any).AuraColor or wDef.Accent or Color3.fromRGB(255, 255, 255)
+		FxController.PlayProjectile(fromPos, toPos, slashCol, 0, nil, "Swing")
+		return
+	end
 
 	local hitPos = hrp.Position + hrp.CFrame.LookVector * 3.8 + Vector3.new(0, 0.5, 0)
 	local burst = Instance.new("Part")
@@ -913,6 +962,7 @@ function HotbarController.Start(callbacks: {
 				HotbarController.SelectSlot(nil)
 			end
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
+			isMouse1Held = true
 			if activeSlot == 1 then
 				playFistPunch()
 			elseif activeSlot == nil then
@@ -931,6 +981,12 @@ function HotbarController.Start(callbacks: {
 					end
 				end
 			end
+		end
+	end)
+
+	UserInputService.InputEnded:Connect(function(input)
+		if input.UserInputType == Enum.UserInputType.MouseButton1 then
+			isMouse1Held = false
 		end
 	end)
 
@@ -972,6 +1028,10 @@ function HotbarController.Start(callbacks: {
 
 	RunService.RenderStepped:Connect(function()
 		local now = os.clock()
+		-- Hold Left-Click auto-swing while Weapon (Slot 1) is equipped!
+		if isMouse1Held and activeSlot == 1 then
+			playFistPunch()
+		end
 		if now - lastPromptScan > 0.35 then
 			lastPromptScan = now
 			refreshPlatePrompts()

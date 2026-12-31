@@ -1243,31 +1243,55 @@ function PlotBattleManager.HandlePlayerMelee(player: Player, plotId: number)
 	lastPlayerMeleeAt[player.UserId] = now
 
 	local lBuffs = Leaders.GetActiveProfileBuffs(profile)
-	-- Player weapon damage scales with Damage Board + Leader Damage Buff!
-	local dmg = math.max(5, math.floor(wDef.Damage * Constants.GetDamageMultiplier(profile.DamageLevel or 1) * 0.65 * lBuffs.DamageMult))
+	-- Player weapon damage scales with Damage Board + Leader Damage Buff (full 100% weapon power!)
+	local dmg = math.max(5, math.floor(wDef.Damage * Constants.GetDamageMultiplier(profile.DamageLevel or 1) * lBuffs.DamageMult))
 
-	local bestIdx: number? = nil
-	local bestDist = wDef.Range or 16.0
+	-- AOE Cleave! Heavy forged weapons slice multiple enemies within reach (Fist = 1, Sword/Spear = 4, Heavy Axe/Hammer/Scythe = 6)
+	local maxTargets = if wDef.Shape == "Fist" then 1
+		elseif wDef.Shape == "Hammer" or wDef.Shape == "Axe" or wDef.Shape == "Scythe" or wDef.Shape == "Greatsword" then 6
+		else 4
+	local reach = wDef.Range or 18.0
+	local hits: { { Idx: number, Dist: number } } = {}
 	for i, e in ipairs(st.Enemies) do
 		local d = (e.Root.Position - hrp.Position).Magnitude
-		if d < bestDist then
-			bestDist = d
-			bestIdx = i
+		if d <= reach then
+			table.insert(hits, { Idx = i, Dist = d })
 		end
 	end
-	if bestIdx then
-		local targetEnemy = st.Enemies[bestIdx]
-		if targetEnemy and wDef.Shape ~= "Fist" then
-			ProjectileFx:FireAllClients(
-				hrp.Position + Vector3.new(0, 1.4, 0),
-				targetEnemy.Root.Position,
-				wDef.Accent or Color3.fromRGB(255, 255, 255),
-				0,
-				nil,
-				"Swing"
-			)
+	if #hits == 0 then return end
+
+	table.sort(hits, function(a, b) return a.Dist < b.Dist end)
+	local hitCount = math.min(#hits, maxTargets)
+
+	-- Show 3D Crescent Slash to OTHER players in the server (attacker already renders instant 0ms local slash!)
+	local primaryEnemy = st.Enemies[hits[1].Idx]
+	if primaryEnemy and wDef.Shape ~= "Fist" then
+		local slashCol = (wDef :: any).AuraColor or wDef.Accent or Color3.fromRGB(255, 255, 255)
+		for _, otherPlr in ipairs(Players:GetPlayers()) do
+			if otherPlr ~= player then
+				ProjectileFx:FireClient(
+					otherPlr,
+					hrp.Position + Vector3.new(0, 1.4, 0),
+					primaryEnemy.Root.Position,
+					slashCol,
+					0,
+					nil,
+					"Swing"
+				)
+			end
 		end
-		damageEnemy(st, bestIdx, dmg, nil, nil, now)
+	end
+
+	-- Apply damage in descending index order so table.remove inside damageEnemy never shifts remaining indices!
+	local targetIndices: { number } = {}
+	for k = 1, hitCount do
+		table.insert(targetIndices, hits[k].Idx)
+	end
+	table.sort(targetIndices, function(a, b) return a > b end)
+	for _, eIdx in ipairs(targetIndices) do
+		if st.Enemies[eIdx] then
+			damageEnemy(st, eIdx, dmg, nil, nil, now)
+		end
 	end
 end
 
