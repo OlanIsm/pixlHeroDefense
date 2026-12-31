@@ -48,9 +48,9 @@ local CARD_PALETTES: { [string]: { Top: Color3, Bottom: Color3, PillBg: Color3 }
 		PillBg = Color3.fromRGB(64, 34, 114),
 	},
 	Legendary = {
-		Top = Color3.fromRGB(255, 112, 132),
-		Bottom = Color3.fromRGB(224, 58, 82),
-		PillBg = Color3.fromRGB(118, 30, 44),
+		Top = Color3.fromRGB(255, 224, 104),
+		Bottom = Color3.fromRGB(242, 168, 34),
+		PillBg = Color3.fromRGB(112, 74, 18),
 	},
 	Mythic = {
 		Top = Color3.fromRGB(248, 96, 222),
