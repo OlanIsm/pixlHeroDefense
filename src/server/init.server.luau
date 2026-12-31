@@ -1089,6 +1089,8 @@ local function handleBuyPlotUpgrade(player: Player, kind: any)
 		rebuildPlayerPlacedUnits(player, pid)
 	elseif kind == "BaseHp" then
 		PlotBattleManager.OnBaseHpUpgraded(pid, nextLvl)
+	elseif kind == "Coins" then
+		PlotBattleManager.RefreshEnemyRewardLabels(pid)
 	end
 
 	updatePlotWaveInfoBoard(pid, profile)

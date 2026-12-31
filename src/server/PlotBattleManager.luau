@@ -452,7 +452,7 @@ local function buildStudEnemy(
 	rewardLayout.Padding = UDim.new(0, 6)
 	rewardLayout.Parent = rewardRow
 
-	local function addRewardBadge(order: number, iconId: string, amount: number, textCol: Color3)
+	local function addRewardBadge(order: number, iconId: string, amount: number, textCol: Color3, lblName: string?)
 		if amount <= 0 then return end
 		local wrap = Instance.new("Frame")
 		wrap.LayoutOrder = order
@@ -479,6 +479,7 @@ local function buildStudEnemy(
 		ico.Parent = wrap
 
 		local val = Instance.new("TextLabel")
+		if lblName then val.Name = lblName end
 		val.Size = UDim2.new(0, 0, 1, 0)
 		val.AutomaticSize = Enum.AutomaticSize.X
 		val.BackgroundTransparency = 1
@@ -496,9 +497,9 @@ local function buildStudEnemy(
 	end
 
 	-- Exact order requested: BossHeart -> Gems -> Gold (each with "+" prefix!)
-	addRewardBadge(1, ICON_BOSS_HEART, rewardHearts, Color3.fromRGB(255, 102, 120))
-	addRewardBadge(2, ICON_GEMS, rewardGems, Color3.fromRGB(228, 152, 255))
-	addRewardBadge(3, ICON_COINS, rewardGold, Color3.fromRGB(255, 228, 86))
+	addRewardBadge(1, ICON_BOSS_HEART, rewardHearts, Color3.fromRGB(255, 102, 120), "HeartRewardVal")
+	addRewardBadge(2, ICON_GEMS, rewardGems, Color3.fromRGB(228, 152, 255), "GemRewardVal")
+	addRewardBadge(3, ICON_COINS, rewardGold, Color3.fromRGB(255, 228, 86), "GoldRewardVal")
 
 	-- Rounded Pill HP Bar Container (with White Trailing Damage Bar + Shaky Hit FX hook!)
 	local barH = if isBoss then 28 elseif isMiniBoss then 24 else 20
@@ -1200,6 +1201,24 @@ function PlotBattleManager.OnBaseHpUpgraded(plotId: number, newBaseHpLevel: numb
 	st.BaseMaxHp = newMax
 	st.BaseHp = math.min(newMax, st.BaseHp + diff)
 	pushBattleHud(st, true)
+end
+
+-- Immediately update overhead "+gold" labels on ALL currently living enemies when CoinLevel or Leader changes!
+function PlotBattleManager.RefreshEnemyRewardLabels(plotId: number)
+	local st = plotStates[plotId]
+	if not st or not st.Owner or not st.Owner.Parent then return end
+	local prof = DataManager.Get(st.Owner)
+	local lBuffs = Leaders.GetActiveProfileBuffs(prof)
+	local coinMult = Constants.GetCoinMultiplier(prof.CoinLevel or 1) * lBuffs.CoinMult
+	for _, e in ipairs(st.Enemies) do
+		if e.Root and e.Root.Parent then
+			local lbl = e.Root:FindFirstChild("GoldRewardVal", true)
+			if lbl and lbl:IsA("TextLabel") then
+				lbl.Text = "+" .. Constants.FormatNumber(math.max(1, math.floor(e.Gold * coinMult)))
+			end
+		end
+	end
+	updateWaveInfoBoardAmount(st.PlotId, st.BiomeLevel, st.Wave, coinMult)
 end
 
 function PlotBattleManager.RefreshTroopState(plotId: number)
