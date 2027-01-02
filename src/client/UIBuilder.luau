@@ -2804,8 +2804,8 @@ function UIBuilder.Create(callbacks: {
 		openModalAnimated(alchemyModal)
 	end
 
-	function api.ShowTraitRerollResult(targetId: string, traitId: string)
-		alchemyHub.PlayRerollReveal(targetId, traitId)
+	function api.ShowTraitRerollResult(targetId: string, traitId: string, remainingCrystals: number?)
+		alchemyHub.PlayRerollReveal(targetId, traitId, remainingCrystals)
 	end
 
 	function api.OpenWeaponShop()

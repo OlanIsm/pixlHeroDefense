@@ -886,8 +886,12 @@ function AlchemyTraitsUI.Build(opts: {
 	end
 
 	-- Clicking (+) slot OR Hero Portrait opens the Backpack Picker!
+	local rebuildPickerCards: (() -> ())? = nil
 	portBtn.MouseButton1Click:Connect(function()
 		openPicker()
+		if rebuildPickerCards then
+			rebuildPickerCards()
+		end
 	end)
 
 	rerollBtn.MouseButton1Click:Connect(function()
@@ -895,6 +899,9 @@ function AlchemyTraitsUI.Build(opts: {
 		if not selectedHeroId then
 			-- Conveniently open the Backpack Picker if they press SELECT HERO!
 			openPicker()
+			if rebuildPickerCards then
+				rebuildPickerCards()
+			end
 			return
 		end
 		local crystals = if lastProfile then (lastProfile.TraitCrystals or 0) else 0
@@ -905,20 +912,50 @@ function AlchemyTraitsUI.Build(opts: {
 		end
 		rerollingBusy = true
 		SoundController.PlayClick()
-		TweenService:Create(rrScale, TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.92 }):Play()
-		task.delay(0.09, function()
-			TweenService:Create(rrScale, TweenInfo.new(0.16, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		-- Instant optimistic crystal decrement in UI cache so rapid clicking feels 0ms responsive!
+		if lastProfile then
+			lastProfile.TraitCrystals = math.max(0, crystals - Traits.REROLL_COST)
+			crystalCountLbl.Text = Constants.FormatNumber(lastProfile.TraitCrystals)
+		end
+		TweenService:Create(rrScale, TweenInfo.new(0.06, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Scale = 0.93 }):Play()
+		task.delay(0.06, function()
+			TweenService:Create(rrScale, TweenInfo.new(0.12, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
 		end)
 		opts.OnAction("RerollUnitTrait", selectedHeroId)
-		task.delay(0.65, function()
+		-- Tiny safety fallback only (normally unlocked immediately by PlayRerollReveal in ~1 frame!)
+		task.delay(0.18, function()
 			rerollingBusy = false
 		end)
 	end)
+
+	local function findSelectedCandidate(profile: any): CandidateHero?
+		if not profile or not selectedHeroId then return nil end
+		for _, inst in ipairs(profile.InventoryUnits or {}) do
+			if inst.InstanceId == selectedHeroId and Units.ById[inst.UnitId] then
+				return {
+					Id = inst.InstanceId,
+					UnitId = inst.UnitId,
+					Level = inst.Level or 1,
+					TraitId = inst.TraitId,
+				}
+			end
+		end
+		return nil
+	end
 
 	local function render(profile: any)
 		if not profile then return end
 		lastProfile = profile
 		crystalCountLbl.Text = Constants.FormatNumber(profile.TraitCrystals or 0)
+
+		-- Always update the Altar immediately (O(1) zero-allocation!)
+		refreshAltar(findSelectedCandidate(profile))
+
+		-- LAZY PICKER: Do NOT destroy & rebuild 50+ Backpack Picker cards while the picker overlay is closed!
+		if not pickerOverlay.Visible then
+			lastListKey = "__DIRTY__"
+			return
+		end
 
 		local backpackHeroes = collectBackpackHeroes(profile)
 		local keyParts = { tostring(profile.TraitCrystals or 0), tostring(selectedHeroId or ""), tostring(#(profile.PlacedUnits or {})) }
@@ -935,11 +972,7 @@ function AlchemyTraitsUI.Build(opts: {
 
 		pickerEmptyLbl.Visible = (#backpackHeroes == 0)
 
-		local selectedCandidate: CandidateHero? = nil
 		for idx, h in ipairs(backpackHeroes) do
-			if h.Id == selectedHeroId then
-				selectedCandidate = h
-			end
 			local u = Units.ById[h.UnitId] or Units.List[1]
 			local pal = Units.RarityCardPalettes[u.Rarity] or Units.RarityCardPalettes.Common
 			local tDef = Traits.Get(h.TraitId)
@@ -1001,17 +1034,36 @@ function AlchemyTraitsUI.Build(opts: {
 				selectedHeroId = h.Id
 				closePicker()
 				lastListKey = "__RESELECT__"
-				render(lastProfile)
+				refreshAltar(findSelectedCandidate(lastProfile))
 			end)
 		end
-
-		-- Keep "+" placeholder if user hasn't picked a hero yet (or their previously selected hero was deployed/removed!)
-		refreshAltar(selectedCandidate)
 	end
 
-	local function playRerollReveal(targetId: string, traitId: string)
+	rebuildPickerCards = function()
+		if lastProfile then
+			render(lastProfile)
+		end
+	end
+
+	local function playRerollReveal(targetId: string, traitId: string, remainingCrystals: number?)
 		rerollingBusy = false
 		selectedHeroId = targetId
+
+		-- Patch local client cache & update Altar IMMEDIATELY without waiting for full StateSync!
+		if lastProfile then
+			if type(remainingCrystals) == "number" then
+				lastProfile.TraitCrystals = remainingCrystals
+			end
+			for _, inst in ipairs(lastProfile.InventoryUnits or {}) do
+				if inst.InstanceId == targetId then
+					inst.TraitId = traitId
+					break
+				end
+			end
+			lastListKey = "__DIRTY__"
+			refreshAltar(findSelectedCandidate(lastProfile))
+		end
+
 		local tDef = Traits.Get(traitId)
 		if tDef then
 			if tDef.Tier == "Secret" or tDef.Tier == "Mythic" or tDef.Tier == "Legendary" then
@@ -1023,10 +1075,10 @@ function AlchemyTraitsUI.Build(opts: {
 			end
 		end
 
-		portScale.Scale = 1.14
-		traitScale.Scale = 1.24
-		TweenService:Create(portScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
-		TweenService:Create(traitScale, TweenInfo.new(0.32, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		portScale.Scale = 1.12
+		traitScale.Scale = 1.22
+		TweenService:Create(portScale, TweenInfo.new(0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
+		TweenService:Create(traitScale, TweenInfo.new(0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1.0 }):Play()
 	end
 
 	return {

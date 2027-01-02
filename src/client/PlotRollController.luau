@@ -123,6 +123,78 @@ local function emitRevealBurst(anchor: BasePart, color: Color3, isHighRarity: bo
 	Debris:AddItem(att, 1.5)
 end
 
+-- Ultra-lightweight 7-part Classic R6 Silhouette Mannequin reused across ALL roulette spin ticks!
+-- Eliminates cloning/destroying 15,000+ BaseParts during multi-slot rolls (60 FPS even on mobile!).
+local function buildFastSilhouetteMannequin(displayFolder: Folder, slotModel: Model, slotIndex: number): (Model, BasePart?, BasePart?, number)
+	local anchor = slotModel:FindFirstChild("HeroAnchor")
+	if not anchor or not anchor:IsA("BasePart") then
+		return Instance.new("Model"), nil, nil, 0
+	end
+
+	local name = "SlotHero_" .. tostring(slotIndex)
+	local existing = displayFolder:FindFirstChild(name)
+	if existing then existing:Destroy() end
+
+	local m = Instance.new("Model")
+	m.Name = name
+
+	local darkCol = Color3.fromRGB(10, 10, 14)
+	local function mk(n: string, sz: Vector3, localPos: Vector3, cfRot: CFrame?): Part
+		local p = Instance.new("Part")
+		p.Name = n
+		p.Size = sz
+		p.Color = darkCol
+		p.Material = Enum.Material.SmoothPlastic
+		p.Anchored = true
+		p.CanCollide = false
+		p.CanQuery = false
+		p.CanTouch = false
+		p.CastShadow = false
+		p.CFrame = CFrame.new(localPos) * (cfRot or CFrame.identity)
+		p.Parent = m
+		return p
+	end
+
+	-- Exact 0.25x R6 hero proportions (feet at Y=0, HRP at Y=3.0, Head at Y=4.65)
+	local root = mk("Root", Vector3.new(2, 2, 1), Vector3.new(0, 3.0, 0))
+	root.Transparency = 1
+	m.PrimaryPart = root
+
+	mk("Torso", Vector3.new(2.0, 2.0, 1.0), Vector3.new(0, 3.0, 0))
+	local head = mk("Head", Vector3.new(1.25, 1.25, 1.25), Vector3.new(0, 4.65, 0))
+	local hMesh = Instance.new("SpecialMesh")
+	hMesh.MeshType = Enum.MeshType.Head
+	hMesh.Scale = Vector3.new(1.18, 1.12, 1.18)
+	hMesh.Parent = head
+
+	mk("LeftLeg", Vector3.new(0.95, 2.0, 1.0), Vector3.new(-0.5, 1.0, 0))
+	mk("RightLeg", Vector3.new(0.95, 2.0, 1.0), Vector3.new(0.5, 1.0, 0))
+	mk("LeftArm", Vector3.new(0.95, 2.0, 1.0), Vector3.new(-1.52, 3.0, 0))
+	mk("RightArm", Vector3.new(0.95, 2.0, 1.0), Vector3.new(1.52, 3.0, -0.18), CFrame.Angles(math.rad(-24), 0, 0))
+	local wep = mk("SilhouetteWeapon", Vector3.new(0.32, 3.2, 0.42), Vector3.new(1.65, 3.6, -1.05), CFrame.Angles(math.rad(-35), 0, 0))
+
+	local hl = Instance.new("Highlight")
+	hl.Name = "SilhouetteRim"
+	hl.FillColor = Color3.fromRGB(8, 8, 12)
+	hl.FillTransparency = 0
+	hl.OutlineColor = Color3.fromRGB(235, 240, 255)
+	hl.OutlineTransparency = 0.42
+	hl.DepthMode = Enum.HighlightDepthMode.Occluded
+	hl.Parent = m
+
+	local pivotToFeet = 3.0
+	m:PivotTo(anchor.CFrame * CFrame.new(0, pivotToFeet, 0))
+	m.Parent = displayFolder
+	return m, wep, anchor, pivotToFeet
+end
+
+local SILHOUETTE_WEAPONS = {
+	{ Size = Vector3.new(0.28, 3.4, 0.46), Offset = CFrame.new(1.65, 0.65, -1.10) * CFrame.Angles(math.rad(-38), 0, 0) }, -- Sword
+	{ Size = Vector3.new(0.85, 3.1, 0.85), Offset = CFrame.new(1.75, 0.85, -1.05) * CFrame.Angles(math.rad(-32), 0, 0) }, -- Hammer
+	{ Size = Vector3.new(0.26, 4.1, 0.26), Offset = CFrame.new(1.65, 0.95, -0.95) * CFrame.Angles(math.rad(-20), 0, 0) }, -- Staff
+	{ Size = Vector3.new(0.24, 2.8, 1.35), Offset = CFrame.new(-1.60, 0.45, -1.35) * CFrame.Angles(math.rad(-68), 0, 0) }, -- Bow
+}
+
 local function spawnHeroOnSlot(
 	displayFolder: Folder,
 	slotModel: Model,
@@ -320,27 +392,38 @@ local function playPlotRollSequence(plotId: number, offers: { ClientRollOffer },
 	-- Phase 1: Pull mechanical leg-level lever!
 	animateLeverPull(machine)
 
-	-- Phase 2: Black Silhouette Roulette Spin ONLY on active rolled slots (1..6 based on RollSlots upgrade!)
-	local unitPool = Units.List
-	local prevUnitIds: { [number]: string } = {}
+	-- Phase 2: ZERO-LAG Black Silhouette Roulette Spin using lightweight 7-part Mannequins (no 200-part cloning per tick!)
 	local delays = { 0.065, 0.07, 0.075, 0.085, 0.095, 0.11, 0.13, 0.16, 0.20, 0.25, 0.30 }
+	local mannequins: { [number]: { Model: Model, Weapon: BasePart?, Anchor: BasePart?, PivotY: number } } = {}
 
 	task.wait(0.14)
+
+	for _, offer in ipairs(offers) do
+		local sIdx = offer.SlotIndex
+		local sm = allSlots[sIdx]
+		if sm then
+			local man, wep, anc, py = buildFastSilhouetteMannequin(displayFolder :: Folder, sm, sIdx)
+			mannequins[sIdx] = { Model = man, Weapon = wep, Anchor = anc, PivotY = py }
+		end
+	end
 
 	for stepIdx, dt in ipairs(delays) do
 		if activeRollTokens[plotId] ~= token or not machine.Parent then return end
 
 		local flashColor = if stepIdx % 2 == 0 then Color3.fromRGB(255, 255, 255) else Color3.fromRGB(180, 194, 220)
+		local hopY = if stepIdx % 2 == 0 then 0.26 else 0.04
 		for _, offer in ipairs(offers) do
 			local sIdx = offer.SlotIndex
 			local sm = allSlots[sIdx]
-			if sm then
-				local pick = unitPool[math.random(1, #unitPool)].Id
-				if #unitPool > 1 and pick == prevUnitIds[sIdx] then
-					pick = unitPool[(math.random(1, #unitPool - 1) % #unitPool) + 1].Id
+			local entry = mannequins[sIdx]
+			if sm and entry and entry.Model.Parent and entry.Anchor then
+				local baseCF = entry.Anchor.CFrame * CFrame.new(0, entry.PivotY + hopY, 0)
+				entry.Model:PivotTo(baseCF)
+				if entry.Weapon and entry.Weapon.Parent then
+					local style = SILHOUETTE_WEAPONS[((stepIdx + sIdx) % #SILHOUETTE_WEAPONS) + 1]
+					entry.Weapon.Size = style.Size
+					entry.Weapon.CFrame = baseCF * style.Offset
 				end
-				prevUnitIds[sIdx] = pick
-				spawnHeroOnSlot(displayFolder :: Folder, sm, sIdx, pick, true, 0)
 				setPadGlowColor(sm, flashColor)
 			end
 		end
@@ -351,14 +434,17 @@ local function playPlotRollSequence(plotId: number, offers: { ClientRollOffer },
 
 	if activeRollTokens[plotId] ~= token or not machine.Parent then return end
 
-	-- Suspense freeze on final heroes' black silhouettes!
+	-- Suspense freeze on silhouettes (ONLY build real silhouette model if a NEW Mythic+ Movie Cinematic is about to play!)
 	local bestCinematicOffer: ClientRollOffer? = nil
 	local bestCinematicRank = 0
 	for _, offer in ipairs(offers) do
 		local sm = allSlots[offer.SlotIndex]
+		local entry = mannequins[offer.SlotIndex]
 		if sm then
-			spawnHeroOnSlot(displayFolder :: Folder, sm, offer.SlotIndex, offer.UnitId, true, 0)
 			setPadGlowColor(sm, Color3.fromRGB(255, 255, 255))
+		end
+		if entry and entry.Model.Parent and entry.Anchor then
+			entry.Model:PivotTo(entry.Anchor.CFrame * CFrame.new(0, entry.PivotY, 0))
 		end
 		if offer.IsNew then
 			local def = Units.ById[offer.UnitId]
@@ -367,6 +453,12 @@ local function playPlotRollSequence(plotId: number, offers: { ClientRollOffer },
 				bestCinematicRank = rnk
 				bestCinematicOffer = offer
 			end
+		end
+	end
+	if bestCinematicOffer then
+		local cineSlot = allSlots[bestCinematicOffer.SlotIndex]
+		if cineSlot then
+			spawnHeroOnSlot(displayFolder :: Folder, cineSlot, bestCinematicOffer.SlotIndex, bestCinematicOffer.UnitId, true, 0)
 		end
 	end
 	playTickSound(1.22)

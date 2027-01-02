@@ -115,8 +115,8 @@ OpenAlchemy.OnClientEvent:Connect(function()
 	ui.OpenAlchemy()
 end)
 
-TraitRerollResult.OnClientEvent:Connect(function(targetId, traitId)
-	ui.ShowTraitRerollResult(targetId, traitId)
+TraitRerollResult.OnClientEvent:Connect(function(targetId, traitId, remainingCrystals)
+	ui.ShowTraitRerollResult(targetId, traitId, remainingCrystals)
 end)
 
 OpenWeaponShop.OnClientEvent:Connect(function()

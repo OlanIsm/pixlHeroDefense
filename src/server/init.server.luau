@@ -263,23 +263,407 @@ local function releasePlot(player: Player)
 end
 
 -- ============================================================
--- LIVE PLOT WAVE REWARD INFO BOARD (100% real calculation from Biomes + CoinLevel + Active Leader!)
+-- LIVE PLOT STATS BOARD + OVERHEAD "BUFFED" TROOP INDICATORS
+-- Displays Wave Coins + ALL active battle buffs (Board Upgrades + Leader + Luck)
+-- and lights up a crisp "BUFFED" badge right above every buffed deployed battle troop!
 -- ============================================================
+local STUD_UI_TEX = "rbxthumb://type=Asset&id=7447638611&w=150&h=150"
+
+local function ensurePlotStatsBoardLayout(sg: SurfaceGui)
+	if sg:GetAttribute("BuffLayoutV2") == true then return end
+	sg:SetAttribute("BuffLayoutV2", true)
+	sg.CanvasSize = Vector2.new(640, 420)
+	sg:ClearAllChildren()
+
+	local root = Instance.new("Frame")
+	root.Name = "Root"
+	root.Size = UDim2.fromScale(1, 1)
+	root.BackgroundColor3 = Color3.fromRGB(16, 22, 36)
+	root.BorderSizePixel = 0
+	root.Parent = sg
+	local rc = Instance.new("UICorner")
+	rc.CornerRadius = UDim.new(0, 18)
+	rc.Parent = root
+	local rs = Instance.new("UIStroke")
+	rs.Color = Color3.fromRGB(255, 214, 72)
+	rs.Thickness = 6
+	rs.Parent = root
+
+	local bgStud = Instance.new("ImageLabel")
+	bgStud.Size = UDim2.fromScale(1, 1)
+	bgStud.BackgroundTransparency = 1
+	bgStud.Image = STUD_UI_TEX
+	bgStud.ScaleType = Enum.ScaleType.Tile
+	bgStud.TileSize = UDim2.fromOffset(22, 22)
+	bgStud.ImageColor3 = Color3.fromRGB(0, 0, 0)
+	bgStud.ImageTransparency = 0.82
+	bgStud.ZIndex = 1
+	bgStud.Parent = root
+
+	-- Header bar
+	local header = Instance.new("Frame")
+	header.Name = "HeaderBar"
+	header.Size = UDim2.new(1, -16, 0, 62)
+	header.Position = UDim2.fromOffset(8, 8)
+	header.BackgroundColor3 = Color3.fromRGB(48, 134, 246)
+	header.BorderSizePixel = 0
+	header.ZIndex = 2
+	header.Parent = root
+	local hc = Instance.new("UICorner")
+	hc.CornerRadius = UDim.new(0, 12)
+	hc.Parent = header
+	local hs = Instance.new("UIStroke")
+	hs.Color = Color3.fromRGB(10, 14, 24)
+	hs.Thickness = 4
+	hs.Parent = header
+
+	local hLbl = Instance.new("TextLabel")
+	hLbl.Name = "Header"
+	hLbl.Size = UDim2.new(1, -16, 1, -8)
+	hLbl.Position = UDim2.fromOffset(8, 4)
+	hLbl.BackgroundTransparency = 1
+	hLbl.FontFace = Constants.GAME_FONT
+	hLbl.Text = "PLOT STATS & BUFFS"
+	hLbl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	hLbl.TextScaled = true
+	hLbl.ZIndex = 3
+	hLbl.Parent = header
+	local hst = Instance.new("UIStroke")
+	hst.Color = Color3.fromRGB(10, 12, 18)
+	hst.Thickness = 3.5
+	hst.Parent = hLbl
+
+	-- Wave Coins Row
+	local waveBanner = Instance.new("Frame")
+	waveBanner.Size = UDim2.new(1, -24, 0, 64)
+	waveBanner.Position = UDim2.fromOffset(12, 80)
+	waveBanner.BackgroundColor3 = Color3.fromRGB(28, 34, 52)
+	waveBanner.BorderSizePixel = 0
+	waveBanner.ZIndex = 2
+	waveBanner.Parent = root
+	local wbc = Instance.new("UICorner")
+	wbc.CornerRadius = UDim.new(0, 12)
+	wbc.Parent = waveBanner
+	local wbs = Instance.new("UIStroke")
+	wbs.Color = Color3.fromRGB(255, 212, 68)
+	wbs.Thickness = 3
+	wbs.Parent = waveBanner
+
+	local amtLbl = Instance.new("TextLabel")
+	amtLbl.Name = "WaveCoinsAmount"
+	amtLbl.Size = UDim2.new(0.68, -10, 1, -8)
+	amtLbl.Position = UDim2.fromOffset(14, 4)
+	amtLbl.BackgroundTransparency = 1
+	amtLbl.FontFace = Constants.GAME_FONT
+	amtLbl.Text = "0 COINS"
+	amtLbl.TextColor3 = Color3.fromRGB(255, 232, 92)
+	amtLbl.TextXAlignment = Enum.TextXAlignment.Left
+	amtLbl.TextScaled = true
+	amtLbl.ZIndex = 3
+	amtLbl.Parent = waveBanner
+	local ast = Instance.new("UIStroke")
+	ast.Color = Color3.fromRGB(10, 12, 18)
+	ast.Thickness = 3.2
+	ast.Parent = amtLbl
+
+	local perLbl = Instance.new("TextLabel")
+	perLbl.Name = "PerWaveLabel"
+	perLbl.Size = UDim2.new(0.32, -10, 1, -14)
+	perLbl.Position = UDim2.new(0.68, 0, 0, 7)
+	perLbl.BackgroundTransparency = 1
+	perLbl.FontFace = Constants.GAME_FONT
+	perLbl.Text = "/ WAVE"
+	perLbl.TextColor3 = Color3.fromRGB(214, 224, 242)
+	perLbl.TextXAlignment = Enum.TextXAlignment.Right
+	perLbl.TextScaled = true
+	perLbl.ZIndex = 3
+	perLbl.Parent = waveBanner
+	local pst = Instance.new("UIStroke")
+	pst.Color = Color3.fromRGB(10, 12, 18)
+	pst.Thickness = 2.6
+	pst.Parent = perLbl
+
+	-- Section Title
+	local secLbl = Instance.new("TextLabel")
+	secLbl.Size = UDim2.new(1, -24, 0, 28)
+	secLbl.Position = UDim2.fromOffset(12, 152)
+	secLbl.BackgroundTransparency = 1
+	secLbl.FontFace = Constants.GAME_FONT
+	secLbl.Text = "ACTIVE BATTLE UNIT BUFFS"
+	secLbl.TextColor3 = Color3.fromRGB(132, 248, 152)
+	secLbl.TextScaled = true
+	secLbl.ZIndex = 3
+	secLbl.Parent = root
+	local sst = Instance.new("UIStroke")
+	sst.Color = Color3.fromRGB(10, 12, 18)
+	sst.Thickness = 2.5
+	sst.Parent = secLbl
+
+	-- 2x2 Grid of Live Buff Pills!
+	local grid = Instance.new("Frame")
+	grid.Name = "BuffGrid"
+	grid.Size = UDim2.new(1, -24, 0, 166)
+	grid.Position = UDim2.fromOffset(12, 186)
+	grid.BackgroundTransparency = 1
+	grid.ZIndex = 2
+	grid.Parent = root
+
+	local gl = Instance.new("UIGridLayout")
+	gl.CellSize = UDim2.new(0.5, -6, 0, 76)
+	gl.CellPadding = UDim2.fromOffset(12, 12)
+	gl.SortOrder = Enum.SortOrder.LayoutOrder
+	gl.Parent = grid
+
+	local function makeBuffPill(order: number, valName: string, title: string, bgCol: Color3, borderCol: Color3, txtCol: Color3)
+		local cell = Instance.new("Frame")
+		cell.LayoutOrder = order
+		cell.BackgroundColor3 = bgCol
+		cell.BorderSizePixel = 0
+		cell.ZIndex = 3
+		cell.Parent = grid
+		local cc = Instance.new("UICorner")
+		cc.CornerRadius = UDim.new(0, 12)
+		cc.Parent = cell
+		local cs = Instance.new("UIStroke")
+		cs.Color = borderCol
+		cs.Thickness = 3.2
+		cs.Parent = cell
+
+		local tLbl = Instance.new("TextLabel")
+		tLbl.Size = UDim2.new(1, -14, 0, 24)
+		tLbl.Position = UDim2.fromOffset(7, 6)
+		tLbl.BackgroundTransparency = 1
+		tLbl.FontFace = Constants.GAME_FONT
+		tLbl.Text = title
+		tLbl.TextColor3 = Color3.fromRGB(228, 236, 250)
+		tLbl.TextScaled = true
+		tLbl.ZIndex = 4
+		tLbl.Parent = cell
+		local ts = Instance.new("UIStroke")
+		ts.Color = Color3.fromRGB(10, 12, 18)
+		ts.Thickness = 2.2
+		ts.Parent = tLbl
+
+		local vLbl = Instance.new("TextLabel")
+		vLbl.Name = valName
+		vLbl.Size = UDim2.new(1, -14, 0, 38)
+		vLbl.Position = UDim2.fromOffset(7, 32)
+		vLbl.BackgroundTransparency = 1
+		vLbl.FontFace = Constants.GAME_FONT
+		vLbl.Text = "1.00x"
+		vLbl.TextColor3 = txtCol
+		vLbl.TextScaled = true
+		vLbl.ZIndex = 4
+		vLbl.Parent = cell
+		local vs = Instance.new("UIStroke")
+		vs.Color = Color3.fromRGB(10, 12, 18)
+		vs.Thickness = 2.8
+		vs.Parent = vLbl
+	end
+
+	makeBuffPill(1, "BuffDmgVal",  "TEAM DAMAGE",  Color3.fromRGB(78, 28, 34), Color3.fromRGB(255, 112, 92),  Color3.fromRGB(255, 178, 128))
+	makeBuffPill(2, "BuffSpdVal",  "ATTACK SPEED", Color3.fromRGB(22, 54, 86), Color3.fromRGB(92, 212, 255),  Color3.fromRGB(152, 240, 255))
+	makeBuffPill(3, "BuffCoinVal", "COIN BOOST",   Color3.fromRGB(82, 58, 18), Color3.fromRGB(255, 214, 68),  Color3.fromRGB(255, 238, 122))
+	makeBuffPill(4, "BuffDropVal", "DROP & LUCK",  Color3.fromRGB(58, 28, 86), Color3.fromRGB(212, 128, 255), Color3.fromRGB(238, 186, 255))
+
+	-- Footer: Equipped Leader Name & Level!
+	local foot = Instance.new("Frame")
+	foot.Size = UDim2.new(1, -24, 0, 46)
+	foot.Position = UDim2.fromOffset(12, 362)
+	foot.BackgroundColor3 = Color3.fromRGB(24, 30, 48)
+	foot.BorderSizePixel = 0
+	foot.ZIndex = 2
+	foot.Parent = root
+	local fc = Instance.new("UICorner")
+	fc.CornerRadius = UDim.new(0, 10)
+	fc.Parent = foot
+	local fs = Instance.new("UIStroke")
+	fs.Color = Color3.fromRGB(98, 148, 238)
+	fs.Thickness = 2.8
+	fs.Parent = foot
+
+	local lLbl = Instance.new("TextLabel")
+	lLbl.Name = "BuffLeaderVal"
+	lLbl.Size = UDim2.new(1, -16, 1, -8)
+	lLbl.Position = UDim2.fromOffset(8, 4)
+	lLbl.BackgroundTransparency = 1
+	lLbl.FontFace = Constants.GAME_FONT
+	lLbl.Text = "Leader: None  |  Luck 1.00x"
+	lLbl.TextColor3 = Color3.fromRGB(255, 236, 142)
+	lLbl.TextScaled = true
+	lLbl.ZIndex = 3
+	lLbl.Parent = foot
+	local lst = Instance.new("UIStroke")
+	lst.Color = Color3.fromRGB(10, 12, 18)
+	lst.Thickness = 2.4
+	lst.Parent = lLbl
+end
+
+local function applyTroopBuffBadge(hero: Model, totalDmgMult: number, totalSpdMult: number, traitId: string?)
+	local head = hero:FindFirstChild("Head") or hero.PrimaryPart
+	if not head or not head:IsA("BasePart") then return end
+
+	local hasTrait = type(traitId) == "string" and traitId ~= "" and Traits.ById[traitId] ~= nil
+	local isBuffed = (totalDmgMult > 1.001) or (totalSpdMult > 1.001) or hasTrait
+
+	local existing = head:FindFirstChild("BuffedIndicatorGui")
+	if not isBuffed then
+		if existing then existing:Destroy() end
+		return
+	end
+
+	local bb: BillboardGui
+	if existing and existing:IsA("BillboardGui") then
+		bb = existing
+	else
+		bb = Instance.new("BillboardGui")
+		bb.Name = "BuffedIndicatorGui"
+		bb.Size = UDim2.fromOffset(118, 42)
+		bb.StudsOffsetWorldSpace = Vector3.new(0, 2.35, 0)
+		bb.AlwaysOnTop = false
+		bb.MaxDistance = 78
+		bb.Adornee = head
+		bb.Parent = head
+
+		local pill = Instance.new("Frame")
+		pill.Name = "Pill"
+		pill.AnchorPoint = Vector2.new(0.5, 0)
+		pill.Size = UDim2.new(0, 86, 0, 22)
+		pill.Position = UDim2.new(0.5, 0, 0, 0)
+		pill.BackgroundColor3 = Color3.fromRGB(48, 212, 86)
+		pill.BorderSizePixel = 0
+		pill.Parent = bb
+		local pc = Instance.new("UICorner")
+		pc.CornerRadius = UDim.new(0, 8)
+		pc.Parent = pill
+		local ps = Instance.new("UIStroke")
+		ps.Color = Color3.fromRGB(255, 232, 82)
+		ps.Thickness = 2.4
+		ps.Parent = pill
+
+		local tag = Instance.new("TextLabel")
+		tag.Name = "TagLbl"
+		tag.Size = UDim2.new(1, -6, 1, -4)
+		tag.Position = UDim2.fromOffset(3, 2)
+		tag.BackgroundTransparency = 1
+		tag.FontFace = Constants.GAME_FONT
+		tag.Text = "BUFFED"
+		tag.TextColor3 = Color3.fromRGB(255, 255, 255)
+		tag.TextScaled = true
+		tag.Parent = pill
+		local tst = Instance.new("UIStroke")
+		tst.Color = Color3.fromRGB(10, 14, 22)
+		tst.Thickness = 2.4
+		tst.Parent = tag
+
+		local sub = Instance.new("TextLabel")
+		sub.Name = "SubLbl"
+		sub.Size = UDim2.new(1, 0, 0, 17)
+		sub.Position = UDim2.new(0, 0, 0, 23)
+		sub.BackgroundTransparency = 1
+		sub.FontFace = Constants.GAME_FONT
+		sub.Text = ""
+		sub.TextColor3 = Color3.fromRGB(255, 238, 118)
+		sub.TextScaled = true
+		sub.Parent = bb
+		local subst = Instance.new("UIStroke")
+		subst.Color = Color3.fromRGB(10, 12, 18)
+		subst.Thickness = 2.2
+		subst.Parent = sub
+	end
+
+	local parts: { string } = {}
+	if totalDmgMult > 1.001 then
+		table.insert(parts, "DMG " .. Constants.FormatMultiplier(totalDmgMult))
+	end
+	if totalSpdMult > 1.001 then
+		table.insert(parts, "SPD " .. Constants.FormatMultiplier(totalSpdMult))
+	end
+	if hasTrait and traitId then
+		local tDef = Traits.ById[traitId]
+		if tDef then
+			table.insert(parts, tDef.Name)
+		end
+	end
+	local subLbl = bb:FindFirstChild("SubLbl")
+	if subLbl and subLbl:IsA("TextLabel") then
+		subLbl.Text = table.concat(parts, " | ")
+	end
+end
+
+local function refreshPlotTroopBuffBadges(plotId: number, profile: DataManager.PlayerProfile)
+	local pf = getPlotFolder(plotId)
+	local placedFolder = if pf then pf:FindFirstChild("PlacedUnits") else nil
+	if not placedFolder then return end
+
+	local lBuffs = Leaders.GetActiveProfileBuffs(profile)
+	local totalDmgMult = Constants.GetDamageMultiplier(profile.DamageLevel or 1) * lBuffs.DamageMult
+	local totalSpdMult = lBuffs.AttackSpeedMult
+
+	local traitById: { [string]: string? } = {}
+	for _, entry in ipairs(profile.PlacedUnits or {}) do
+		traitById[entry.Id] = entry.TraitId
+	end
+
+	for _, child in ipairs(placedFolder:GetChildren()) do
+		if child:IsA("Model") then
+			applyTroopBuffBadge(child, totalDmgMult, totalSpdMult, traitById[child.Name])
+		end
+	end
+end
+
 local function updatePlotWaveInfoBoard(plotId: number, profile: DataManager.PlayerProfile)
 	local pf = getPlotFolder(plotId)
 	local board = if pf then pf:FindFirstChild("WaveInfoBoard") else nil
 	local face = if board then board:FindFirstChild("WaveInfoFace") else nil
 	local sg = if face then face:FindFirstChild("WaveInfoGui") else nil
-	if not sg then return end
+	if sg and sg:IsA("SurfaceGui") then
+		ensurePlotStatsBoardLayout(sg)
 
-	local curWave = PlotBattleManager.GetCurrentWave(plotId)
-	local lBuffs = Leaders.GetActiveProfileBuffs(profile)
-	local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1) * lBuffs.CoinMult
-	local waveCoins = Biomes.GetWaveCoinTotal(profile.BossLevel or 1, curWave, coinMult)
-	local amtLbl = sg:FindFirstChild("WaveCoinsAmount", true)
-	if amtLbl and amtLbl:IsA("TextLabel") then
-		amtLbl.Text = Constants.FormatNumber(waveCoins) .. " COINS"
+		local curWave = PlotBattleManager.GetCurrentWave(plotId)
+		local lBuffs = Leaders.GetActiveProfileBuffs(profile)
+		local boardDmg = Constants.GetDamageMultiplier(profile.DamageLevel or 1)
+		local totalDmg = boardDmg * lBuffs.DamageMult
+		local totalSpd = lBuffs.AttackSpeedMult
+		local coinMult = Constants.GetCoinMultiplier(profile.CoinLevel or 1) * lBuffs.CoinMult
+		local dropMult = lBuffs.DropMult
+		local luckMult = Constants.GetLuckMultiplier(profile.LuckLevel or 1)
+		local waveCoins = Biomes.GetWaveCoinTotal(profile.BossLevel or 1, curWave, coinMult)
+
+		local amtLbl = sg:FindFirstChild("WaveCoinsAmount", true)
+		if amtLbl and amtLbl:IsA("TextLabel") then
+			amtLbl.Text = Constants.FormatNumber(waveCoins) .. " COINS"
+		end
+		local dmgLbl = sg:FindFirstChild("BuffDmgVal", true)
+		if dmgLbl and dmgLbl:IsA("TextLabel") then
+			dmgLbl.Text = Constants.FormatMultiplier(totalDmg)
+		end
+		local spdLbl = sg:FindFirstChild("BuffSpdVal", true)
+		if spdLbl and spdLbl:IsA("TextLabel") then
+			spdLbl.Text = Constants.FormatMultiplier(totalSpd)
+		end
+		local coinLbl = sg:FindFirstChild("BuffCoinVal", true)
+		if coinLbl and coinLbl:IsA("TextLabel") then
+			coinLbl.Text = Constants.FormatMultiplier(coinMult)
+		end
+		local dropLbl = sg:FindFirstChild("BuffDropVal", true)
+		if dropLbl and dropLbl:IsA("TextLabel") then
+			dropLbl.Text = string.format("Drop %s", Constants.FormatMultiplier(dropMult))
+		end
+		local leaderLbl = sg:FindFirstChild("BuffLeaderVal", true)
+		if leaderLbl and leaderLbl:IsA("TextLabel") then
+			local eqId = profile.EquippedLeaderId
+			local lDef = if type(eqId) == "string" and eqId ~= "" then Leaders.ById[eqId] else nil
+			local ownedL = if lDef and type(profile.OwnedLeaders) == "table" then profile.OwnedLeaders[eqId] else nil
+			local leaderText = if lDef and ownedL
+				then string.format("Leader: %s Lv.%d", lDef.Name, ownedL.Level or 1)
+				else "Leader: None"
+			leaderLbl.Text = string.format("%s  |  Luck %s", leaderText, Constants.FormatMultiplier(luckMult))
+		end
 	end
+
+	-- Keep every deployed battle troop's overhead BUFFED indicator in sync too!
+	refreshPlotTroopBuffBadges(plotId, profile)
 end
 
 -- ============================================================
@@ -1585,6 +1969,7 @@ local function handleEquipLeader(player: Player, leaderId: any)
 	if pid then
 		updatePlotLeaderPodium(pid, profile)
 		updatePlotWaveInfoBoard(pid, profile)
+		PlotBattleManager.RefreshEnemyRewardLabels(pid)
 	end
 	DataManager.SavePlayer(player)
 	StageManager.SyncPlayer(player)
@@ -1627,6 +2012,7 @@ local function handleUpgradeLeader(player: Player, leaderId: any)
 	if profile.EquippedLeaderId == leaderId and playerPlots[player.UserId] then
 		updatePlotLeaderPodium(playerPlots[player.UserId], profile)
 		updatePlotWaveInfoBoard(playerPlots[player.UserId], profile)
+		PlotBattleManager.RefreshEnemyRewardLabels(playerPlots[player.UserId])
 	end
 
 	DataManager.UpdateLeaderstats(player)
@@ -1674,13 +2060,16 @@ local function handleRerollUnitTrait(player: Player, targetId: any)
 	targetInv.TraitId = rolled.Id
 	local def = Units.ById[targetInv.UnitId]
 
-	DataManager.SavePlayer(player)
-	StageManager.SyncPlayer(player)
-	TraitRerollResult:FireClient(player, targetId, rolled.Id, 0)
+	-- Cache-first instant response: send tiny 30-byte result packet IMMEDIATELY before full profile sync / background save!
+	TraitRerollResult:FireClient(player, targetId, rolled.Id, profile.TraitCrystals)
 
 	if rolled.Tier == "Secret" or rolled.Tier == "Mythic" or rolled.Tier == "Legendary" then
 		ToastMessage:FireClient(player, string.format("%s obtained %s (%s)!", if def then def.Name else targetInv.UnitId, rolled.Name, rolled.ShortDesc))
 	end
+
+	-- Persist in-memory cache asynchronously & push lightweight state sync after instant UI feedback!
+	DataManager.SavePlayer(player)
+	StageManager.SyncPlayer(player)
 end
 
 -- ============================================================
